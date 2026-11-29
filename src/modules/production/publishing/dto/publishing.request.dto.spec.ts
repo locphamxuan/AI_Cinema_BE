@@ -1,6 +1,6 @@
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
-import { PublishEpisodeRequestDto, RequestPriceChangeRequestDto, UnpublishRequestDto } from './publishing.request.dto';
+import { PublishEpisodeRequestDto, UnpublishRequestDto } from './publishing.request.dto';
 
 async function refused<T extends object>(cls: new () => T, body: object) {
   return (await validate(plainToInstance(cls, body))).map((e) => e.property);
@@ -16,8 +16,7 @@ describe('publishing requests', () => {
     }
   });
 
-  it('refuses a blank take-down note or price question', async () => {
+  it('refuses a blank take-down note', async () => {
     expect(await refused(UnpublishRequestDto, { reason: 'MANUAL', note: '      ' })).toEqual(['note']);
-    expect(await refused(RequestPriceChangeRequestDto, { note: '      ' })).toEqual(['note']);
   });
 });

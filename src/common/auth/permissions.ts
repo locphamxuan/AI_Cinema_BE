@@ -23,7 +23,6 @@ export const PERMISSION = {
   CONTENT_REVIEW: 'content:review',
   EPISODE_PRICE: 'episode:price',
   EPISODE_PUBLISH: 'episode:publish',
-  PRICE_ALERT_MANAGE: 'price-alert:manage',
   GENRE_MANAGE: 'genre:manage',
   // MF-2 - episode access, Coin, monthly plan
   ACCESS_EPISODE_READ: 'access.episode.read',
@@ -114,7 +113,6 @@ export const PERMISSION_CATALOG: Record<PermissionKey, { area: string; descripti
     area: 'publishing',
     description: 'Publish, schedule and unpublish episodes once the Reviewer confirmed the Final Film',
   },
-  'price-alert:manage': { area: 'publishing', description: 'Follow out-of-range Coin prices and ask for a change' },
   'genre:manage': { area: 'catalog', description: 'Add genres' },
   'access.episode.read': {
     area: 'episode-access',

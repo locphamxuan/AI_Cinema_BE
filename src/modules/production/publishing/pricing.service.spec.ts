@@ -1,10 +1,8 @@
-import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
+import { ConflictException } from '@nestjs/common';
 import { PriceAlertStatus, ProjectStatus, UserRole } from '@prisma/client';
 import type { PrismaService } from 'src/infrastructure/prisma/prisma.service';
 import type { AuditLogService } from 'src/modules/platform/audit-log/audit-log.service';
 import { CONTENT_EVENT } from 'src/modules/platform/audit-log/content-events';
-import { NOTIFICATION_TYPE } from 'src/modules/platform/notification/notification-types';
-import type { NotificationService } from 'src/modules/platform/notification/notification.service';
 import type { PlatformSettingService } from 'src/modules/platform/platform-setting/platform-setting.service';
 import type { ProjectAccessService } from 'src/modules/production/project-access/project-access.service';
 import { PricingService } from './pricing.service';
@@ -30,32 +28,17 @@ describe('PricingService', () => {
   const access = { episode: jest.fn() };
   const settings = { get: jest.fn() };
   const auditLog = { record: jest.fn() };
-  const notifications = { notify: jest.fn(), adminIds: jest.fn() };
   const service = new PricingService(
     prisma as unknown as PrismaService,
     access as unknown as ProjectAccessService,
     settings as unknown as PlatformSettingService,
     auditLog as unknown as AuditLogService,
-    notifications as unknown as NotificationService,
   );
-
-  const alertRow = (status: PriceAlertStatus) => ({
-    id: 'a1',
-    episodeId: 'e1',
-    status,
-    coinPrice: 120,
-    episode: {
-      movieId: 'p1',
-      episodeNumber: 3,
-      movie: { id: 'p1', title: 'Phim', project: { managerId: 'rev' } },
-    },
-  });
 
   beforeEach(() => {
     jest.clearAllMocks();
     access.episode.mockResolvedValue(EPISODE);
     settings.get.mockResolvedValue({ episodeCoinPriceMin: 5, episodeCoinPriceMax: 50 });
-    notifications.adminIds.mockResolvedValue(['admin']);
     db.priceAlert.create.mockResolvedValue({ id: 'a1' });
     db.priceAlert.updateMany.mockResolvedValue({ count: 1 });
     db.priceAlert.findUniqueOrThrow.mockResolvedValue({ id: 'a1' });
@@ -94,7 +77,6 @@ describe('PricingService', () => {
     }
     expect(db.episode.update).not.toHaveBeenCalled();
     expect(db.priceAlert.create).not.toHaveBeenCalled();
-    expect(notifications.notify).not.toHaveBeenCalled();
   });
 
   it('accepts the bounds themselves as in range', async () => {
@@ -106,81 +88,6 @@ describe('PricingService', () => {
     access.episode.mockResolvedValue({ ...EPISODE, project: { ...EPISODE.project, status: ProjectStatus.CANCELLED } });
     await expect(service.setPrice('e1', 20, ADMIN)).rejects.toBeInstanceOf(ConflictException);
     expect(db.episode.update).not.toHaveBeenCalled();
-  });
-
-  it("asks the project's Reviewer for an opinion on an open alert", async () => {
-    db.priceAlert.findUnique.mockResolvedValue(alertRow(PriceAlertStatus.OPEN));
-    await expect(service.requestChange('a1', '  Giá quá cao ', ADMIN)).resolves.toEqual({ id: 'a1' });
-    expect(db.priceAlert.updateMany).toHaveBeenCalledWith({
-      where: { id: 'a1', status: PriceAlertStatus.OPEN },
-      data: expect.objectContaining({
-        status: PriceAlertStatus.CHANGE_REQUESTED,
-        adminNote: 'Giá quá cao',
-        handledById: 'admin',
-      }),
-    });
-    expect(notifications.notify).toHaveBeenCalledWith(
-      ['rev'],
-      expect.objectContaining({
-        type: NOTIFICATION_TYPE.PRICE_CHANGE_REQUEST,
-        body: expect.stringContaining('Giá quá cao') as unknown,
-      }),
-      db,
-    );
-  });
-
-  it('only asks once, and notices an alert that changed meanwhile', async () => {
-    db.priceAlert.findUnique.mockResolvedValue(alertRow(PriceAlertStatus.CHANGE_REQUESTED));
-    await expect(service.requestChange('a1', 'x', ADMIN)).rejects.toBeInstanceOf(ConflictException);
-    db.priceAlert.findUnique.mockResolvedValue(alertRow(PriceAlertStatus.OPEN));
-    db.priceAlert.updateMany.mockResolvedValue({ count: 0 });
-    await expect(service.requestChange('a1', 'x', ADMIN)).rejects.toBeInstanceOf(ConflictException);
-    expect(notifications.notify).not.toHaveBeenCalled();
-  });
-
-  it('lets the Admin accept an unresolved alert as it is', async () => {
-    db.priceAlert.findUnique.mockResolvedValue(alertRow(PriceAlertStatus.CHANGE_REQUESTED));
-    await expect(service.resolve('a1', ADMIN)).resolves.toEqual({ id: 'a1' });
-    expect(db.priceAlert.updateMany).toHaveBeenCalledWith({
-      where: { id: 'a1', status: { in: [PriceAlertStatus.OPEN, PriceAlertStatus.CHANGE_REQUESTED] } },
-      data: expect.objectContaining({ status: PriceAlertStatus.RESOLVED, handledById: 'admin' }),
-    });
-    expect(auditLog.record).toHaveBeenCalledWith(
-      expect.objectContaining({
-        action: 'PRICE_ALERT_RESOLVED',
-        entityType: 'PriceAlert',
-        entityId: 'a1',
-        projectId: 'p1',
-        actorId: 'admin',
-        payload: { episodeId: 'e1', coinPrice: 120 },
-      }),
-      db,
-    );
-  });
-
-  it('records the question the Admin asked about an alert', async () => {
-    db.priceAlert.findUnique.mockResolvedValue(alertRow(PriceAlertStatus.OPEN));
-    await service.requestChange('a1', '  Giá quá cao ', ADMIN);
-    expect(auditLog.record).toHaveBeenCalledWith(
-      expect.objectContaining({ action: 'PRICE_CHANGE_ASKED', payload: { episodeId: 'e1', note: 'Giá quá cao' } }),
-      db,
-    );
-  });
-
-  it('refuses an unknown alert status in the list filter', () => {
-    expect(() => service.listAlerts({ path: '/admin/price-alerts', filter: { status: '$eq:LOST' } })).toThrow(
-      BadRequestException,
-    );
-  });
-
-  it('refuses a resolved, a racing or an unknown alert', async () => {
-    db.priceAlert.findUnique.mockResolvedValue(alertRow(PriceAlertStatus.RESOLVED));
-    await expect(service.resolve('a1', ADMIN)).rejects.toBeInstanceOf(ConflictException);
-    db.priceAlert.findUnique.mockResolvedValue(alertRow(PriceAlertStatus.OPEN));
-    db.priceAlert.updateMany.mockResolvedValue({ count: 0 });
-    await expect(service.resolve('a1', ADMIN)).rejects.toBeInstanceOf(ConflictException);
-    db.priceAlert.findUnique.mockResolvedValue(null);
-    await expect(service.resolve('a9', ADMIN)).rejects.toBeInstanceOf(NotFoundException);
   });
 
   it('flags an episode free for Guests and raises the Member flag along (BR-03)', async () => {

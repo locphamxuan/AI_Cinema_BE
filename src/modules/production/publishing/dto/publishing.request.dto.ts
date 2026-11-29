@@ -77,13 +77,3 @@ export class UnpublishRequestDto {
   @MaxLength(2000)
   note: string;
 }
-
-/** The Admin asks the Reviewer to change an out-of-range price; the Admin never edits it (BR-47). */
-export class RequestPriceChangeRequestDto {
-  @ApiProperty({ example: 'Giá 120 Coin cao hơn nhiều so với khoảng 1–50 của nền tảng, nhờ xem lại.' })
-  @Trim()
-  @IsString()
-  @MinLength(5)
-  @MaxLength(2000)
-  note: string;
-}
