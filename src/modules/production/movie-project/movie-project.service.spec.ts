@@ -56,7 +56,6 @@ describe('MovieProjectService', () => {
   const detailRow = {
     id: 'p1',
     status: ProjectStatus.DRAFT,
-    _count: { changeRequests: 2 },
     movie: { id: 'p1', title: 'Phim', genres: [{ genre: { id: 'g1', name: 'Kinh dị' } }], seasons: [] },
   };
 
@@ -74,7 +73,7 @@ describe('MovieProjectService', () => {
 
   describe('create', () => {
     it('creates a project owned by its creator and audits it', async () => {
-      await expect(service.create(NEW_PROJECT, ADMIN)).resolves.toMatchObject({ id: 'p1', openChangeRequests: 2 });
+      await expect(service.create(NEW_PROJECT, ADMIN)).resolves.toMatchObject({ id: 'p1' });
       expect(db.movie.create).toHaveBeenCalledWith({
         data: expect.objectContaining({
           title: 'Căn Hộ 13',
@@ -135,7 +134,6 @@ describe('MovieProjectService', () => {
     const row = (id: string, updatedAt: Date) => ({
       id,
       updatedAt,
-      _count: { changeRequests: 1 },
       movie: { title: `Phim ${id}`, _count: { episodes: 4 } },
     });
 
@@ -155,7 +153,6 @@ describe('MovieProjectService', () => {
           id: 'p1',
           title: 'Phim p1',
           _count: { episodes: 4 },
-          openChangeRequests: 1,
           lastActivityAt: logged,
         }),
         expect.objectContaining({ id: 'p2', lastActivityAt: updatedAt }),
@@ -186,7 +183,6 @@ describe('MovieProjectService', () => {
       title: 'Phim',
       genres: [{ id: 'g1', name: 'Kinh dị' }],
       cost: { remainingVnd: 5 },
-      openChangeRequests: 2,
     });
     expect(access.project).toHaveBeenCalledWith('p1', ADMIN, 'read');
   });

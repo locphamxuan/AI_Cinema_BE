@@ -21,9 +21,6 @@ export class MovieProjectSummaryDto {
   @ApiProperty({ example: { episodes: 12 } })
   _count: { episodes: number };
 
-  @ApiProperty({ description: 'Change requests still waiting for the Admin (§4.1.8).' })
-  openChangeRequests: number;
-
   @ApiProperty()
   updatedAt: Date;
 

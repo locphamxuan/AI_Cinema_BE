@@ -49,7 +49,6 @@ type PipelineRow = Prisma.MovieProjectGetPayload<{ include: typeof PIPELINE_ROW 
 function pipelineView(row: PipelineRow, lastActivityAt: Date | undefined) {
   const {
     movie: { _count: movieCount, genres, episodes, ...movie },
-    _count,
     script,
     contracts,
     ...project
@@ -58,7 +57,6 @@ function pipelineView(row: PipelineRow, lastActivityAt: Date | undefined) {
     ...movie,
     ...project,
     _count: { episodes: movieCount.episodes },
-    openChangeRequests: _count.changeRequests,
     lastActivityAt: lastActivityAt ?? project.updatedAt,
     genres: genres.map(({ genre }) => genre),
     script: script && {

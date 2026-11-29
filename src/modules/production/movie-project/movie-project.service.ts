@@ -16,7 +16,7 @@ import { newEpisodeSchedule, seasonWindow } from './episode-schedule';
 import { StudioService } from 'src/modules/production/studio/studio.service';
 import { ProjectLifecycleService } from './project-lifecycle.service';
 import { studioPosterOf } from 'src/modules/production/studio-portal/poster/studio-poster.view';
-import { lastActivityOf, LIST_ROW, OPEN_CHANGE_REQUESTS, PERSON, PROJECT_PAGE, titledProjects } from './project-list';
+import { lastActivityOf, LIST_ROW, PERSON, PROJECT_PAGE, titledProjects } from './project-list';
 
 /** Reason of the budget entry written with the project. */
 const PROJECT_BUDGET_REASON = 'Ngân sách sản xuất khi tạo dự án';
@@ -50,7 +50,6 @@ const PROJECT_DETAIL = {
     // The email status tells whether a studio change would cost the old studio's fee (BR-59).
     include: { createdBy: PERSON, studio: true, emailMessage: { select: { status: true } } },
   },
-  ...OPEN_CHANGE_REQUESTS,
 } satisfies Prisma.MovieProjectInclude;
 
 type ListRow = Prisma.MovieProjectGetPayload<{ include: typeof LIST_ROW }>;
@@ -168,11 +167,10 @@ export class MovieProjectService {
     );
     return {
       ...page,
-      data: (page.data as ListRow[]).map(({ movie: { _count: movieCount, ...movie }, _count, ...project }) => ({
+      data: (page.data as ListRow[]).map(({ movie: { _count: movieCount, ...movie }, ...project }) => ({
         ...movie,
         ...project,
         _count: { episodes: movieCount.episodes },
-        openChangeRequests: _count.changeRequests,
         lastActivityAt: lastActivity.get(project.id) ?? project.updatedAt,
       })),
     };
@@ -186,7 +184,6 @@ export class MovieProjectService {
       include: PROJECT_DETAIL,
     });
     const {
-      _count,
       movie: { genres, ...movie },
       studioPosterKey: _key,
       studioPosterMimeType: _mime,
@@ -200,7 +197,6 @@ export class MovieProjectService {
       studioPoster: studioPosterOf({ studioPosterFileName, studioPosterUploadedAt }),
       genres: genres.map(({ genre }) => genre),
       cost: await this.costs.summary(projectId),
-      openChangeRequests: _count.changeRequests,
       revision: revisionSummary(movie.seasons),
     };
   }

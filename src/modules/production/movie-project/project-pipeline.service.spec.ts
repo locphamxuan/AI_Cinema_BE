@@ -14,7 +14,6 @@ const row = (id: string, overrides: Record<string, unknown> = {}) => ({
   id,
   status: 'DRAFT',
   updatedAt: UPDATED_AT,
-  _count: { changeRequests: 1 },
   movie: {
     title: `Phim ${id}`,
     posterUrl: null,
@@ -114,7 +113,6 @@ describe('ProjectPipelineService', () => {
       id: 'p1',
       title: 'Phim p1',
       _count: { episodes: 1 },
-      openChangeRequests: 1,
       lastActivityAt: logged,
       genres: [{ id: 'g1', name: 'Kinh dị' }],
       script: { status: ScriptStatus.SUBMITTED, currentVersion: 2, latestVersionAt: versionAt },

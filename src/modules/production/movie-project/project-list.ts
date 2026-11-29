@@ -1,20 +1,15 @@
-import { ChangeRequestStatus, ProjectStatus, type MovieProject, type Prisma } from '@prisma/client';
+import { ProjectStatus, type MovieProject, type Prisma } from '@prisma/client';
 import type { PaginateConfig, PaginateQuery } from '@nestarc/pagination';
 import { anyUuid, assertFilterValues, oneOf } from 'src/common/validation/filter-values';
 import type { PrismaService } from 'src/infrastructure/prisma/prisma.service';
 
 export const PERSON = { select: { id: true, fullName: true, email: true } } as const;
 
-export const OPEN_CHANGE_REQUESTS = {
-  _count: { select: { changeRequests: { where: { status: ChangeRequestStatus.OPEN } } } },
-} satisfies Prisma.MovieProjectInclude;
-
-/** A row of the project list: its catalog face, people, studio and open change requests. */
+/** A row of the project list: its catalog face, its Content Manager and its studio. */
 export const LIST_ROW = {
   movie: { include: { _count: { select: { episodes: true } } } },
   manager: PERSON,
   studio: true,
-  ...OPEN_CHANGE_REQUESTS,
 } satisfies Prisma.MovieProjectInclude;
 
 /** Sorting and filters every paged list of projects offers. */

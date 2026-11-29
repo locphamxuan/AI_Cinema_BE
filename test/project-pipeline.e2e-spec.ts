@@ -8,7 +8,6 @@ interface PipelineRow extends Row {
   title: string;
   status: string;
   genres: { id: string; name: string }[];
-  openChangeRequests: number;
   lastActivityAt: string;
   script: { status: string; currentVersion: number; latestVersionAt: string | null } | null;
   episodes: {
