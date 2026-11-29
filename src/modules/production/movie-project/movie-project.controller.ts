@@ -6,7 +6,7 @@ import { PERMISSION } from 'src/common/auth/permissions';
 import { CurrentUser } from 'src/common/decorators/current-user.decorator';
 import { RequirePermission } from 'src/common/decorators/require-permission.decorator';
 import { CreateMovieProjectRequestDto } from './dto/create-movie-project.request.dto';
-import { AssignCreatorRequestDto, ReasonRequestDto } from './dto/project-actions.request.dto';
+import { ReassignManagerRequestDto, ReasonRequestDto } from './dto/project-actions.request.dto';
 import { MovieProjectSummaryDto } from './dto/movie-project-summary.dto';
 import { UpdateMovieProjectRequestDto } from './dto/update-movie-project.request.dto';
 import { MovieProjectService } from './movie-project.service';
@@ -16,8 +16,8 @@ import { ProjectLifecycleService } from './project-lifecycle.service';
 const ID = new ParseUUIDPipe({ version: '4' });
 
 /**
- * Movie projects (MF-1 step 1, §4.1.2). The Admin creates them and assigns the lead Creator; Reviewers see
- * their own projects, Creators the ones assigned to them and the Admin every project.
+ * Movie projects (MF-1, §4.1.2). A Content Manager creates a project and owns it end to end; the Admin reads every
+ * project and steps in only to reassign its manager or cancel it (2026-11-28).
  */
 @ApiTags('movie-projects')
 @ApiBearerAuth()
@@ -31,14 +31,14 @@ export class MovieProjectController {
 
   @Post()
   @RequirePermission(PERMISSION.PROJECT_CREATE)
-  @ApiOperation({ summary: 'Admin: create a movie project, pick its Reviewer and assign the lead Creator (step 1)' })
+  @ApiOperation({ summary: 'Content Manager: create a movie project, owned by the caller (MF-1)' })
   create(@Body() dto: CreateMovieProjectRequestDto, @CurrentUser() user: AuthenticatedUser) {
     return this.projects.create(dto, user);
   }
 
   @Get()
   @ApiOperation({ summary: 'Projects the caller may see, newest activity first' })
-  @ApiPaginatedResponse(MovieProjectSummaryDto, { filterableColumns: { status: ['$eq', '$in'], creatorId: ['$eq'] } })
+  @ApiPaginatedResponse(MovieProjectSummaryDto, { filterableColumns: { status: ['$eq', '$in'], managerId: ['$eq'] } })
   list(@Paginate() query: PaginateQuery, @CurrentUser() user: AuthenticatedUser) {
     return this.projects.list(query, user);
   }
@@ -66,22 +66,22 @@ export class MovieProjectController {
     return this.projects.update(projectId, dto, user);
   }
 
-  @Post(':projectId/assign')
+  @Post(':projectId/manager')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @RequirePermission(PERMISSION.PROJECT_CREATE)
-  @ApiOperation({ summary: 'Admin: assign (or reassign) the lead Content Creator (step 1)' })
-  assign(
+  @RequirePermission(PERMISSION.PROJECT_OVERSEE)
+  @ApiOperation({ summary: 'Admin: hand the project to another Content Manager, with the reason (oversight)' })
+  reassignManager(
     @Param('projectId', ID) projectId: string,
-    @Body() dto: AssignCreatorRequestDto,
+    @Body() dto: ReassignManagerRequestDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.lifecycle.assignCreator(projectId, dto.creatorId, user);
+    return this.lifecycle.reassignManager(projectId, dto.managerId, dto.reason, user);
   }
 
   @Post(':projectId/cancel')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @RequirePermission(PERMISSION.PROJECT_CREATE)
-  @ApiOperation({ summary: 'Admin: cancel a project none of whose episodes was published (BR-39)' })
+  @RequirePermission(PERMISSION.PROJECT_MANAGE, PERMISSION.PROJECT_OVERSEE)
+  @ApiOperation({ summary: 'Cancel a project none of whose episodes was published: its manager, or the Admin (BR-39)' })
   cancel(
     @Param('projectId', ID) projectId: string,
     @Body() dto: ReasonRequestDto,

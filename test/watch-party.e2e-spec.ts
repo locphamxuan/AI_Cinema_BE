@@ -37,7 +37,7 @@ describe('Watch party and recommendations (e2e)', () => {
       signIn(app, 'member01@aicinema.com'),
       signIn(app, 'admin@aicinema.com'),
     ]);
-    project = await projectInProduction(reviewer, creator, 2);
+    project = await projectInProduction(reviewer, 2);
     await reviewer.patch(`/projects/${project.id}`, {
       synopsis: 'Hai người bạn cùng xem lại những thước phim cũ của thành phố.',
       ageRating: 'T16',

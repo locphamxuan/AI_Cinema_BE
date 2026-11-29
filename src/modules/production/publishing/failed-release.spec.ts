@@ -46,7 +46,7 @@ describe('withdrawFailedRelease', () => {
       id: 'ep-1',
       projectId: 'm1',
       episodeNumber: 3,
-      movie: { id: 'm-1', title: 'Phim', project: { reviewerId: 'rev-1' } },
+      movie: { id: 'm-1', title: 'Phim', project: { managerId: 'rev-1' } },
     });
   });
 

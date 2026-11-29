@@ -36,7 +36,7 @@ export class UpdateUserRequestDto {
 
   @ApiPropertyOptional({
     enum: ASSIGNABLE_ROLES,
-    example: UserRole.CONTENT_CREATOR,
+    example: UserRole.CONTENT_MANAGER,
     description: 'New role of the account; a STUDIO login is opened from its studio instead.',
   })
   @IsIn(ASSIGNABLE_ROLES)

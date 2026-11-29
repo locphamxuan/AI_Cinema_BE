@@ -42,7 +42,7 @@ export function announceTakedown(
 ): Promise<void> {
   const fixed = takedown.mode === 'REVISION';
   return notifications.notify(
-    [episode.project.reviewerId, episode.project.creatorId],
+    [episode.project.managerId],
     {
       type: NOTIFICATION_TYPE.EPISODE_UNPUBLISHED,
       title: `Tập ${episode.episodeNumber} của phim "${episode.movie.title}" đã bị gỡ ${fixed ? 'để sửa' : 'hẳn'}`,

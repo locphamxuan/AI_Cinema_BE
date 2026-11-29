@@ -56,7 +56,7 @@ export async function withdrawFailedRelease(
     tx,
   );
   await deps.notifications.notify(
-    [episode.project.reviewerId],
+    [episode.project.managerId],
     {
       type: NOTIFICATION_TYPE.EPISODE_RELEASE_FAILED,
       title: `Tập ${episode.episodeNumber} của phim "${episode.movie.title}" chưa phát hành được`,

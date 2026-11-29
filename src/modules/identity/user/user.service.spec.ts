@@ -23,7 +23,7 @@ describe('UserService.update', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    prisma.user.findUnique.mockResolvedValue({ role: UserRole.CONTENT_CREATOR });
+    prisma.user.findUnique.mockResolvedValue({ role: UserRole.CONTENT_MANAGER });
   });
 
   it('changes the role and makes the next request see it', async () => {
@@ -62,7 +62,7 @@ describe('UserService.update', () => {
   });
 
   it('keeps the sessions when nothing security-relevant changes', async () => {
-    await service.update('u1', { role: UserRole.CONTENT_CREATOR, isActive: true }, admin);
+    await service.update('u1', { role: UserRole.CONTENT_MANAGER, isActive: true }, admin);
     expect(sessions.revokeAll).not.toHaveBeenCalled();
   });
 

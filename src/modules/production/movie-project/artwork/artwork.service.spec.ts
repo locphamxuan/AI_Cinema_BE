@@ -10,7 +10,7 @@ import { ArtworkService } from './artwork.service';
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0, 0, 0, 0, 0]);
 const file = (originalname = 'poster.png', buffer = PNG) =>
   ({ originalname, buffer, size: buffer.length }) as Express.Multer.File;
-const reviewer = { id: 'u-rev', role: 'CONTENT_REVIEWER' } as AuthenticatedUser;
+const reviewer = { id: 'u-rev', role: 'CONTENT_MANAGER' } as AuthenticatedUser;
 const BASE = 'https://cdn.example/';
 
 type Tx = { movie: { update: jest.Mock }; episode: { update: jest.Mock } };
@@ -54,15 +54,15 @@ describe('ArtworkService', () => {
     expect(storage.remove).toHaveBeenCalledWith('movies/m1/artwork/old.png', 'public');
   });
 
-  it('lets the Admin who publishes set the poster without being the Reviewer in charge', async () => {
+  it('lets whoever publishes and can read the project set the poster', async () => {
     access.canPublish.mockResolvedValueOnce(true);
     await service.uploadPoster('m1', file(), reviewer);
     expect(access.project).toHaveBeenLastCalledWith('m1', reviewer, 'read');
   });
 
-  it('asks a Reviewer to be the one in charge of the project', async () => {
+  it('asks anyone else to be the manager in charge', async () => {
     await service.uploadPoster('m1', file(), reviewer);
-    expect(access.project).toHaveBeenLastCalledWith('m1', reviewer, 'reviewer');
+    expect(access.project).toHaveBeenLastCalledWith('m1', reviewer, 'manager');
   });
 
   it('keeps a poster that is not one of ours', async () => {

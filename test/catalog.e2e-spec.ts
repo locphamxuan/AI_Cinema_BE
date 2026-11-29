@@ -46,8 +46,8 @@ describe('Public catalog (e2e)', () => {
       signIn(app, 'reviewer01@aicinema.com'),
       signIn(app, 'creator01@aicinema.com'),
     ]);
-    listed = await projectInProduction(reviewer, creator, 4);
-    unreleased = await projectInProduction(reviewer, creator, 1);
+    listed = await projectInProduction(reviewer, 4);
+    unreleased = await projectInProduction(reviewer, 1);
     await reviewer.patch(`/projects/${listed.id}`, {
       title: `Thành phố không ngủ ${Date.now()}`,
       synopsis: 'Một thám tử AI truy tìm kẻ đánh cắp ký ức.',

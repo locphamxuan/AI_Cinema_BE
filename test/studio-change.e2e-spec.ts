@@ -33,18 +33,17 @@ const FEE_C = 45_000_000;
 describe('Studio change with a new contract (e2e)', () => {
   let app: INestApplication<App>;
   let reviewer: Actor;
-  let creator: Actor;
-  let admin: Actor;
+  let manager: Actor;
   let project: ProjectDetail;
   let studioB: Row;
   let studioC: Row;
   let accountB: Actor;
   let accountC: Actor;
 
-  const contracts = () => admin.get<Contract[]>(`/projects/${project.id}/contracts`);
-  const handoffs = () => admin.get<Handoff[]>(`/projects/${project.id}/handoffs`);
+  const contracts = () => manager.get<Contract[]>(`/projects/${project.id}/contracts`);
+  const handoffs = () => manager.get<Handoff[]>(`/projects/${project.id}/handoffs`);
   const change = (studioId: string, offeredFeeVnd: number) =>
-    admin.post<Handoff[]>(`/projects/${project.id}/studio-change`, {
+    manager.post<Handoff[]>(`/projects/${project.id}/studio-change`, {
       studioId,
       reason: 'Studio cũ không kịp tiến độ.',
       offeredFeeVnd,
@@ -52,16 +51,13 @@ describe('Studio change with a new contract (e2e)', () => {
 
   beforeAll(async () => {
     app = await bootApp();
-    [reviewer, creator, admin] = await Promise.all([
-      signIn(app, 'reviewer01@aicinema.com'),
-      signIn(app, 'creator01@aicinema.com'),
-      signIn(app, 'admin@aicinema.com'),
-    ]);
-    project = await projectInProduction(reviewer, creator, 2);
-    [studioB, studioC] = await Promise.all([newStudio(admin, 'Studio B'), newStudio(admin, 'Studio C')]);
+    reviewer = await signIn(app, 'reviewer01@aicinema.com');
+    manager = reviewer;
+    project = await projectInProduction(reviewer, 2);
+    [studioB, studioC] = await Promise.all([newStudio(manager, 'Studio B'), newStudio(manager, 'Studio C')]);
     // One at a time: two concurrent account creations (bcrypt + sign-in) reset the socket in a Jest worker.
-    accountB = await studioAccount(admin, studioB.id);
-    accountC = await studioAccount(admin, studioC.id);
+    accountB = await studioAccount(manager, studioB.id);
+    accountC = await studioAccount(manager, studioC.id);
   });
 
   afterAll(() => app.close());
@@ -131,12 +127,12 @@ describe('Studio change with a new contract (e2e)', () => {
     await proposeCost(accountC, template.id, FEE_C);
     let [live] = await handoffs();
     expect(live).toMatchObject({ milestoneStatus: 'BRIEF_SENT', studio: { id: studioC.id } });
-    await adminSign(admin, template.id);
+    await adminSign(manager, template.id);
 
     [live] = await handoffs();
     expect(live).toMatchObject({ milestoneStatus: 'IN_PROGRESS', offeredFeeVnd: FEE_C, studio: { id: studioC.id } });
     expect(live.contracts.map((c) => c.status)).toEqual(['SIGNED']);
-    const detail = await admin.get<ProjectDetail>(`/projects/${project.id}`);
+    const detail = await manager.get<ProjectDetail>(`/projects/${project.id}`);
     expect(detail).toMatchObject({ status: 'IN_PRODUCTION', studio: { id: studioC.id } });
 
     // Production starts: the new studio may now deliver.

@@ -26,21 +26,21 @@ describe('PermissionsGuard', () => {
     jest.clearAllMocks();
     delete metadata[IS_PUBLIC_KEY];
     metadata[PERMISSIONS_KEY] = [PERMISSION.CONTENT_REVIEW, PERMISSION.PROJECT_MANAGE];
-    accessControl.accountState.mockResolvedValue({ role: UserRole.CONTENT_REVIEWER, isActive: true });
+    accessControl.accountState.mockResolvedValue({ role: UserRole.CONTENT_MANAGER, isActive: true });
     accessControl.permissionsOf.mockResolvedValue(new Set([PERMISSION.PROJECT_MANAGE]));
   });
 
   it('lets through a role holding any one of the listed permissions', async () => {
-    await expect(guard.canActivate(contextFor({ id: 'u1', role: UserRole.CONTENT_REVIEWER }))).resolves.toBe(true);
+    await expect(guard.canActivate(contextFor({ id: 'u1', role: UserRole.CONTENT_MANAGER }))).resolves.toBe(true);
   });
 
   it('checks the role stored now, not the one frozen in the token', async () => {
-    const user = { id: 'u1', role: UserRole.CONTENT_REVIEWER };
-    accessControl.accountState.mockResolvedValue({ role: UserRole.CONTENT_CREATOR, isActive: true });
+    const user = { id: 'u1', role: UserRole.CONTENT_MANAGER };
+    accessControl.accountState.mockResolvedValue({ role: UserRole.CONTENT_MANAGER, isActive: true });
     accessControl.permissionsOf.mockResolvedValue(new Set([PERMISSION.MEDIA_INGEST]));
 
     await expect(guard.canActivate(contextFor(user))).rejects.toThrow(ForbiddenException);
-    expect(user.role).toBe(UserRole.CONTENT_CREATOR);
+    expect(user.role).toBe(UserRole.CONTENT_MANAGER);
   });
 
   it('shuts a locked account out even with a valid token', async () => {

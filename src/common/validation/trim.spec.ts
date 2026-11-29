@@ -9,7 +9,7 @@ describe('Trim / NormalizeEmail', () => {
     const dto = plainToInstance(CreateStaffUserRequestDto, {
       email: '  Creator09@AICinema.com ',
       fullName: '    ',
-      role: 'CONTENT_CREATOR',
+      role: 'CONTENT_MANAGER',
       password: 'Aicinema@123',
     });
     const errors = await validate(dto);

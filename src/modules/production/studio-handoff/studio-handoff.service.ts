@@ -199,7 +199,7 @@ export class StudioHandoffService {
       tx,
     );
     await this.notifications.notify(
-      [project.reviewerId],
+      [project.managerId],
       {
         type: NOTIFICATION_TYPE.STUDIO_HANDOFF_SENT,
         title: `Admin đổi Studio của phim "${project.movie.title}" sang ${studio.name}`,

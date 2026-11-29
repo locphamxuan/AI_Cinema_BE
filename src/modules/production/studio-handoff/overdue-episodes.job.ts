@@ -36,7 +36,7 @@ export class OverdueEpisodesJob implements OnModuleInit {
         dueDate: { lt: startOfToday },
         movie: { project: { status: { in: DELIVERY_PROJECT_STATUSES } } },
       },
-      include: { movie: { select: { title: true, project: { select: { reviewerId: true, studioId: true } } } } },
+      include: { movie: { select: { title: true, project: { select: { managerId: true, studioId: true } } } } },
     });
 
     let flagged = 0;
@@ -47,7 +47,7 @@ export class OverdueEpisodesJob implements OnModuleInit {
       });
       if (alreadyFlagged) continue;
       const studio = await this.notifications.studioAccountIds(episode.movie.project?.studioId);
-      await this.notifications.notify([...studio, episode.movie.project?.reviewerId, ...admins], {
+      await this.notifications.notify([...studio, episode.movie.project?.managerId, ...admins], {
         type: NOTIFICATION_TYPE.EPISODE_OVERDUE,
         title: `Tập ${episode.episodeNumber} của phim "${episode.movie.title}" đã trễ hạn`,
         body: `Studio phải giao tập này trước ngày ${episode.dueDate?.toISOString().slice(0, 10)}.`,

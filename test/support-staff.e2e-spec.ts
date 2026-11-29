@@ -17,7 +17,10 @@ describe('AI Customer Support — Staff hand-off (e2e)', () => {
   beforeAll(async () => {
     app = await bootApp();
     member = await registerMember(app);
-    staff = await signIn(app, 'admin@aicinema.com');
+    // 2026-11-28: the Staff answer members; the Admin only reads the support desk.
+    staff = await signIn(app, 'staff@aicinema.com');
+    const admin = await signIn(app, 'admin@aicinema.com');
+    await admin.get('/admin/support/conversations');
   }, 120000);
 
   afterAll(() => app.close());
@@ -111,7 +114,7 @@ describe('AI Customer Support — Staff hand-off (e2e)', () => {
     await staff.post(
       `/admin/support/conversations/${next.id}/assign`,
       { staffId: '00000000-0000-4000-8000-000000000000' },
-      400,
+      403,
     );
   });
 });

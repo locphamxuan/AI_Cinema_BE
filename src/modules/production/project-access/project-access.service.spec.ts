@@ -1,51 +1,47 @@
-import { ForbiddenException } from '@nestjs/common';
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import type { AuthenticatedUser } from 'src/common/auth/authenticated-user';
+import { PERMISSION } from 'src/common/auth/permissions';
 import { ProjectAccessService } from './project-access.service';
 
-const project = { id: 'm1', reviewerId: 'r1', creatorId: 'lead', movie: { title: 'Phim' } };
-const as = (id: string) => ({ id }) as AuthenticatedUser;
+const project = { id: 'm1', managerId: 'owner', movie: { title: 'Phim' } };
+const as = (id: string, role = 'CONTENT_MANAGER') => ({ id, role }) as AuthenticatedUser;
 
-function setup(seats: string[] = ['helper']) {
+function setup() {
   const prisma = {
     movieProject: { findUnique: jest.fn().mockResolvedValue(project) },
-    episode: { findUnique: jest.fn() },
-    projectCreatorAssignment: {
-      count: jest.fn(({ where }: { where: { creatorId: string } }) => (seats.includes(where.creatorId) ? 1 : 0)),
-    },
+    episode: { findUnique: jest.fn().mockResolvedValue({ id: 'e1', movie: { id: 'm1', project } }) },
   };
-  const accessControl = { permissionsOf: jest.fn().mockResolvedValue(new Set()) };
+  const accessControl = {
+    permissionsOf: jest.fn((role: string) =>
+      Promise.resolve(new Set(role === 'ADMIN' ? [PERMISSION.PROJECT_READ_ALL, PERMISSION.PROJECT_OVERSEE] : [])),
+    ),
+  };
   return { service: new ProjectAccessService(prisma as never, accessControl as never), prisma };
 }
 
 describe('ProjectAccessService', () => {
-  it('lets only the lead Creator speak to the studio', async () => {
+  it('lets only the Content Manager in charge change the project', async () => {
     const { service } = setup();
 
-    await expect(service.project('m1', as('lead'), 'lead')).resolves.toBe(project);
-    await expect(service.project('m1', as('helper'), 'lead')).rejects.toBeInstanceOf(ForbiddenException);
-    await expect(service.project('m1', as('r1'), 'lead')).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(service.project('m1', as('owner'), 'manager')).resolves.toBe(project);
+    await expect(service.episode('e1', as('owner'), 'manager')).resolves.toBeTruthy();
+    await expect(service.project('m1', as('admin', 'ADMIN'), 'manager')).rejects.toBeInstanceOf(ForbiddenException);
   });
 
-  it('still lets another Creator of the team act as a Creator', async () => {
+  it('hides a project from another Content Manager', async () => {
     const { service } = setup();
-    await expect(service.project('m1', as('helper'), 'creator')).resolves.toBe(project);
+
+    await expect(service.project('m1', as('other'), 'read')).rejects.toBeInstanceOf(NotFoundException);
+    await expect(service.episode('e1', as('other'), 'read')).rejects.toBeInstanceOf(NotFoundException);
   });
 
-  it('keeps an episode for the Creator it was given to, and one given to nobody for the lead', async () => {
-    const { service, prisma } = setup();
-    const episode = (assignedCreatorId: string | null) => ({
-      id: 'e1',
-      assignedCreatorId,
-      movie: { id: 'm1', project },
-    });
+  it('lets the Admin read every project and oversee it', async () => {
+    const { service } = setup();
 
-    prisma.episode.findUnique.mockResolvedValue(episode('helper'));
-    await expect(service.episode('e1', as('helper'), 'creator')).resolves.toBeTruthy();
-    await expect(service.episode('e1', as('lead'), 'creator')).resolves.toBeTruthy();
-
-    prisma.episode.findUnique.mockResolvedValue(episode(null));
-    await expect(service.episode('e1', as('lead'), 'creator')).resolves.toBeTruthy();
-    await expect(service.episode('e1', as('helper'), 'creator')).rejects.toThrow('belongs to the lead Creator');
-    await expect(service.episode('e1', as('helper'), 'read')).resolves.toBeTruthy();
+    await expect(service.project('m1', as('admin', 'ADMIN'), 'read')).resolves.toBe(project);
+    await expect(service.oversees(as('admin', 'ADMIN'))).resolves.toBe(true);
+    await expect(service.oversees(as('owner'))).resolves.toBe(false);
+    await expect(service.readableWhere(as('admin', 'ADMIN'))).resolves.toEqual({});
+    await expect(service.readableWhere(as('owner'))).resolves.toEqual({ managerId: 'owner' });
   });
 });

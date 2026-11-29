@@ -1,6 +1,5 @@
 enum ProjectStatus {
   DRAFT
-  ASSIGNED
   IN_PRODUCTION
   COMPLETED
   /// BR-56: a completed project with episodes taken down to be fixed
@@ -16,8 +15,8 @@ model MovieProject {
   id              String        @id @db.Uuid
   ideaDescription String        @map("idea_description") @db.Text
   status          ProjectStatus @default(DRAFT)
-  reviewerId      String        @map("reviewer_id") @db.Uuid
-  creatorId       String?       @map("creator_id") @db.Uuid
+  /// The Content Manager who owns the project end to end (2026-11-28).
+  managerId       String        @map("manager_id") @db.Uuid
   /// The one studio of the project (BR-59), chosen by the Admin; it logs in with STUDIO accounts.
   studioId        String?       @map("studio_id") @db.Uuid
   cancelReason    String?       @map("cancel_reason") @db.Text
@@ -33,10 +32,8 @@ model MovieProject {
   updatedAt       DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   movie              Movie                      @relation(fields: [id], references: [id], onDelete: Cascade)
-  reviewer           User                       @relation("ProjectReviewer", fields: [reviewerId], references: [id], onDelete: Restrict)
-  creator            User?                      @relation("ProjectCreator", fields: [creatorId], references: [id], onDelete: Restrict)
+  manager            User                       @relation("ProjectManager", fields: [managerId], references: [id], onDelete: Restrict)
   studio             Studio?                    @relation(fields: [studioId], references: [id], onDelete: Restrict)
-  creatorAssignments ProjectCreatorAssignment[]
   ideaFiles          MovieIdeaFile[]
   studioHandoffs     StudioHandoff[]
   costEntries        ProductionCostEntry[]
@@ -47,8 +44,7 @@ model MovieProject {
   auditLogs          AuditLog[]
 
   @@index([status])
-  @@index([reviewerId])
-  @@index([creatorId])
+  @@index([managerId])
   @@index([studioId])
   @@map("movie_projects")
 }

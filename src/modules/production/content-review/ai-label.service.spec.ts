@@ -76,7 +76,7 @@ describe('AiLabelService.apply (BR-40)', () => {
   it('labels the approved version, resets compliance, audits, notifies and returns the sheet', async () => {
     await expect(service.apply('asset-1', dto, reviewer)).resolves.toEqual({ sheet: true });
 
-    expect(access.mediaAsset).toHaveBeenCalledWith('asset-1', reviewer, 'reviewer');
+    expect(access.mediaAsset).toHaveBeenCalledWith('asset-1', reviewer, 'manager');
     expect(tx.episode.updateMany).toHaveBeenCalledWith({
       where: {
         id: 'ep-1',

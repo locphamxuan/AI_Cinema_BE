@@ -32,7 +32,7 @@ export class AiLabelService {
   ) {}
 
   async apply(mediaAssetId: string, dto: ApplyAiLabelRequestDto, user: AuthenticatedUser) {
-    const asset = await this.access.mediaAsset(mediaAssetId, user, 'reviewer');
+    const asset = await this.access.mediaAsset(mediaAssetId, user, 'manager');
     assertProjectStatus(asset.episode.project.status, DELIVERY_PROJECT_STATUSES, 'label media');
     this.reviews.assertUnderReview(asset, REVIEWED_STATUSES);
 

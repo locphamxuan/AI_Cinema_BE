@@ -8,7 +8,7 @@ import { CONTENT_EVENT } from 'src/modules/platform/audit-log/content-events';
 import type { ProjectAccessService } from 'src/modules/production/project-access/project-access.service';
 import { IdeaFileService } from './idea-file.service';
 
-const REVIEWER = { id: 'rev', role: UserRole.CONTENT_REVIEWER };
+const REVIEWER = { id: 'rev', role: UserRole.CONTENT_MANAGER };
 const PROJECT = { id: 'p1', status: ProjectStatus.DRAFT };
 const upload = (originalname: string, buffer: Buffer) =>
   ({ originalname, buffer, size: buffer.length }) as Express.Multer.File;

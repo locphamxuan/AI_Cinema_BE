@@ -14,5 +14,5 @@ export function liftProject<E extends { movie: Movie & { project: MovieProject |
 
 /** A production row's project as lists show it: who owns it and the movie title. */
 export const PROJECT_REF = {
-  select: { id: true, reviewerId: true, creatorId: true, movie: { select: { title: true } } },
+  select: { id: true, managerId: true, movie: { select: { title: true } } },
 } satisfies Prisma.MovieProjectDefaultArgs;

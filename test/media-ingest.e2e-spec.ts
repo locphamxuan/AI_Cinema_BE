@@ -66,7 +66,7 @@ describe('Media ingest (e2e)', () => {
       signIn(app, 'creator01@aicinema.com'),
       signIn(app, 'creator02@aicinema.com'),
     ]);
-    project = await projectInProduction(reviewer, creator, 3);
+    project = await projectInProduction(reviewer, 3);
     studio = studioOf(project.id);
   });
 
