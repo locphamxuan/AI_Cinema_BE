@@ -1,7 +1,7 @@
 # Phạm vi câu hỏi của Trợ lý AI cho Member
 
 Trợ lý AI chỉ trả lời từ hai nguồn:
-- **Knowledge Base** (KB): bài viết do Admin quản lý. Bài mẫu nằm ở `prisma/knowledge-seed-data.ts`.
+- **Knowledge Base** (KB): bài viết do Admin quản lý trong màn AI hỗ trợ; code không seed bài nào.
 - **Công cụ chỉ đọc**: dữ liệu của chính Member đang đăng nhập, lấy theo `memberId` của phiên. AI không chọn được `memberId`.
 
 Câu trả lời không dựa trên một trong hai nguồn này sẽ bị cổng phạm vi `applyScopeGate()` thay bằng câu "ngoài phạm vi hỗ trợ". AI không tự hứa hoàn tiền, cộng Coin hay đổi gói; với những yêu cầu đó, AI chuyển ca cho Staff.
@@ -37,6 +37,5 @@ AI từ chối các câu hỏi sau và nhắc lại phạm vi hỗ trợ:
 
 ## Cách kiểm thử
 
-- Bộ đánh giá RAG gồm `rag-eval-answer-cases.ts` (27 ca trả lời) và `rag-eval-escalation-cases.ts`. Mỗi bài KB có ít nhất một ca.
 - Cổng phạm vi được kiểm thử ở `scope-gate.spec.ts`.
 - Các tool dữ liệu được kiểm thử ở `support-tools.service.spec.ts` và `activity-tools.spec.ts`.

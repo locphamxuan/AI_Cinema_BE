@@ -1,10 +1,9 @@
 import 'dotenv/config';
 import { PrismaPg } from '@prisma/adapter-pg';
 import * as bcrypt from 'bcrypt';
-import { PrismaClient, UserRole } from '@prisma/client';
+import { PrismaClient } from '@prisma/client';
 import { DEFAULT_ROLE_PERMISSIONS, PERMISSION_CATALOG } from '../src/common/auth/permissions';
-import { GENRE_CATALOG } from './genre-catalog';
-import { SEED_POLICIES, SEED_REWARD_PRIZES, SEED_REWARD_RULES } from './seed-data';
+import { SEED_POLICIES } from './seed-data';
 
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString) throw new Error('DATABASE_URL is not set');
@@ -38,40 +37,6 @@ async function seedPolicies() {
 }
 
 /**
- * The default ladder and wheel, booked under the first Admin; rows the Admin already has (by code) are left as they
- * are. The seed creates no account (a real database has its own), so with no Admin yet the rewards wait.
- */
-async function seedRewards(): Promise<boolean> {
-  const admin = await firstAdmin();
-  if (!admin) return false;
-  for (const rule of SEED_REWARD_RULES) {
-    const taken = await prisma.rewardRule.count({ where: { streakDay: rule.streakDay, isActive: true } });
-    if (taken) continue;
-    await prisma.rewardRule.upsert({
-      where: { code: rule.code },
-      update: {},
-      create: { ...rule, createdById: admin.id },
-    });
-  }
-  for (const prize of SEED_REWARD_PRIZES) {
-    await prisma.rewardPrize.upsert({
-      where: { code: prize.code },
-      update: {},
-      create: { ...prize, createdById: admin.id },
-    });
-  }
-  return true;
-}
-
-function firstAdmin() {
-  return prisma.user.findFirst({
-    where: { role: UserRole.ADMIN },
-    orderBy: { createdAt: 'asc' },
-    select: { id: true },
-  });
-}
-
-/**
  * Studio Web as an OAuth client (2026-11-12). The redirect_uris come from the same env the API reads, so a
  * local Studio Web on :3100 works out of the box; production sets OAUTH_STUDIO_WEB_REDIRECT_URIS. With no
  * OAUTH_STUDIO_WEB_CLIENT_SECRET the client is public and relies on PKCE alone.
@@ -93,17 +58,16 @@ async function seedStudioWebClient() {
   await prisma.oAuthClient.upsert({ where: { clientId }, update: data, create: { clientId, ...data } });
 }
 
+/**
+ * The system bootstrap only: the permission catalog with each role's default grants, the legal policies (an AI label
+ * needs the active labelling policy) and the Studio Web OAuth client. Accounts, genres, plans, rewards, films and the
+ * support knowledge base are the Admin's data, never seeded.
+ */
 async function main() {
-  for (const { name, description } of GENRE_CATALOG) {
-    await prisma.genre.upsert({ where: { name }, update: { description }, create: { name, description } });
-  }
   await seedPermissions();
   await seedPolicies();
-  const rewards = await seedRewards();
   await seedStudioWebClient();
-  console.log(
-    `Seeded genres, permissions, policies, ${rewards ? 'rewards' : 'no rewards (no Admin yet)'} and the Studio Web client.`,
-  );
+  console.log('Seeded permissions, policies and the Studio Web client.');
 }
 
 main()

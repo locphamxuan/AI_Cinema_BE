@@ -33,14 +33,14 @@ The database is published on `localhost:54320` (`postgres` / `postgres`, db `ai_
 npm ci                      # also generates the Prisma client (postinstall)
 cp .env.example .env        # set DATABASE_URL and JWT_SECRET
 npx prisma migrate deploy   # create or update the schema
-npx prisma db seed          # genres, permissions, legal policies, rewards, the Studio Web client
+npx prisma db seed          # permissions, legal policies, the Studio Web client
 npm run start:local         # http://localhost:3001/api, Swagger on /api/docs
 ```
 
-The seed creates no account: a real database already has its own. The default rewards are booked under the
-first Admin, so on a new database create an Admin first and seed again. Public registration always creates a
-`MEMBER` (18+, BR-54). The e2e suites create their own accounts in their own database
-(`test/support/e2e-accounts.ts`).
+The seed is the system bootstrap only. Accounts, genres, plans, rewards, films and the support knowledge base
+are the Admin's data and are never seeded; a real database already has them. Public registration always creates
+a `MEMBER` (18+, BR-54). The e2e suites create their own accounts and data in their own database
+(`test/support/e2e-fixtures.ts`).
 
 With a pooled `DATABASE_URL` (Neon's `-pooler` host), set `DIRECT_DATABASE_URL` to the direct host: the
 Prisma CLI uses it, since a pooler cannot hold the lock `migrate deploy` takes (error P1002).
