@@ -34,6 +34,7 @@ import { StudioPortalModule } from 'src/modules/production/studio-portal/studio-
 import { PlatformSettingModule } from 'src/modules/platform/platform-setting/platform-setting.module';
 import { FinanceModule } from 'src/modules/platform/finance/finance.module';
 import { UserModule } from 'src/modules/identity/user/user.module';
+import { UserPreferenceModule } from 'src/modules/user-preference/user-preference.module';
 import { AppController } from './app.controller';
 
 @Module({
@@ -74,6 +75,7 @@ import { AppController } from './app.controller';
     EpisodeAccessModule,
     PlaybackModule,
     SupportModule,
+    UserPreferenceModule,
   ],
   controllers: [AppController],
   providers: [
