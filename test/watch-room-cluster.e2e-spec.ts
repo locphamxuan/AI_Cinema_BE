@@ -83,7 +83,7 @@ describe('Watch room across two API instances (e2e)', () => {
       signIn(setup, 'reviewer01@aicinema.com'),
       signIn(setup, 'creator01@aicinema.com'),
     ]);
-    const project = await projectInProduction(reviewer, creator, 1);
+    const project = await projectInProduction(reviewer, 1);
     episodeId = episodesOf(project)[0].id;
     await reviewer.patch(`/projects/${project.id}`, {
       synopsis: 'Hai người bạn ở hai thành phố cùng xem một bộ phim.',

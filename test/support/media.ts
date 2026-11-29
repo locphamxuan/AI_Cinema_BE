@@ -40,36 +40,28 @@ export async function compliantEpisode(reviewer: Actor, creator: Actor, episodeI
   return asset;
 }
 
-const ADMIN_EMAIL = 'admin@aicinema.com';
-
 /**
- * MF-1 §5–6 (07/11/2026): the Reviewer confirms the Final Film (when it is not yet), then the Admin publishes or
+ * MF-1 §5–6 (2026-11-28): the Content Manager confirms the Final Film (when it is not yet), then publishes or
  * schedules it. `path` is the publications path of the episode.
  */
-export async function release<T = Row>(reviewer: Actor, path: string, body: object = {}, status?: number): Promise<T> {
+export async function release<T = Row>(manager: Actor, path: string, body: object = {}, status?: number): Promise<T> {
   const episodeId = path.split('/')[2];
-  await reviewer.attempt(`/episodes/${episodeId}/final-confirmation`);
-  const admin = await reviewer.signInAs(ADMIN_EMAIL);
-  return admin.post<T>(path, body, status);
+  await manager.attempt(`/episodes/${episodeId}/final-confirmation`);
+  return manager.post<T>(path, body, status);
 }
 
-/**
- * 2026-11-11: only the Admin prices an episode (BR-29) and flags it free for Guests / Members (BR-03).
- * `anyActor` only lends its app to sign the Admin in.
- */
+/** 2026-11-28: the Content Manager of the project prices an episode (BR-29) and flags it free (BR-03). */
 export async function priceEpisode(
-  anyActor: Actor,
+  manager: Actor,
   episodeId: string,
   coinPrice: number,
   flags?: { isFreeForGuest?: boolean; isFreeForMember?: boolean },
 ): Promise<void> {
-  const admin = await anyActor.signInAs(ADMIN_EMAIL);
-  await admin.patch(`/episodes/${episodeId}/coin-price`, { coinPrice });
-  if (flags) await admin.patch(`/episodes/${episodeId}/access-flags`, flags);
+  await manager.patch(`/episodes/${episodeId}/coin-price`, { coinPrice });
+  if (flags) await manager.patch(`/episodes/${episodeId}/access-flags`, flags);
 }
 
-/** Only the Admin takes a release down or cancels it. */
-export async function unpublish<T = Row>(anyActor: Actor, path: string, body: object, status?: number): Promise<T> {
-  const admin = await anyActor.signInAs(ADMIN_EMAIL);
-  return admin.post<T>(path, body, status);
+/** The Content Manager takes a release down or cancels it. */
+export async function unpublish<T = Row>(manager: Actor, path: string, body: object, status?: number): Promise<T> {
+  return manager.post<T>(path, body, status);
 }

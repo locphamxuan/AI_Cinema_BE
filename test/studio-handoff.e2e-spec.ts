@@ -51,62 +51,60 @@ describe('Studio contract and hand-off (e2e)', () => {
   let app: INestApplication<App>;
   let reviewer: Actor;
   let creator: Actor;
-  let admin: Actor;
+  let manager: Actor;
   let studio: Actor;
   let project: ProjectDetail;
   let handoffId: string;
 
   beforeAll(async () => {
     app = await bootApp();
-    [reviewer, creator, admin] = await Promise.all([
+    [reviewer, creator] = await Promise.all([
       signIn(app, 'reviewer01@aicinema.com'),
       signIn(app, 'creator01@aicinema.com'),
-      signIn(app, 'admin@aicinema.com'),
     ]);
-    project = await assignedProject(reviewer, creator, 2);
-    studio = await studioAccount(admin, project.studio!.id);
+    manager = reviewer;
+    project = await assignedProject(reviewer, 2);
+    studio = await studioAccount(manager, project.studio!.id);
   });
 
   afterAll(() => app.close());
 
   const handoffs = () => reviewer.get<Handoff[]>(`/projects/${project.id}/handoffs`);
-  const contracts = () => admin.get<Contract[]>(`/projects/${project.id}/contracts`);
+  const contracts = () => manager.get<Contract[]>(`/projects/${project.id}/contracts`);
   const script = (path = '') => `/projects/${project.id}/script${path}`;
 
-  it('takes the script through the Reviewer and the Admin, both able to send it back', async () => {
-    await reviewer.post(script('/versions'), { content: 'x' }, 403);
-    await creator.post(script('/versions'), { content: 'CẢNH 1 — bản nháp' });
-    await creator.post(script('/versions'), { content: 'again' }, 409);
+  it('lets the Content Manager write the script, send it back and make it final', async () => {
+    await creator.post(script('/versions'), { content: 'x' }, 404);
+    await reviewer.post(script('/versions'), { content: 'CẢNH 1 — bản nháp' });
+    await reviewer.post(script('/versions'), { content: 'again' }, 409);
     await reviewer.post(script('/review'), { approve: false }, 400);
     await reviewer.post(script('/review'), { approve: false, comment: 'Mở đầu quá chậm.' });
-    await admin.post(script('/final-review'), { approve: true }, 409);
+    await reviewer.post(script('/final-review'), { approve: true }, 409);
 
-    await creator.post(script('/versions'), { content: 'CẢNH 1 — bản 2', note: 'Cắt bớt mở đầu' });
+    await reviewer.post(script('/versions'), { content: 'CẢNH 1 — bản 2', note: 'Cắt bớt mở đầu' });
     await reviewer.post(script('/review'), { approve: true });
-    await admin.post(script('/final-review'), { approve: false, comment: 'Đổi kết phim.' });
-    expect((await creator.get<Script>(script())).status).toBe('REVISION_REQUESTED');
+    await reviewer.post(script('/final-review'), { approve: false, comment: 'Đổi kết phim.' });
+    expect((await reviewer.get<Script>(script())).status).toBe('REVISION_REQUESTED');
 
-    await creator.post(script('/versions'), { content: 'CẢNH 1 — bản 3' });
+    await reviewer.post(script('/versions'), { content: 'CẢNH 1 — bản 3' });
     await reviewer.post(script('/review'), { approve: true });
     // Every episode needs a deadline before the studio is contracted.
     const [, second] = episodesOf(project);
     const prisma = app.get(PrismaService);
     await prisma.episode.update({ where: { id: second.id }, data: { deliveryDeadline: null } });
-    await admin.post(script('/final-review'), { approve: true }, 409);
+    await reviewer.post(script('/final-review'), { approve: true }, 409);
     await reviewer.patch(`/episodes/${second.id}`, { deliveryDeadline: inDays(14) });
-    await reviewer.post(script('/final-review'), { approve: true }, 403);
-    const final = await admin.post<Script>(script('/final-review'), { approve: true });
+    const final = await reviewer.post<Script>(script('/final-review'), { approve: true });
     expect(final).toMatchObject({ status: 'FINAL', currentVersion: 3 });
-    expect(final.reviews.map((r) => [r.stage, r.approved])[0]).toEqual(['ADMIN', true]);
-    await creator.post(script('/versions'), { content: 'too late' }, 409);
+    await reviewer.post(script('/versions'), { content: 'too late' }, 409);
 
     const [template] = await contracts();
     expect(template).toMatchObject({ round: 1, status: 'SENT', costVnd: null, handoff: null });
-    expect((await reviewer.get<ProjectDetail>(`/projects/${project.id}`)).status).toBe('ASSIGNED');
+    expect((await reviewer.get<ProjectDetail>(`/projects/${project.id}`)).status).toBe('DRAFT');
   });
 
   it('shows the studio only its own projects, with the Final Script', async () => {
-    const stranger = await studioAccount(admin, (await newStudio(admin, 'Studio lạ')).id);
+    const stranger = await studioAccount(manager, (await newStudio(manager, 'Studio lạ')).id);
     expect(await stranger.get<Row[]>('/studio-portal/contracts')).toEqual([]);
     await stranger.get(`/studio-portal/projects/${project.id}`, 404);
     await creator.get('/studio-portal/contracts', 403);
@@ -126,16 +124,16 @@ describe('Studio contract and hand-off (e2e)', () => {
 
   it('negotiates the cost round by round until both sides signed, then hands the project off', async () => {
     const [template] = await contracts();
-    await adminSign(admin, template.id, 409);
+    await adminSign(manager, template.id, 409);
     await proposeCost(studio, template.id, 45_000_500, 400);
     await proposeCost(studio, template.id, 45_000_000);
     // The Admin's counter must fit the budget (100 000 000).
-    await adminCounter(admin, template.id, 100_001_000, 409);
-    const countered = (await adminCounter(admin, template.id, 35_000_000)) as Contract;
+    await adminCounter(manager, template.id, 100_001_000, 409);
+    const countered = (await adminCounter(manager, template.id, 35_000_000)) as Contract;
     expect(countered).toMatchObject({ round: 2, status: 'ADMIN_COUNTERED' });
     const again = (await studioCounter(studio, countered.id, HANDOFF_FEE_VND)) as Contract;
     expect(again).toMatchObject({ round: 3, status: 'STUDIO_SIGNED' });
-    const signed = (await adminSign(admin, again.id)) as Contract;
+    const signed = (await adminSign(manager, again.id)) as Contract;
     expect(signed.status).toBe('SIGNED');
     expect(signed.handoff).not.toBeNull();
     handoffId = signed.handoff!.id;
@@ -151,7 +149,7 @@ describe('Studio contract and hand-off (e2e)', () => {
       expect(episode.status).toBe('AWAITING_MEDIA');
       expect(episode.dueDate).toEqual(episode.deliveryDeadline);
     }
-    await admin.post(`/projects/${project.id}/contracts`, {}, 409);
+    await manager.post(`/projects/${project.id}/contracts`, {}, 409);
   });
 
   it('takes the studio film to the Reviewer, who asks the studio for changes directly', async () => {
@@ -182,7 +180,7 @@ describe('Studio contract and hand-off (e2e)', () => {
     await creator.patch(`/projects/${project.id}/handoffs/${handoffId}/milestone`, { status: 'DELIVERED' }, 404);
   });
 
-  it('emails the studio under the name of the Admin or the Reviewer, with no attachment', async () => {
+  it('emails the studio under the name of the Content Manager, with no attachment', async () => {
     const prisma = app.get(PrismaService);
     const { email } = await prisma.studio.findUniqueOrThrow({ where: { id: project.studio!.id } });
     const mails = await prisma.emailMessage.findMany({ where: { toEmail: email }, orderBy: { createdAt: 'asc' } });
@@ -193,11 +191,11 @@ describe('Studio contract and hand-off (e2e)', () => {
       attachments: mail.attachmentKeys.length,
     }));
     const from = (replyTo: string) => ({ replyTo, template: 'STUDIO_UPDATE', status: 'SENT', attachments: 0 });
-    // Template, the Admin's counter, the signature, then the Reviewer's change request.
+    // Template, the counter, the signature, then the change request: all from the Content Manager.
     expect(sent).toEqual([
-      from('admin@aicinema.com'),
-      from('admin@aicinema.com'),
-      from('admin@aicinema.com'),
+      from('reviewer01@aicinema.com'),
+      from('reviewer01@aicinema.com'),
+      from('reviewer01@aicinema.com'),
       from('reviewer01@aicinema.com'),
     ]);
   });
@@ -205,19 +203,20 @@ describe('Studio contract and hand-off (e2e)', () => {
   it('changes the studio only with a reason, from the catalog, and keeps the history', async () => {
     const next = await newStudio(reviewer, 'Studio B');
     const inactive = await newStudio(reviewer, 'Studio C');
+    const admin = await reviewer.signInAs('admin@aicinema.com');
     await admin.patch(`/studios/${inactive.id}`, { isActive: false });
     const path = `/projects/${project.id}/studio-change`;
 
     const reason = 'Studio đầu tiên trễ hạn hai lần.';
     const swap = { studioId: next.id, reason, offeredFeeVnd: 70_000_000 };
-    // The Admin deals with the studios now, not the Creator.
-    await creator.post(path, swap, 403);
-    await admin.post(path, { studioId: next.id, offeredFeeVnd: 70_000_000 }, 400);
-    await admin.post(path, { ...swap, studioId: inactive.id }, 409);
+    // Only the Content Manager of the project changes its studio.
+    await creator.post(path, swap, 404);
+    await manager.post(path, { studioId: next.id, offeredFeeVnd: 70_000_000 }, 400);
+    await manager.post(path, { ...swap, studioId: inactive.id }, 409);
     // BR-59: the old studio keeps what it was paid; the rest of its 40M returns to the 60M left.
-    await admin.post(path, { ...swap, forfeitedVnd: 50_000_000 }, 400);
-    await admin.post(path, { ...swap, forfeitedVnd: 31_000_000 }, 409);
-    const history = await admin.post<Handoff[]>(path, { ...swap, forfeitedVnd: 30_000_000 });
+    await manager.post(path, { ...swap, forfeitedVnd: 50_000_000 }, 400);
+    await manager.post(path, { ...swap, forfeitedVnd: 31_000_000 }, 409);
+    const history = await manager.post<Handoff[]>(path, { ...swap, forfeitedVnd: 30_000_000 });
 
     expect(history.map((h) => h.studio.name)).toEqual(['Studio B', 'Studio Ánh Trăng']);
     expect(history.map((h) => h.milestoneStatus)).toEqual(['BRIEF_SENT', 'SUPERSEDED']);

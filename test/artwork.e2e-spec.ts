@@ -18,14 +18,14 @@ describe('Project artwork (e2e)', () => {
       signIn(app, 'reviewer01@aicinema.com'),
       signIn(app, 'creator01@aicinema.com'),
     ]);
-    project = await assignedProject(reviewer, creator, 1);
+    project = await assignedProject(reviewer, 1);
   });
 
   afterAll(() => app.close());
 
-  it('stores the poster of a project and the thumbnail of an episode, for the Reviewer only', async () => {
+  it('stores the poster of a project and the thumbnail of an episode, for its Content Manager only', async () => {
     const poster = { field: 'file', name: 'poster.png', content: PNG };
-    await creator.upload(`/projects/${project.id}/poster`, poster, {}, 403);
+    await creator.upload(`/projects/${project.id}/poster`, poster, {}, 404);
 
     const stored = await reviewer.upload<{ posterUrl: string }>(`/projects/${project.id}/poster`, poster);
     expect(stored.posterUrl).toMatch(/\.png$/);

@@ -44,7 +44,7 @@ describe('Refunding a Coin payment (e2e)', () => {
       signIn(app, 'creator01@aicinema.com'),
       signIn(app, 'admin@aicinema.com'),
     ]);
-    project = await projectInProduction(reviewer, creator, 1);
+    project = await projectInProduction(reviewer, 1);
     await reviewer.patch(`/projects/${project.id}`, {
       synopsis: 'Người thợ đồng hồ trả lại từng phút đã mượn của thành phố.',
       ageRating: 'T16',

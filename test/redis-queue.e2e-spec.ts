@@ -128,13 +128,13 @@ describe('Media delivery through Redis (e2e)', () => {
   });
 
   it('queues the delivery and the worker sends the episode to review', async () => {
-    const project = await projectInProduction(reviewer, creator, 1);
+    const project = await projectInProduction(reviewer, 1);
     const [episode] = episodesOf(project);
 
     const queued = await deliver(creator, episode.id);
     expect(['PENDING', 'READY']).toContain(queued.ingestStatus);
 
-    await until(async () => (await creator.get(`/media-assets/${queued.id}`)).ingestStatus === 'READY');
+    await until(async () => (await reviewer.get(`/media-assets/${queued.id}`)).ingestStatus === 'READY');
     const detail = await reviewer.get<{ seasons: { episodes: { status: string }[] }[] }>(`/projects/${project.id}`);
     expect(detail.seasons[0].episodes[0].status).toBe('IN_REVIEW');
   });

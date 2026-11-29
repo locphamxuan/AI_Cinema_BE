@@ -49,7 +49,7 @@ describe('Project pipeline (e2e)', () => {
       signIn(app, 'admin@aicinema.com'),
     ]);
     title = `Pipeline ${randomUUID()}`;
-    project = await assignedProject(reviewer, creator, 2);
+    project = await assignedProject(reviewer, 2);
     await reviewer.patch(`/projects/${project.id}`, { title });
   });
 
@@ -58,7 +58,7 @@ describe('Project pipeline (e2e)', () => {
   it('lists the project with its episodes, before any script or contract', async () => {
     const detail = await reviewer.get<Parameters<typeof episodesOf>[0]>(`/projects/${project.id}`);
     const row = (await rowOf(reviewer))!;
-    expect(row).toMatchObject({ title, status: 'ASSIGNED', script: null, contract: null, openChangeRequests: 0 });
+    expect(row).toMatchObject({ title, status: 'DRAFT', script: null, contract: null });
     expect(row.genres.length).toBeGreaterThan(0);
     expect(row.episodes.map((e) => [e.id, e.episodeNumber])).toEqual(episodesOf(detail).map((e, i) => [e.id, i + 1]));
     expect(row.episodes[0]).toMatchObject({ status: 'DRAFT', finalConfirmedAt: null, coinPrice: null });
@@ -66,15 +66,15 @@ describe('Project pipeline (e2e)', () => {
     expect(row).not.toHaveProperty('contracts');
   });
 
-  it('is scoped like GET /projects: the team and the Admin read it, another Reviewer does not', async () => {
-    expect(await rowOf(creator)).toBeDefined();
+  it('is scoped like GET /projects: the Content Manager and the Admin read it, another manager does not', async () => {
     expect(await rowOf(admin)).toBeDefined();
     expect(await rowOf(otherReviewer)).toBeUndefined();
+    expect(await rowOf(creator)).toBeUndefined();
   });
 
   it('pages and filters like GET /projects, and is not read as a project id', async () => {
     const page = await reviewer.get<Page>(
-      `/projects/pipeline?search=${encodeURIComponent(title)}&filter.status=$in:ASSIGNED&limit=1`,
+      `/projects/pipeline?search=${encodeURIComponent(title)}&filter.status=$in:DRAFT&limit=1`,
     );
     expect(page.meta.totalItems).toBe(1);
     const none = await reviewer.get<Page>(
@@ -84,7 +84,7 @@ describe('Project pipeline (e2e)', () => {
   });
 
   it('follows the script and the open contract round, and drops the contract once signed', async () => {
-    await finalScript(reviewer, creator, project.id);
+    await finalScript(reviewer, project.id);
     let row = (await rowOf(admin))!;
     expect(row.script).toMatchObject({ status: 'FINAL', currentVersion: 1 });
     expect(row.script?.latestVersionAt).toEqual(expect.any(String));
