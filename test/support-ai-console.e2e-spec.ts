@@ -10,7 +10,7 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient, UserRole } from '@prisma/client';
 import type { App } from 'supertest/types';
 import { bootApp, signIn, type Actor, type Row } from './support/api';
-import { createAccounts, SEED_USER_PASSWORD } from '../prisma/seed-accounts';
+import { createAccounts, SEED_USER_PASSWORD } from './support/accounts';
 
 const RUN = `e2e-console-${Date.now()}`;
 const MEMBER_EMAIL = `member-${RUN}@aicinema.com`;

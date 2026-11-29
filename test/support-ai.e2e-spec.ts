@@ -12,7 +12,7 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient, SupportStatus, UserRole } from '@prisma/client';
 import type { App } from 'supertest/types';
 import { bootApp, signIn, type Actor, type Row } from './support/api';
-import { createAccounts, SEED_USER_PASSWORD } from '../prisma/seed-accounts';
+import { createAccounts, SEED_USER_PASSWORD } from './support/accounts';
 
 const RUN = `e2e-${Date.now()}`;
 const MEMBER_EMAIL = 'member01@aicinema.com'; // e2e-accounts

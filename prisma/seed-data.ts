@@ -1,21 +1,6 @@
-import { PolicyType, RewardPrizeType, UserRole } from '@prisma/client';
-import type { SeedAccount } from './seed-accounts';
+import { PolicyType, RewardPrizeType } from '@prisma/client';
 
-/** The platform's four accounts; a new one signs in with SEED_USER_PASSWORD until its owner changes it. */
-export const ADMIN_EMAIL = 'admin@gmail.com';
-export const SEED_ACCOUNTS: SeedAccount[] = [
-  { email: ADMIN_EMAIL, fullName: 'Quản trị viên AI Cinema', role: UserRole.ADMIN },
-  { email: 'reviewer@gmail.com', fullName: 'Reviewer AI Cinema', role: UserRole.CONTENT_REVIEWER },
-  { email: 'creator.aicinema@gmail.com', fullName: 'Creator AI Cinema', role: UserRole.CONTENT_CREATOR },
-  {
-    email: 'abc@gmail.com',
-    fullName: 'Thành viên AI Cinema',
-    role: UserRole.MEMBER,
-    dateOfBirth: new Date('2003-05-14'),
-  },
-];
-
-/** The rules the Reviewer follows when labelling and checking a version (BR-40, BR-42), as plain text. */
+/** The platform's three accounts; a new one signs in with SEED_USER_PASSWORD until its owner changes it. */
 export const SEED_POLICIES = [
   {
     name: 'Quy định gắn nhãn nội dung do AI tạo',
@@ -26,7 +11,7 @@ export const SEED_POLICIES = [
       'Mọi tập phim có phần do AI tạo hoặc chỉnh sửa phải được gắn nhãn rõ ràng khi phát cho người xem (Điều 44 Luật số 134/2025/QH15).',
       '- Nhãn hiện trên màn hình ở mọi tập đã phát hành.',
       '- Thông tin phim trong danh mục luôn ghi rõ là nội dung do AI tạo.',
-      '- Reviewer kiểm tra nhãn trước khi tập được công khai.',
+      '- Content Manager kiểm tra nhãn trước khi tập được công khai.',
       '- Mọi lần gắn hoặc đổi nhãn đều được ghi lại.',
     ].join('\n'),
   },
@@ -82,9 +67,3 @@ export const SEED_REWARD_PRIZES: {
 ];
 
 /** The demo Staff login (support inbox): its own password, not SEED_USER_PASSWORD. */
-export const SEED_STAFF_ACCOUNT = {
-  email: 'staff@gmail.com',
-  fullName: 'Nhân viên hỗ trợ AI Cinema',
-  role: UserRole.STAFF,
-};
-export const SEED_STAFF_PASSWORD = process.env.SEED_STAFF_PASSWORD ?? 'Staff123456';

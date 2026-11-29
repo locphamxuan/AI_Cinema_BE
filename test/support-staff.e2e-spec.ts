@@ -4,7 +4,6 @@ import { INestApplication } from '@nestjs/common';
 import type { App } from 'supertest/types';
 import { bootApp, signIn, type Actor, type Row } from './support/api';
 import { registerMember } from './support/members';
-import { SEED_STAFF_ACCOUNT, SEED_STAFF_PASSWORD } from '../prisma/seed-data';
 
 type Conversation = Row & { status: string; aiSummary: string | null; escalationReason: string | null };
 
@@ -19,7 +18,7 @@ describe('AI Customer Support — Staff hand-off (e2e)', () => {
     app = await bootApp();
     member = await registerMember(app);
     // 2026-11-28: the Staff answer members; the Admin only reads the support desk.
-    staff = await signIn(app, SEED_STAFF_ACCOUNT.email, SEED_STAFF_PASSWORD);
+    staff = await signIn(app, 'staff@aicinema.com');
     const admin = await signIn(app, 'admin@aicinema.com');
     await admin.get('/admin/support/conversations');
   }, 120000);

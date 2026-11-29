@@ -19,6 +19,7 @@ import {
   ProjectStatus,
   PolicyType,
   PrismaClient,
+  UserRole,
 } from '@prisma/client';
 
 interface CatalogSubtitle {
@@ -93,18 +94,14 @@ async function genreIds(names: string[]): Promise<string[]> {
   return [...new Set(ids)];
 }
 
-async function seedMovie(
-  source: CatalogMovie,
-  people: { reviewerId: string; creatorId: string },
-  policies: Record<PolicyType, string>,
-) {
+async function seedMovie(source: CatalogMovie, people: { managerId: string }, policies: Record<PolicyType, string>) {
   const genres = await genreIds(source.genres);
   const now = new Date();
   const today = new Date(now.toISOString().slice(0, 10));
   const studio = await prisma.studio.upsert({
     where: { email: CATALOG_STUDIO.email },
     update: {},
-    create: { ...CATALOG_STUDIO, note: SOURCE_NOTE, createdById: people.reviewerId },
+    create: { ...CATALOG_STUDIO, note: SOURCE_NOTE, createdById: people.managerId },
   });
 
   await prisma.$transaction(
@@ -122,8 +119,7 @@ async function seedMovie(
             create: {
               ideaDescription: `${SOURCE_NOTE}\n${source.episodes.map((e) => e.file).join('\n')}`,
               status: ProjectStatus.COMPLETED,
-              reviewerId: people.reviewerId,
-              creatorId: people.creatorId,
+              managerId: people.managerId,
               studioId: studio.id,
               handedOffAt: now,
               completedAt: now,
@@ -154,7 +150,7 @@ async function seedEpisode(
   tx: Tx,
   at: { movieId: string; seasonId: string; source: CatalogMovie; today: Date; now: Date },
   source: CatalogEpisode,
-  people: { reviewerId: string; creatorId: string },
+  people: { managerId: string },
   policies: Record<PolicyType, string>,
 ) {
   const episode = await tx.episode.create({
@@ -194,18 +190,18 @@ async function seedEpisode(
       },
       proposedLabelType: LabelType.AI_GENERATED,
       submissionNote: SOURCE_NOTE,
-      submittedById: people.creatorId,
+      submittedById: people.managerId,
     },
   });
   await tx.contentReview.create({
-    data: { mediaAssetId: asset.id, reviewerId: people.reviewerId, decision: ContentReviewDecision.APPROVED },
+    data: { mediaAssetId: asset.id, reviewerId: people.managerId, decision: ContentReviewDecision.APPROVED },
   });
   await tx.aiContentLabel.create({
     data: {
       mediaAssetId: asset.id,
       labelType: LabelType.AI_GENERATED,
       labelText: LABEL_TEXT,
-      appliedById: people.reviewerId,
+      appliedById: people.managerId,
       policyId: policies[PolicyType.AI_LABELING],
     },
   });
@@ -214,7 +210,7 @@ async function seedEpisode(
       mediaAssetId: asset.id,
       checkType,
       result: 'PASS' as const,
-      checkedById: people.reviewerId,
+      checkedById: people.managerId,
       checkedAt: at.now,
       policyId: policies[POLICY_OF[checkType]],
     })),
@@ -225,7 +221,7 @@ async function seedEpisode(
     data: { approvedMediaAssetId: asset.id, coinPrice: EPISODE_COIN_PRICE, status: EpisodeStatus.PUBLISHED },
   });
   await tx.publication.create({
-    data: { episodeId: episode.id, mediaAssetId: asset.id, publishedAt: at.now, publishedById: people.reviewerId },
+    data: { episodeId: episode.id, mediaAssetId: asset.id, publishedAt: at.now, publishedById: people.managerId },
   });
   await attachSubtitles(tx, asset.id, source.subtitles ?? []);
 }
@@ -258,11 +254,13 @@ async function backfillSubtitles(movieId: string, source: CatalogMovie): Promise
 }
 
 async function main() {
-  const [reviewer, creator] = await Promise.all([
-    prisma.user.findUnique({ where: { email: 'reviewer@gmail.com' }, select: { id: true } }),
-    prisma.user.findUnique({ where: { email: 'creator.aicinema@gmail.com' }, select: { id: true } }),
-  ]);
-  if (!reviewer || !creator) throw new Error('Seed accounts missing: run `prisma db seed` first');
+  // The films are put under the first Content Manager of the database.
+  const manager = await prisma.user.findFirst({
+    where: { role: UserRole.CONTENT_MANAGER },
+    orderBy: { createdAt: 'asc' },
+    select: { id: true },
+  });
+  if (!manager) throw new Error('No Content Manager account in this database: create one first');
   const policies = await activePolicies();
   const catalog = readCatalog();
 
@@ -274,7 +272,7 @@ async function main() {
       if (tracks) console.log(`~ ${source.title}: ${tracks} subtitle track(s)`);
       continue;
     }
-    await seedMovie(source, { reviewerId: reviewer.id, creatorId: creator.id }, policies);
+    await seedMovie(source, { managerId: manager.id }, policies);
     added += 1;
     console.log(`+ ${source.title}`);
   }

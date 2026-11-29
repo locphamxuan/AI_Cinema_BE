@@ -1,12 +1,11 @@
 import 'dotenv/config';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient, UserRole } from '@prisma/client';
-import { createAccounts, type SeedAccount, SEED_USER_PASSWORD } from '../../prisma/seed-accounts';
+import { createAccounts, type SeedAccount, SEED_USER_PASSWORD } from './accounts';
 
 /**
- * Accounts only the e2e suites use: several Content Managers to prove one cannot touch another's
- * project, an Admin besides the seeded one, and a Member. They live in the e2e database alone;
- * `prisma db seed` keeps a real database to the platform's accounts.
+ * The accounts the e2e suites sign in with: several Content Managers to prove one cannot touch another's project,
+ * an Admin, a Staff and a Member. `prisma db seed` creates no account: a real database already has its own.
  */
 const E2E_ACCOUNTS: SeedAccount[] = [
   ...[1, 2, 3].map((n) => ({
@@ -20,6 +19,7 @@ const E2E_ACCOUNTS: SeedAccount[] = [
     role: UserRole.CONTENT_MANAGER,
   })),
   { email: 'admin@aicinema.com', fullName: 'Admin e2e', role: UserRole.ADMIN },
+  { email: 'staff@aicinema.com', fullName: 'Staff e2e', role: UserRole.STAFF },
   {
     email: 'member01@aicinema.com',
     fullName: 'Member e2e',

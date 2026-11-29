@@ -1,7 +1,7 @@
 import * as bcrypt from 'bcrypt';
 import type { PrismaClient, UserRole } from '@prisma/client';
 
-/** What every account a seed creates signs in with, until its owner changes it. */
+/** What every account the e2e suites create signs in with. */
 export const SEED_USER_PASSWORD = process.env.SEED_USER_PASSWORD ?? 'Aicinema@123';
 
 export interface SeedAccount {

@@ -23,7 +23,6 @@
     "start:prod": "node dist/main",
     "seed:catalog": "tsx prisma/seed-catalog.ts",
     "seed:prune-movies": "tsx prisma/prune-non-r2-movies.ts",
-    "seed:mf1-demo": "nest build && node dist/cli/mf1-demo/seed-mf1-demo.main.js",
     "seed:platform-setting": "tsx prisma/seed-platform-setting.ts",
     "seed:membership-plans": "tsx prisma/seed-membership-plans.ts",
     "seed:support-knowledge": "tsx prisma/seed-support-knowledge.ts",

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { SEED_USER_PASSWORD } from '../../prisma/seed-accounts';
+import { SEED_USER_PASSWORD } from './accounts';
 import type { Actor, Row } from './api';
 import { adminSign, LEGAL_PROFILE, proposeCost } from './contracts';
 

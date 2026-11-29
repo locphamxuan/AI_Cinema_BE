@@ -9,8 +9,7 @@
  */
 import 'dotenv/config';
 import { PrismaPg } from '@prisma/adapter-pg';
-import { PlanPeriod, Prisma, PrismaClient } from '@prisma/client';
-import { ADMIN_EMAIL } from './seed-data';
+import { PlanPeriod, Prisma, PrismaClient, UserRole } from '@prisma/client';
 
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString) throw new Error('DATABASE_URL is not set');
@@ -61,8 +60,12 @@ const SEED_PLANS: SeedPlan[] = [
 ];
 
 async function main() {
-  const admin = await prisma.user.findUnique({ where: { email: ADMIN_EMAIL }, select: { id: true } });
-  if (!admin) throw new Error('Seed accounts missing: run `prisma db seed` first');
+  const admin = await prisma.user.findFirst({
+    where: { role: UserRole.ADMIN },
+    orderBy: { createdAt: 'asc' },
+    select: { id: true },
+  });
+  if (!admin) throw new Error('No Admin account in this database: create one first');
 
   let newPlans = 0;
   let newPrices = 0;
