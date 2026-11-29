@@ -1,0 +1,32 @@
+import { Injectable } from '@nestjs/common';
+import { PrismaService } from 'src/infrastructure/prisma/prisma.service';
+
+const MOVIE_TASTE = {
+  select: { id: true, country: true, genres: { select: { genre: { select: { name: true } } } } },
+} as const;
+
+@Injectable()
+export class ViewingHistoryService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async listForTaste(userId: string, since: Date) {
+    return this.prisma.watchProgress.findMany({
+      where: { userId, updatedAt: { gte: since } },
+      select: {
+        positionSeconds: true,
+        durationSeconds: true,
+        completed: true,
+        episode: { select: { targetDurationSeconds: true, movie: MOVIE_TASTE } },
+      },
+    });
+  }
+
+  async latestUpdatedAt(userId: string): Promise<Date | null> {
+    const row = await this.prisma.watchProgress.findFirst({
+      where: { userId },
+      orderBy: { updatedAt: 'desc' },
+      select: { updatedAt: true },
+    });
+    return row?.updatedAt ?? null;
+  }
+}

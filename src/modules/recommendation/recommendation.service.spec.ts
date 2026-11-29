@@ -1,5 +1,5 @@
 import { RecommendationService } from './recommendation.service';
-import { RecommendationResponseDto } from './recommendation-response.dto';
+import { RecommendationResponseDto } from './dto/recommendation.response.dto';
 
 describe('RecommendationService', () => {
   const prisma = {
@@ -10,8 +10,12 @@ describe('RecommendationService', () => {
     movie: { findMany: jest.fn(), findFirst: jest.fn() },
     $queryRaw: jest.fn(),
   };
+  const viewingHistory = {
+    listForTaste: jest.fn(),
+    latestUpdatedAt: jest.fn(),
+  };
   /** A fresh service per test: results are cached 6 h per member. */
-  const newService = () => new RecommendationService(prisma as never);
+  const newService = () => new RecommendationService(prisma as never, viewingHistory as never);
 
   const movie = (overrides: Record<string, unknown> = {}) => ({
     id: 'm1',
@@ -29,9 +33,9 @@ describe('RecommendationService', () => {
     prisma.$queryRaw.mockResolvedValue([]);
     prisma.movieLike.groupBy.mockResolvedValue([]);
     prisma.movieLike.findMany.mockResolvedValue([]);
-    prisma.watchProgress.findMany.mockResolvedValue([]);
+    viewingHistory.listForTaste.mockResolvedValue([]);
     prisma.movieLike.count.mockResolvedValue(0);
-    prisma.watchProgress.findFirst.mockResolvedValue(null);
+    viewingHistory.latestUpdatedAt.mockResolvedValue(null);
     prisma.savedMovie.findMany.mockResolvedValue([]);
     prisma.savedMovie.count.mockResolvedValue(0);
   });
@@ -80,7 +84,7 @@ describe('RecommendationService', () => {
   it('scores the genres and the country the member actually watches (BR-68)', async () => {
     prisma.user.findUnique.mockResolvedValue({ dateOfBirth: new Date('1990-01-01') });
     // The member watched a Vietnamese Drama; m-drama matches both, m-comedy neither.
-    prisma.watchProgress.findMany.mockResolvedValue([
+    viewingHistory.listForTaste.mockResolvedValue([
       {
         positionSeconds: 600,
         durationSeconds: 600,

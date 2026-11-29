@@ -4,7 +4,7 @@ import type { AuthenticatedUser } from 'src/common/auth/authenticated-user';
 import { CurrentUser } from 'src/common/decorators/current-user.decorator';
 import { Public } from 'src/common/decorators/public.decorator';
 import { RecommendationService } from './recommendation.service';
-import { RecommendationResponseDto } from './recommendation-response.dto';
+import { RecommendationResponseDto } from './dto/recommendation.response.dto';
 
 @ApiTags('recommendations')
 @Controller('recommendations')

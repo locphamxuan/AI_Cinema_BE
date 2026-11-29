@@ -1,7 +1,8 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from 'src/infrastructure/prisma/prisma.service';
+import { ViewingHistoryService } from 'src/modules/viewing-history/viewing-history.service';
 import { isAdult } from 'src/modules/identity/auth/credentials';
-import { RecommendationResponseDto } from './recommendation-response.dto';
+import { RecommendationResponseDto } from './dto/recommendation.response.dto';
 import {
   buildTaste,
   countryAffinity,
@@ -40,7 +41,10 @@ export class RecommendationService {
   private readonly cache = new Map<string, { at: number; stamp: string; rows: RecommendationResponseDto[] }>();
   private snapshot?: { at: number; movies: CandidateMovie[]; popularity: Map<string, number> };
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly viewingHistory: ViewingHistoryService,
+  ) {}
 
   /**
    * "Dành cho bạn": genres and countries the member watches to the end score up, the ones they leave in the
@@ -175,15 +179,7 @@ export class RecommendationService {
     const [likes, saved, progress] = await Promise.all([
       this.prisma.movieLike.findMany({ where: { userId }, select: { movie: MOVIE_TASTE } }),
       this.prisma.savedMovie.findMany({ where: { userId }, select: { movie: MOVIE_TASTE } }),
-      this.prisma.watchProgress.findMany({
-        where: { userId, updatedAt: { gte: since } },
-        select: {
-          positionSeconds: true,
-          durationSeconds: true,
-          completed: true,
-          episode: { select: { targetDurationSeconds: true, movie: MOVIE_TASTE } },
-        },
-      }),
+      this.viewingHistory.listForTaste(userId, since),
     ]);
     return buildTaste(
       likes.map((l) => l.movie),
@@ -194,16 +190,12 @@ export class RecommendationService {
 
   /** Changes whenever the member likes or saves a movie or watches an episode. */
   private async tasteStamp(userId: string): Promise<string> {
-    const [likes, saved, latest] = await Promise.all([
+    const [likes, saved] = await Promise.all([
       this.prisma.movieLike.count({ where: { userId } }),
       this.prisma.savedMovie.count({ where: { userId } }),
-      this.prisma.watchProgress.findFirst({
-        where: { userId },
-        orderBy: { updatedAt: 'desc' },
-        select: { updatedAt: true },
-      }),
     ]);
-    return `${likes}:${saved}:${latest?.updatedAt.getTime() ?? 0}`;
+    const latest = await this.viewingHistory.latestUpdatedAt(userId);
+    return `${likes}:${saved}:${latest?.getTime() ?? 0}`;
   }
 
   private score(movie: CandidateMovie, taste: Taste, popularity: number): number {
