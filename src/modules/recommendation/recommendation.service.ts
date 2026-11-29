@@ -7,7 +7,6 @@ import { isAdult } from 'src/modules/identity/auth/credentials';
 import { RecommendationResponseDto } from './dto/recommendation.response.dto';
 import {
   buildTaste,
-  countryAffinity,
   genreAffinity,
   genreOverlap,
   reasonFor,
@@ -17,9 +16,9 @@ import {
 import { LISTED, loadCandidates, loadPopularity, type CandidateMovie } from './recommendation-catalog';
 
 /** "Phim tương tự" on a movie page: overlap with that movie only. */
-const SIMILAR_WEIGHTS = { genres: 0.6, country: 0.15, popularity: 0.25 } as const;
+const SIMILAR_WEIGHTS = { genres: 0.75, popularity: 0.25 } as const;
 /** "Xem gì tiếp" right after a movie ends: like that movie, and like the member. */
-const AFTER_WEIGHTS = { genres: 0.4, country: 0.1, taste: 0.3, popularity: 0.2 } as const;
+const AFTER_WEIGHTS = { genres: 0.5, taste: 0.3, popularity: 0.2 } as const;
 
 const PAGE_SIZE = 20;
 const SHORT_LIST = 12;
@@ -33,7 +32,7 @@ const AGE_GATE_LABELS = new Set(['T18']);
 const CACHE_MAX_MEMBERS = 5000;
 
 const MOVIE_TASTE = {
-  select: { id: true, country: true, genres: { select: { genre: { select: { name: true } } } } },
+  select: { id: true, genres: { select: { genre: { select: { name: true } } } } },
 } as const;
 
 @Injectable()
@@ -103,13 +102,9 @@ export class RecommendationService {
       .filter((m) => m.id !== movieId && this.allowed(m, adult))
       .map((m) => {
         const { shared, overlap } = genreOverlap(target, m);
-        const sameCountry = !!m.country && m.country === target.country;
-        const score =
-          SIMILAR_WEIGHTS.genres * overlap +
-          SIMILAR_WEIGHTS.country * (sameCountry ? 1 : 0) +
-          SIMILAR_WEIGHTS.popularity * (popularity.get(m.id) ?? 0);
-        const reason = shared.length ? `Cùng thể loại ${shared[0]}` : sameCountry ? `Cùng quốc gia ${m.country}` : null;
-        return { movie: m, score, reason, related: shared.length > 0 || sameCountry };
+        const score = SIMILAR_WEIGHTS.genres * overlap + SIMILAR_WEIGHTS.popularity * (popularity.get(m.id) ?? 0);
+        const reason = shared.length ? `Cùng thể loại ${shared[0]}` : null;
+        return { movie: m, score, reason, related: shared.length > 0 };
       })
       .filter((s) => s.related)
       .sort((a, b) => b.score - a.score)
@@ -133,18 +128,14 @@ export class RecommendationService {
       .filter((m) => m.id !== movieId && !taste.seen.has(m.id) && this.allowed(m, adult))
       .map((m) => {
         const { shared, overlap } = genreOverlap(target, m);
-        const sameCountry = !!m.country && m.country === target.country;
-        const personal = (genreAffinity(m, taste) + countryAffinity(m, taste)) / 2;
+        const personal = genreAffinity(m, taste);
         const score =
           AFTER_WEIGHTS.genres * overlap +
-          AFTER_WEIGHTS.country * (sameCountry ? 1 : 0) +
           AFTER_WEIGHTS.taste * personal +
           AFTER_WEIGHTS.popularity * (popularity.get(m.id) ?? 0);
         const reason = shared.length
           ? `Vì bạn vừa xem "${target.title}": cùng thể loại ${shared[0]}`
-          : sameCountry
-            ? `Vì bạn vừa xem "${target.title}": cùng quốc gia ${m.country}`
-            : reasonFor(m, taste);
+          : reasonFor(m, taste);
         return { movie: m, score, reason };
       })
       .sort((a, b) => b.score - a.score)
@@ -204,7 +195,6 @@ export class RecommendationService {
   private score(movie: CandidateMovie, taste: Taste, preferences: Map<string, number>, popularity: number): number {
     return recommendationScore({
       movieGenres: movie.genres.map((item) => item.genre.name),
-      movieCountry: movie.country,
       releaseYear: movie.releaseYear,
       preferences,
       taste,

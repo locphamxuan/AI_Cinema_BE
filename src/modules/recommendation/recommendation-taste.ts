@@ -1,7 +1,7 @@
 /**
  * BR-68 — the member's taste read from what they actually do, not only from what they opened:
  * a movie watched to the end counts fully, one dropped half-way a little, and one left in the
- * first minutes counts *against* its genres and country.
+ * first minutes counts *against* its genres.
  */
 export type Engagement = 'LIKED' | 'SAVED' | 'FINISHED' | 'ENGAGED' | 'DROPPED' | 'BOUNCED';
 
@@ -21,7 +21,7 @@ const ENGAGED_RATIO = 0.5;
 /** Below this share of the first episode the member left right away. */
 const BOUNCE_RATIO = 0.2;
 
-export type TasteMovie = { id: string; country: string | null; genres: { genre: { name: string } }[] };
+export type TasteMovie = { id: string; genres: { genre: { name: string } }[] };
 
 export type ProgressRow = {
   positionSeconds: number;
@@ -35,10 +35,8 @@ export type Taste = {
   seen: Set<string>;
   behaviors: Map<string, Engagement>;
   genre: Map<string, number>;
-  country: Map<string, number>;
   /** Sum of the positive weights: the scale affinities are measured against. */
   positiveGenre: number;
-  positiveCountry: number;
 };
 
 const ratioOf = (row: ProgressRow): number => {
@@ -87,17 +85,13 @@ export function buildTaste(likes: TasteMovie[], progress: ProgressRow[], saved: 
     seen: new Set(movies.keys()),
     behaviors,
     genre: new Map(),
-    country: new Map(),
     positiveGenre: 0,
-    positiveCountry: 0,
   };
   for (const [id, movie] of movies) {
     const weight = ENGAGEMENT_WEIGHT[behaviors.get(id)!];
     for (const { genre } of movie.genres) taste.genre.set(genre.name, (taste.genre.get(genre.name) ?? 0) + weight);
-    if (movie.country) taste.country.set(movie.country, (taste.country.get(movie.country) ?? 0) + weight);
   }
   taste.positiveGenre = [...taste.genre.values()].filter((w) => w > 0).reduce((a, b) => a + b, 0);
-  taste.positiveCountry = [...taste.country.values()].filter((w) => w > 0).reduce((a, b) => a + b, 0);
   return taste;
 }
 
@@ -112,11 +106,6 @@ export function genreAffinity(movie: TasteMovie, taste: Taste): number {
   return clamp((best + worst) / taste.positiveGenre);
 }
 
-export function countryAffinity(movie: TasteMovie, taste: Taste): number {
-  if (!movie.country || !taste.positiveCountry) return 0;
-  return clamp((taste.country.get(movie.country) ?? 0) / taste.positiveCountry);
-}
-
 export const TRENDING_REASON = 'Đang thịnh hành trên AI Cinema';
 
 /** The strongest taste signal the movie matches, in words the Member reads under the poster. */
@@ -125,7 +114,6 @@ export function reasonFor(movie: TasteMovie, taste: Taste): string {
     .map(({ genre }) => ({ name: genre.name, weight: taste.genre.get(genre.name) ?? 0 }))
     .sort((a, b) => b.weight - a.weight)[0];
   if (genre && genre.weight > 0) return `Hợp gu ${genre.name} bạn hay xem hết`;
-  if (movie.country && (taste.country.get(movie.country) ?? 0) > 0) return `Phim ${movie.country} bạn hay xem`;
   return TRENDING_REASON;
 }
 

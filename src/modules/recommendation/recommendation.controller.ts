@@ -28,7 +28,7 @@ export class RecommendationController {
 
   @Get('similar/:movieId')
   @Public()
-  @ApiOperation({ summary: 'Movies similar to one movie (genres, country, popularity); T18 only for adults (BR-68)' })
+  @ApiOperation({ summary: 'Movies similar to one movie (genres, popularity); T18 only for adults (BR-68)' })
   @ApiOkResponse({ type: [RecommendationResponseDto] })
   similar(@Param('movieId', ParseUUIDPipe) movieId: string, @Req() req: { user?: AuthenticatedUser }) {
     // Public: a Guest has no user, a signed-in Member's age opens T18 titles.

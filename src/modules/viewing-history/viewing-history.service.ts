@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from 'src/infrastructure/prisma/prisma.service';
 
 const MOVIE_TASTE = {
-  select: { id: true, country: true, genres: { select: { genre: { select: { name: true } } } } },
+  select: { id: true, genres: { select: { genre: { select: { name: true } } } } },
 } as const;
 
 @Injectable()

@@ -7,9 +7,8 @@ import {
   type TasteMovie,
 } from './recommendation-taste';
 
-const film = (id: string, genre: string, country = 'VN'): TasteMovie => ({
+const film = (id: string, genre: string): TasteMovie => ({
   id,
-  country,
   genres: [{ genre: { name: genre } }],
 });
 const row = (movie: TasteMovie, positionSeconds: number, completed = false, duration = 1000): ProgressRow => ({

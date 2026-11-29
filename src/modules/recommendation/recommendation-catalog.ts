@@ -21,7 +21,6 @@ export type CandidateMovie = {
   title: string;
   ageRating: string | null;
   posterUrl: string | null;
-  country: string | null;
   releaseYear: number | null;
   genres: { genre: { name: string } }[];
   accessType: 'FREE' | 'PREMIUM';
@@ -37,7 +36,6 @@ export async function loadCandidates(prisma: PrismaService): Promise<CandidateMo
       title: true,
       ageRating: true,
       posterUrl: true,
-      country: true,
       releaseYear: true,
       genres: { select: { genre: { select: { name: true } } } },
       episodes: {

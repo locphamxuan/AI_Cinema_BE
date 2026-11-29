@@ -4,7 +4,7 @@ import { ViewingHistoryService } from 'src/modules/viewing-history/viewing-histo
 import { buildTaste } from 'src/modules/recommendation/recommendation-taste';
 
 const MOVIE_TASTE = {
-  select: { id: true, country: true, genres: { select: { genre: { select: { name: true } } } } },
+  select: { id: true, genres: { select: { genre: { select: { name: true } } } } },
 } as const;
 
 const TASTE_WINDOW_MS = 90 * 24 * 3600 * 1000;
