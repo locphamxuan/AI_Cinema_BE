@@ -14,8 +14,12 @@ describe('RecommendationService', () => {
     listForTaste: jest.fn(),
     latestUpdatedAt: jest.fn(),
   };
+  const userPreferences = {
+    getGenrePreferences: jest.fn(),
+  };
   /** A fresh service per test: results are cached 6 h per member. */
-  const newService = () => new RecommendationService(prisma as never, viewingHistory as never);
+  const newService = () =>
+    new RecommendationService(prisma as never, viewingHistory as never, userPreferences as never);
 
   const movie = (overrides: Record<string, unknown> = {}) => ({
     id: 'm1',
@@ -36,6 +40,7 @@ describe('RecommendationService', () => {
     viewingHistory.listForTaste.mockResolvedValue([]);
     prisma.movieLike.count.mockResolvedValue(0);
     viewingHistory.latestUpdatedAt.mockResolvedValue(null);
+    userPreferences.getGenrePreferences.mockResolvedValue([]);
     prisma.savedMovie.findMany.mockResolvedValue([]);
     prisma.savedMovie.count.mockResolvedValue(0);
   });

@@ -1,6 +1,8 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from 'src/infrastructure/prisma/prisma.service';
 import { ViewingHistoryService } from 'src/modules/viewing-history/viewing-history.service';
+import { UserPreferenceService } from 'src/modules/user-preference/user-preference.service';
+import { recommendationScore } from './recommendation.scoring';
 import { isAdult } from 'src/modules/identity/auth/credentials';
 import { RecommendationResponseDto } from './dto/recommendation.response.dto';
 import {
@@ -14,8 +16,6 @@ import {
 } from './recommendation-taste';
 import { LISTED, loadCandidates, loadPopularity, type CandidateMovie } from './recommendation-catalog';
 
-/** BR-68 hybrid score: taste read from viewing behavior + platform popularity + recency. */
-const WEIGHTS = { genreAffinity: 0.4, countryAffinity: 0.2, popularity: 0.25, recency: 0.15 } as const;
 /** "Phim tương tự" on a movie page: overlap with that movie only. */
 const SIMILAR_WEIGHTS = { genres: 0.6, country: 0.15, popularity: 0.25 } as const;
 /** "Xem gì tiếp" right after a movie ends: like that movie, and like the member. */
@@ -44,6 +44,7 @@ export class RecommendationService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly viewingHistory: ViewingHistoryService,
+    private readonly userPreferences: UserPreferenceService,
   ) {}
 
   /**
@@ -66,9 +67,11 @@ export class RecommendationService {
     }
 
     const taste = await this.tasteOf(userId);
+    const preferences = await this.userPreferences.getGenrePreferences(userId);
+    const preferenceMap = new Map(preferences.map((item) => [item.genre, item.score]));
     const rows = movies
       .filter((m) => !taste.seen.has(m.id) && this.allowed(m, adult))
-      .map((m) => ({ movie: m, score: this.score(m, taste, popularity.get(m.id) ?? 0) }))
+      .map((m) => ({ movie: m, score: this.score(m, taste, preferenceMap, popularity.get(m.id) ?? 0) }))
       .sort((a, b) => b.score - a.score)
       .slice(0, PAGE_SIZE)
       .map((s) => RecommendationResponseDto.from(s.movie, s.score, 'hybrid', reasonFor(s.movie, taste)));
@@ -198,18 +201,14 @@ export class RecommendationService {
     return `${likes}:${saved}:${latest?.getTime() ?? 0}`;
   }
 
-  private score(movie: CandidateMovie, taste: Taste, popularity: number): number {
-    return (
-      WEIGHTS.genreAffinity * genreAffinity(movie, taste) +
-      WEIGHTS.countryAffinity * countryAffinity(movie, taste) +
-      WEIGHTS.popularity * popularity +
-      WEIGHTS.recency * this.recency(movie.releaseYear)
-    );
-  }
-
-  private recency(releaseYear: number | null): number {
-    if (!releaseYear) return 0;
-    const age = new Date().getFullYear() - releaseYear;
-    return Math.max(0, 1 - age / 20);
+  private score(movie: CandidateMovie, taste: Taste, preferences: Map<string, number>, popularity: number): number {
+    return recommendationScore({
+      movieGenres: movie.genres.map((item) => item.genre.name),
+      movieCountry: movie.country,
+      releaseYear: movie.releaseYear,
+      preferences,
+      taste,
+      popularity,
+    });
   }
 }

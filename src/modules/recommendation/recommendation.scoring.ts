@@ -1,0 +1,48 @@
+import { countryAffinity } from './recommendation-taste';
+
+export const SCORING_WEIGHTS = {
+  genre: 0.5,
+  behavior: 0.2,
+  popularity: 0.25,
+  recency: 0.05,
+} as const;
+
+export type GenrePreferenceMap = Map<string, number>;
+
+export function genreSimilarity(movieGenres: string[], preferences: GenrePreferenceMap): number {
+  if (!preferences.size || !movieGenres.length) return 0;
+  return Math.max(0, ...movieGenres.map((genre) => preferences.get(genre) ?? 0));
+}
+
+export function behaviorSimilarity(
+  movie: { country: string | null },
+  taste: { positiveCountry: number; country: Map<string, number> },
+): number {
+  return Math.max(0, countryAffinity(movie as any, taste as any));
+}
+
+export function recencyScore(releaseYear: number | null): number {
+  if (!releaseYear) return 0;
+  const age = new Date().getFullYear() - releaseYear;
+  return Math.max(0, 1 - age / 20);
+}
+
+export function recommendationScore(input: {
+  movieGenres: string[];
+  movieCountry: string | null;
+  releaseYear: number | null;
+  preferences: GenrePreferenceMap;
+  taste: { country: Map<string, number>; positiveCountry: number };
+  popularity: number;
+}): number {
+  const genre = genreSimilarity(input.movieGenres, input.preferences);
+  const behavior = behaviorSimilarity({ country: input.movieCountry }, input.taste);
+  const popularity = Math.max(0, Math.min(1, input.popularity));
+  const recency = recencyScore(input.releaseYear);
+  return (
+    SCORING_WEIGHTS.genre * genre +
+    SCORING_WEIGHTS.behavior * behavior +
+    SCORING_WEIGHTS.popularity * popularity +
+    SCORING_WEIGHTS.recency * recency
+  );
+}
