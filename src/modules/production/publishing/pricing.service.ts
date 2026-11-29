@@ -20,10 +20,9 @@ import { liftProject, WITH_PROJECT } from 'src/modules/production/project-access
 const UNRESOLVED: PriceAlertStatus[] = [PriceAlertStatus.OPEN, PriceAlertStatus.CHANGE_REQUESTED];
 
 /**
- * MF-1 steps 12–13 (2026-11-11): the Admin alone prices each episode and flags which ones are
- * free before publishing (BR-29, BR-03/BR-19); the Reviewer stops at the Final Film. A price
- * outside the platform range is saved anyway and raises a price alert as a validation warning on
- * the Admin portal (BR-47). A free-for-Guest episode is always free for Members too.
+ * MF-1 (2026-11-28): the Content Manager of the project prices each episode and flags which ones are free before
+ * publishing (BR-29, BR-03/BR-19). The price must sit inside the Coin range the Admin sets (BR-47); a later change of
+ * the range leaves the prices already set alone. A free-for-Guest episode is always free for Members too.
  */
 @Injectable()
 export class PricingService {
@@ -36,18 +35,23 @@ export class PricingService {
   ) {}
 
   async setPrice(episodeId: string, coinPrice: number, user: AuthenticatedUser) {
-    const episode = await this.access.episode(episodeId, user, 'read');
+    const episode = await this.access.episode(episodeId, user, 'manager');
     assertProjectStatus(
       episode.project.status,
       [...OPEN_PROJECT_STATUSES, ProjectStatus.COMPLETED, ProjectStatus.UNDER_REVISION],
       'price an episode',
     );
     const { episodeCoinPriceMin: rangeMin, episodeCoinPriceMax: rangeMax } = await this.settings.get();
-    const inRange = coinPrice >= rangeMin && coinPrice <= rangeMax;
+    if (coinPrice < rangeMin || coinPrice > rangeMax) {
+      throw new BadRequestException({
+        message: `The price must be between ${rangeMin} and ${rangeMax} Coins`,
+        details: { reason: 'PRICE_OUT_OF_RANGE', rangeMin, rangeMax },
+      });
+    }
 
-    const alert = await this.prisma.$transaction(async (tx) => {
+    await this.prisma.$transaction(async (tx) => {
       await tx.episode.update({ where: { id: episodeId }, data: { coinPrice } });
-      // A new price settles the alerts about the previous one.
+      // A new price settles any alert left from before the range became binding.
       await tx.priceAlert.updateMany({
         where: { episodeId, status: { in: UNRESOLVED } },
         data: { status: PriceAlertStatus.RESOLVED, handledAt: new Date() },
@@ -63,10 +67,8 @@ export class PricingService {
         },
         tx,
       );
-      if (inRange) return null;
-      return this.raiseAlert(tx, { ...episode, coinPrice }, rangeMin, rangeMax, user.id);
     });
-    return { episodeId, coinPrice, inRange, rangeMin, rangeMax, alert };
+    return { episodeId, coinPrice, inRange: true, rangeMin, rangeMax, alert: null };
   }
 
   /**
@@ -85,7 +87,7 @@ export class PricingService {
         details: { reason: 'NO_ACCESS_FLAG' },
       });
     }
-    const episode = await this.access.episode(episodeId, user, 'read');
+    const episode = await this.access.episode(episodeId, user, 'manager');
     assertProjectStatus(
       episode.project.status,
       [...OPEN_PROJECT_STATUSES, ProjectStatus.COMPLETED, ProjectStatus.UNDER_REVISION],
@@ -158,7 +160,7 @@ export class PricingService {
       if (count === 0) throw changedMeanwhile('The alert changed meanwhile; reload it');
       await this.recordAlert(tx, alert, CONTENT_EVENT.PRICE_CHANGE_ASKED, admin.id, { note: note.trim() });
       await this.notifications.notify(
-        [project.reviewerId],
+        [project.managerId],
         {
           type: NOTIFICATION_TYPE.PRICE_CHANGE_REQUEST,
           title: `Admin hỏi ý kiến về giá tập ${alert.episode.episodeNumber} của phim "${movie.title}"`,
@@ -206,41 +208,6 @@ export class PricingService {
       },
       tx,
     );
-  }
-
-  private async raiseAlert(
-    tx: PrismaTx,
-    episode: { id: string; episodeNumber: number; movieId: string; coinPrice: number; movie: { title: string } },
-    rangeMin: number,
-    rangeMax: number,
-    reviewerId: string,
-  ) {
-    const alert = await tx.priceAlert.create({
-      data: { episodeId: episode.id, coinPrice: episode.coinPrice, rangeMin, rangeMax, setById: reviewerId },
-    });
-    await this.auditLog.record(
-      {
-        action: CONTENT_EVENT.PRICE_OUT_OF_RANGE,
-        entityType: 'PriceAlert',
-        entityId: alert.id,
-        projectId: episode.movieId,
-        actorId: reviewerId,
-        payload: { episodeId: episode.id, coinPrice: episode.coinPrice, rangeMin, rangeMax },
-      },
-      tx,
-    );
-    await this.notifications.notify(
-      await this.notifications.adminIds(tx),
-      {
-        type: NOTIFICATION_TYPE.PRICE_OUT_OF_RANGE,
-        title: `Giá tập ${episode.episodeNumber} của phim "${episode.movie.title}" nằm ngoài khoảng cho phép`,
-        body: `${episode.coinPrice} Coin, khoảng cho phép ${rangeMin}–${rangeMax} Coin.`,
-        link: `/admin/price-alerts`,
-        payload: { projectId: episode.movieId, episodeId: episode.id, priceAlertId: alert.id },
-      },
-      tx,
-    );
-    return alert;
   }
 
   private async findAlert(alertId: string) {

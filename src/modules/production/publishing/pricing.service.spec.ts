@@ -18,7 +18,7 @@ const EPISODE = {
   isFreeForGuest: false,
   isFreeForMember: false,
   movie: { title: 'Phim' },
-  project: { status: ProjectStatus.IN_PRODUCTION, reviewerId: 'rev' },
+  project: { status: ProjectStatus.IN_PRODUCTION, managerId: 'rev' },
 };
 
 describe('PricingService', () => {
@@ -47,7 +47,7 @@ describe('PricingService', () => {
     episode: {
       movieId: 'p1',
       episodeNumber: 3,
-      movie: { id: 'p1', title: 'Phim', project: { reviewerId: 'rev' } },
+      movie: { id: 'p1', title: 'Phim', project: { managerId: 'rev' } },
     },
   });
 
@@ -70,7 +70,7 @@ describe('PricingService', () => {
       rangeMax: 50,
       alert: null,
     });
-    expect(access.episode).toHaveBeenCalledWith('e1', ADMIN, 'read');
+    expect(access.episode).toHaveBeenCalledWith('e1', ADMIN, 'manager');
     expect(db.episode.update).toHaveBeenCalledWith({ where: { id: 'e1' }, data: { coinPrice: 20 } });
     expect(db.priceAlert.updateMany).toHaveBeenCalledWith({
       where: { episodeId: 'e1', status: { in: [PriceAlertStatus.OPEN, PriceAlertStatus.CHANGE_REQUESTED] } },
@@ -86,22 +86,15 @@ describe('PricingService', () => {
     expect(db.priceAlert.create).not.toHaveBeenCalled();
   });
 
-  it('keeps an out-of-range price but raises an alert for the Admins (BR-47)', async () => {
-    const result = await service.setPrice('e1', 80, ADMIN);
-    expect(result).toMatchObject({ inRange: false, alert: { id: 'a1' } });
-    expect(db.episode.update).toHaveBeenCalledWith({ where: { id: 'e1' }, data: { coinPrice: 80 } });
-    expect(db.priceAlert.create).toHaveBeenCalledWith({
-      data: { episodeId: 'e1', coinPrice: 80, rangeMin: 5, rangeMax: 50, setById: 'admin' },
-    });
-    expect(auditLog.record).toHaveBeenCalledWith(
-      expect.objectContaining({ action: CONTENT_EVENT.PRICE_OUT_OF_RANGE, entityId: 'a1' }),
-      db,
-    );
-    expect(notifications.notify).toHaveBeenCalledWith(
-      ['admin'],
-      expect.objectContaining({ type: NOTIFICATION_TYPE.PRICE_OUT_OF_RANGE }),
-      db,
-    );
+  it('refuses a price outside the Admin range and saves nothing (BR-47)', async () => {
+    for (const price of [4, 80]) {
+      await expect(service.setPrice('e1', price, ADMIN)).rejects.toMatchObject({
+        response: { details: { reason: 'PRICE_OUT_OF_RANGE', rangeMin: 5, rangeMax: 50 } },
+      });
+    }
+    expect(db.episode.update).not.toHaveBeenCalled();
+    expect(db.priceAlert.create).not.toHaveBeenCalled();
+    expect(notifications.notify).not.toHaveBeenCalled();
   });
 
   it('accepts the bounds themselves as in range', async () => {
