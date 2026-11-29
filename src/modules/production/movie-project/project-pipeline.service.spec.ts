@@ -6,15 +6,14 @@ import { ProjectPipelineService } from './project-pipeline.service';
 
 jest.mock('@nestarc/pagination', () => ({ paginate: jest.fn() }));
 
-const REVIEWER = { id: 'rev', role: UserRole.CONTENT_REVIEWER };
+const REVIEWER = { id: 'rev', role: UserRole.CONTENT_MANAGER };
 const QUERY = { path: '', page: 1, limit: 20 } as PaginateQuery;
 const UPDATED_AT = new Date('2026-01-01T00:00:00Z');
 
 const row = (id: string, overrides: Record<string, unknown> = {}) => ({
   id,
-  status: 'ASSIGNED',
+  status: 'DRAFT',
   updatedAt: UPDATED_AT,
-  _count: { changeRequests: 1 },
   movie: {
     title: `Phim ${id}`,
     posterUrl: null,
@@ -40,7 +39,7 @@ describe('ProjectPipelineService', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    access.readableWhere.mockResolvedValue({ reviewerId: 'rev' });
+    access.readableWhere.mockResolvedValue({ managerId: 'rev' });
     prisma.auditLog.groupBy.mockResolvedValue([]);
   });
 
@@ -55,9 +54,9 @@ describe('ProjectPipelineService', () => {
       QUERY,
       prisma.movieProject,
       expect.objectContaining({
-        where: { AND: [{ reviewerId: 'rev' }, {}] },
+        where: { AND: [{ managerId: 'rev' }, {}] },
         sortableColumns: ['status', 'createdAt', 'updatedAt'],
-        filterableColumns: { status: ['$eq', '$in'], creatorId: ['$eq'] },
+        filterableColumns: { status: ['$eq', '$in'], managerId: ['$eq'] },
       }),
     );
     expect(page.meta).toEqual({ totalItems: 3 });
@@ -87,7 +86,7 @@ describe('ProjectPipelineService', () => {
       expect.anything(),
       prisma.movieProject,
       expect.objectContaining({
-        where: { AND: [{ reviewerId: 'rev' }, { movie: { title: { contains: 'căn', mode: 'insensitive' } } }] },
+        where: { AND: [{ managerId: 'rev' }, { movie: { title: { contains: 'căn', mode: 'insensitive' } } }] },
       }),
     );
   });
@@ -114,7 +113,6 @@ describe('ProjectPipelineService', () => {
       id: 'p1',
       title: 'Phim p1',
       _count: { episodes: 1 },
-      openChangeRequests: 1,
       lastActivityAt: logged,
       genres: [{ id: 'g1', name: 'Kinh dị' }],
       script: { status: ScriptStatus.SUBMITTED, currentVersion: 2, latestVersionAt: versionAt },

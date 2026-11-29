@@ -1,7 +1,7 @@
 enum UserRole {
   MEMBER
-  CONTENT_CREATOR
-  CONTENT_REVIEWER
+  /// 2026-11-28: one person owns a movie project end to end (replaces CONTENT_CREATOR and CONTENT_REVIEWER).
+  CONTENT_MANAGER
   STAFF
   ADMIN
   /// MF-1 (07/11/2026): a partner studio's login, tied to one `studios` row (studio_id).
@@ -31,12 +31,7 @@ model User {
   refreshTokens           RefreshToken[]
   auditLogs               AuditLog[]
   platformSettingsUpdated PlatformSetting[]
-  projectsReviewed        MovieProject[]             @relation("ProjectReviewer")
-  projectsCreated         MovieProject[]             @relation("ProjectCreator")
-  assignmentsAsCreator    ProjectCreatorAssignment[] @relation("AssignmentCreator")
-  assignmentsMade         ProjectCreatorAssignment[] @relation("AssignmentAssignedBy")
-  assignmentsDelegated    ProjectCreatorAssignment[] @relation("AssignmentDelegatedFrom")
-  episodesAssigned        Episode[]                  @relation("EpisodeAssignedCreator")
+  projectsManaged         MovieProject[]             @relation("ProjectManager")
   ideaFilesUploaded       MovieIdeaFile[]
   studioHandoffs          StudioHandoff[]
   studiosCreated          Studio[]

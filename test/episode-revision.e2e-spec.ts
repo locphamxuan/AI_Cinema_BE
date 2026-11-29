@@ -34,7 +34,7 @@ describe('Episode taken down to be fixed (BR-56)', () => {
       signIn(app, 'reviewer01@aicinema.com'),
       signIn(app, 'creator01@aicinema.com'),
     ]);
-    project = await projectInProduction(reviewer, creator, 2);
+    project = await projectInProduction(reviewer, 2);
     await reviewer.patch(`/projects/${project.id}`, {
       synopsis: 'Hai chị em đi tìm người cha mất tích trong thành phố tương lai.',
       ageRating: 'T16',

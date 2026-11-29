@@ -105,7 +105,7 @@ describe('Coin purchases and the monthly plan (e2e)', () => {
       signIn(app, 'creator01@aicinema.com'),
       signIn(app, 'admin@aicinema.com'),
     ]);
-    project = await projectInProduction(reviewer, creator, 3);
+    project = await projectInProduction(reviewer, 3);
     await reviewer.patch(`/projects/${project.id}`, {
       synopsis: 'Một thành phố nổi trên mây và cô thợ sửa máy bay giấy.',
       ageRating: 'T16',

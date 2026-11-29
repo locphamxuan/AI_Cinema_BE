@@ -35,27 +35,27 @@ describe('Contract signing by signature image (e2e)', () => {
   let app: INestApplication<App>;
   let reviewer: Actor;
   let creator: Actor;
-  let admin: Actor;
+  let manager: Actor;
   let studio: Actor;
   let project: ProjectDetail;
   let contractId: string;
 
   beforeAll(async () => {
     app = await bootApp();
-    [reviewer, creator, admin] = await Promise.all([
+    [reviewer, creator] = await Promise.all([
       signIn(app, 'reviewer02@aicinema.com'),
       signIn(app, 'creator02@aicinema.com'),
-      signIn(app, 'admin@aicinema.com'),
     ]);
-    project = await assignedProject(reviewer, creator, 1);
-    studio = await studioAccount(admin, project.studio!.id);
-    await finalScript(reviewer, creator, project.id);
-    [{ id: contractId }] = await admin.get<Contract[]>(`/projects/${project.id}/contracts`);
+    manager = reviewer;
+    project = await assignedProject(reviewer, 1);
+    studio = await studioAccount(manager, project.studio!.id);
+    await finalScript(reviewer, project.id);
+    [{ id: contractId }] = await manager.get<Contract[]>(`/projects/${project.id}/contracts`);
   });
 
   afterAll(() => app.close());
 
-  const rounds = () => admin.get<Contract[]>(`/projects/${project.id}/contracts`);
+  const rounds = () => manager.get<Contract[]>(`/projects/${project.id}/contracts`);
 
   it('refuses anything that is not a signature image, and stores nothing for it', async () => {
     await studio.upload(
@@ -91,7 +91,7 @@ describe('Contract signing by signature image (e2e)', () => {
   });
 
   it('opens the next round with the Admin signature when the Admin counters', async () => {
-    const countered = (await adminCounter(admin, contractId, HANDOFF_FEE_VND - 5_000_000)) as Contract;
+    const countered = (await adminCounter(manager, contractId, HANDOFF_FEE_VND - 5_000_000)) as Contract;
 
     expect(countered).toMatchObject({ round: 2, status: 'ADMIN_COUNTERED' });
     expect(countered.documents.map((document) => document.side)).toEqual(['ADMIN']);
@@ -106,7 +106,7 @@ describe('Contract signing by signature image (e2e)', () => {
 
     expect(signed.status).toBe('SIGNED');
     expect(signed.documents.map((document) => document.side).sort()).toEqual(['ADMIN', 'FINAL', 'STUDIO']);
-    const final = await admin.download(`/contracts/${contractId}/documents/FINAL/content`);
+    const final = await manager.download(`/contracts/${contractId}/documents/FINAL/content`);
     expect(final.type).toContain('application/pdf');
     const pages = async (pdf: Buffer) => (await PDFDocument.load(pdf, { updateMetadata: false })).getPageCount();
     expect(await pages(final.body)).toBe(await pages(unsigned.body));
@@ -118,10 +118,10 @@ describe('Contract signing by signature image (e2e)', () => {
     await expect(
       studio.download(`/studio-portal/contracts/${contractId}/documents/FINAL/content`),
     ).resolves.toBeDefined();
-    // The Creator of the project holds no contract:document.read.
-    await creator.get(`/contracts/${contractId}/documents/FINAL/content`, 403);
+    // Another Content Manager does not see the project at all.
+    await creator.get(`/contracts/${contractId}/documents/FINAL/content`, 404);
 
-    const stranger = await studioAccount(admin, (await newStudio(admin, 'Studio lạ')).id);
+    const stranger = await studioAccount(manager, (await newStudio(manager, 'Studio lạ')).id);
     await stranger.get(`/studio-portal/contracts/${contractId}/documents/FINAL/content`, 404);
     await stranger.get(`/contracts/${contractId}/documents/FINAL/content`, 403);
   });
@@ -142,7 +142,7 @@ describe('Contract signing by signature image (e2e)', () => {
   });
 
   it('refuses a second signature on a contract that is already complete', async () => {
-    await adminSign(admin, contractId, 409);
+    await adminSign(manager, contractId, 409);
     await proposeCost(studio, contractId, HANDOFF_FEE_VND, 409);
   });
 });
@@ -156,26 +156,23 @@ describe('Contract rounds signed before signature images (e2e)', () => {
   const MIGRATION = join(__dirname, '../prisma/migrations/20261124100000_reopen_legacy_contract_rounds/migration.sql');
   let app: INestApplication<App>;
   let prisma: PrismaService;
-  let admin: Actor;
+  let manager: Actor;
   let studio: Actor;
   let project: ProjectDetail;
 
   beforeAll(async () => {
     app = await bootApp();
     prisma = app.get(PrismaService);
-    const [reviewer, creator] = await Promise.all([
-      signIn(app, 'reviewer02@aicinema.com'),
-      signIn(app, 'creator02@aicinema.com'),
-    ]);
-    admin = await signIn(app, 'admin@aicinema.com');
-    project = await assignedProject(reviewer, creator, 1);
-    studio = await studioAccount(admin, project.studio!.id);
-    await finalScript(reviewer, creator, project.id);
+    const reviewer = await signIn(app, 'reviewer02@aicinema.com');
+    manager = reviewer;
+    project = await assignedProject(reviewer, 1);
+    studio = await studioAccount(manager, project.studio!.id);
+    await finalScript(reviewer, project.id);
   });
 
   afterAll(() => app.close());
 
-  const rounds = () => admin.get<Contract[]>(`/projects/${project.id}/contracts`);
+  const rounds = () => manager.get<Contract[]>(`/projects/${project.id}/contracts`);
 
   it('refuses to countersign a round whose studio signature has no image, storing nothing', async () => {
     const [template] = await rounds();
@@ -183,7 +180,7 @@ describe('Contract rounds signed before signature images (e2e)', () => {
     // What a round signed by uploading a PDF looked like: signed, but no signature image on record.
     await prisma.contractSignature.deleteMany({ where: { contractId: template.id } });
 
-    const refused = await adminSign(admin, template.id, 409);
+    const refused = await adminSign(manager, template.id, 409);
 
     expect(JSON.stringify(refused)).toContain('COUNTERPART_SIGNATURE_MISSING');
     const [still] = await rounds();
@@ -192,7 +189,8 @@ describe('Contract rounds signed before signature images (e2e)', () => {
   });
 
   it('re-opens the round unsigned for the same studio once the migration runs, and only once', async () => {
-    const sql = readFileSync(MIGRATION, 'utf8').trim().replace(/;$/, '');
+    // The project status ASSIGNED became DRAFT on 2026-11-28; replay the migration against today's enum.
+    const sql = readFileSync(MIGRATION, 'utf8').trim().replace(/;$/, '').replace("'ASSIGNED'", "'DRAFT'");
     await prisma.$executeRawUnsafe(sql);
     await prisma.$executeRawUnsafe(sql);
 
@@ -209,7 +207,7 @@ describe('Contract rounds signed before signature images (e2e)', () => {
   it('completes the re-opened round with both signature images', async () => {
     const reopened = (await rounds()).find((round) => round.status === 'SENT')!;
     await proposeCost(studio, reopened.id, HANDOFF_FEE_VND);
-    const signed = (await adminSign(admin, reopened.id)) as Contract;
+    const signed = (await adminSign(manager, reopened.id)) as Contract;
 
     expect(signed.status).toBe('SIGNED');
     expect(signed.documents.map((document) => document.side).sort()).toEqual(['ADMIN', 'FINAL', 'STUDIO']);

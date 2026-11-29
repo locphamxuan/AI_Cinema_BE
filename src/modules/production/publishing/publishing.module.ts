@@ -7,7 +7,6 @@ import { PlatformSettingModule } from 'src/modules/platform/platform-setting/pla
 import { EpisodeRevisionService } from './episode-revision.service';
 import { FinalFilmController } from './final-film.controller';
 import { FinalFilmService } from './final-film.service';
-import { PriceAlertController } from './price-alert.controller';
 import { PricingService } from './pricing.service';
 import { PublicationSweepJob } from './publication-sweep.job';
 import { PublicationService } from './publication.service';
@@ -15,7 +14,7 @@ import { PublishingController } from './publishing.controller';
 
 @Module({
   imports: [MovieProjectModule, PlatformSettingModule, ContentReviewModule, EntitlementModule, WatchRoomModule],
-  controllers: [PublishingController, PriceAlertController, FinalFilmController],
+  controllers: [PublishingController, FinalFilmController],
   providers: [PricingService, PublicationService, EpisodeRevisionService, PublicationSweepJob, FinalFilmService],
 })
 export class PublishingModule {}

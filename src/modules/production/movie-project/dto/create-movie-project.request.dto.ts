@@ -158,7 +158,7 @@ export class CreateMovieProjectRequestDto {
   defaultLanguage?: string;
 
   @ApiPropertyOptional({
-    description: 'Active studio from the catalog (BR-59); the Admin may also pick it on the Final Script.',
+    description: 'Active studio from the catalog (BR-59); the Content Manager may also pick it before the contract.',
   })
   @IsUUID('4')
   @IsOptional()
@@ -173,18 +173,7 @@ export class CreateMovieProjectRequestDto {
   @IsOptional()
   budgetVnd?: number;
 
-  @ApiProperty({ description: 'Content Reviewer in charge of the project (MF-1, chosen by the Admin).' })
-  @IsUUID('4')
-  reviewerId: string;
-
-  @ApiPropertyOptional({
-    description: 'Lead Content Creator the Admin assigns the project to; the project is then ASSIGNED.',
-  })
-  @IsUUID('4')
-  @IsOptional()
-  creatorId?: string;
-
-  @ApiPropertyOptional({ type: [NewSeasonDto], description: 'Seasons and episodes; the Reviewer can add them later.' })
+  @ApiPropertyOptional({ type: [NewSeasonDto], description: 'Seasons and episodes; the manager can add them later.' })
   @IsArray()
   @IsOptional()
   @ArrayMaxSize(20)

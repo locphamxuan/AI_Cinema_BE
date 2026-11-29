@@ -40,7 +40,7 @@ describe('Content review, AI label and compliance (e2e)', () => {
       signIn(app, 'reviewer02@aicinema.com'),
       signIn(app, 'creator01@aicinema.com'),
     ]);
-    project = await projectInProduction(reviewer, creator, 2);
+    project = await projectInProduction(reviewer, 2);
   });
 
   afterAll(() => app.close());
@@ -68,7 +68,7 @@ describe('Content review, AI label and compliance (e2e)', () => {
   it('is decided only by the Reviewer in charge; changes need feedback for the studio (BR-18)', async () => {
     const [v1] = await reviewer.get<Sheet[]>(`/episodes/${episodeId(0)}/media`);
     const path = `/media-assets/${v1.id}/reviews`;
-    await creator.post(path, { decision: 'APPROVED' }, 403);
+    await creator.post(path, { decision: 'APPROVED' }, 404);
     await otherReviewer.post(path, { decision: 'APPROVED' }, 404);
     await reviewer.post(path, { decision: 'CHANGES_REQUESTED' }, 400);
 
@@ -106,7 +106,7 @@ describe('Content review, AI label and compliance (e2e)', () => {
   it('labels the approved version under the Article 44 policy before any compliance check (BR-40)', async () => {
     const [v2] = await reviewer.get<Sheet[]>(`/episodes/${episodeId(0)}/media`);
     await reviewer.post(`/media-assets/${v2.id}/compliance-checks`, ALL_CLEAR, 409);
-    await creator.post(`/media-assets/${v2.id}/ai-content-labels`, LABEL, 403);
+    await creator.post(`/media-assets/${v2.id}/ai-content-labels`, LABEL, 404);
     await reviewer.post(`/media-assets/${v2.id}/ai-content-labels`, { ...LABEL, labelType: 'MADE_BY_HAND' }, 400);
 
     const sheet = await reviewer.post<Sheet>(`/media-assets/${v2.id}/ai-content-labels`, LABEL, 200);

@@ -6,7 +6,7 @@ import type { NotificationService } from 'src/modules/platform/notification/noti
 import type { StudioMailService } from 'src/modules/production/studio/studio-mail.service';
 import type { Detailed } from './contract-rounds';
 
-/** The project team and the Admins follow the negotiation; the studio's accounts see their side of it. */
+/** The Content Manager follows the negotiation; the studio's accounts see their side of it. */
 export async function tellContractUpdate(
   notifications: NotificationService,
   tx: PrismaTx,
@@ -16,10 +16,8 @@ export async function tellContractUpdate(
   const { project } = contract;
   const title = `Hợp đồng phim "${project.movie.title}" có cập nhật`;
   const payload = { projectId: project.id, contractId: contract.id };
-  const admins = await notifications.adminIds(tx);
-  const team = [project.reviewerId, project.creatorId, ...admins].filter((id): id is string => !!id);
   await notifications.notify(
-    [...new Set(team)],
+    [project.managerId],
     { type: NOTIFICATION_TYPE.CONTRACT_UPDATED, title, body, link: `/projects/${project.id}/contract`, payload },
     tx,
   );

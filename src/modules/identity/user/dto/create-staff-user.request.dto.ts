@@ -5,10 +5,10 @@ import { PASSWORD_HINT, PASSWORD_RULE } from 'src/modules/identity/auth/dto/pass
 
 import { NormalizeEmail, Trim } from 'src/common/validation/trim';
 
-const STAFF_ROLES = [UserRole.CONTENT_CREATOR, UserRole.CONTENT_REVIEWER, UserRole.STAFF, UserRole.ADMIN];
+const STAFF_ROLES = [UserRole.CONTENT_MANAGER, UserRole.STAFF, UserRole.ADMIN];
 
 export class CreateStaffUserRequestDto {
-  @ApiProperty({ example: 'creator02@gmail.com' })
+  @ApiProperty({ example: 'manager02@gmail.com' })
   @NormalizeEmail()
   @IsEmail()
   @MaxLength(255)
@@ -21,7 +21,7 @@ export class CreateStaffUserRequestDto {
   @MaxLength(255)
   fullName: string;
 
-  @ApiProperty({ enum: STAFF_ROLES, example: UserRole.CONTENT_CREATOR })
+  @ApiProperty({ enum: STAFF_ROLES, example: UserRole.CONTENT_MANAGER })
   @IsIn(STAFF_ROLES)
   role: UserRole;
 

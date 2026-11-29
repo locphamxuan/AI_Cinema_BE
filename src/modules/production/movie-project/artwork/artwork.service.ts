@@ -34,7 +34,7 @@ export class ArtworkService {
 
   async uploadPoster(projectId: string, file: Express.Multer.File | undefined, user: AuthenticatedUser) {
     // The Reviewer in charge, or the Admin who publishes (it puts up the poster the studio sent).
-    const role = (await this.access.canPublish(user)) ? 'read' : 'reviewer';
+    const role = (await this.access.canPublish(user)) ? 'read' : 'manager';
     const project = await this.access.project(projectId, user, role);
     assertProjectStatus(project.status, EDITABLE_PROJECT_STATUSES, 'change the poster');
     const previous = await this.prisma.movie.findUniqueOrThrow({
@@ -52,7 +52,7 @@ export class ArtworkService {
   }
 
   async uploadThumbnail(episodeId: string, file: Express.Multer.File | undefined, user: AuthenticatedUser) {
-    const episode = await this.access.episode(episodeId, user, 'reviewer');
+    const episode = await this.access.episode(episodeId, user, 'manager');
     assertProjectStatus(episode.project.status, EDITABLE_PROJECT_STATUSES, 'change the thumbnail');
     const stored = await this.store(`movies/${episode.movieId}/artwork`, file);
     const thumbnailUrl = stored.url;

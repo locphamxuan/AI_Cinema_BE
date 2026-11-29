@@ -6,8 +6,8 @@ import type { ProjectAccessService } from 'src/modules/production/project-access
 import type { NewEpisodeDto } from '../dto/create-movie-project.request.dto';
 import { ProjectStructureService } from './project-structure.service';
 
-const REVIEWER = { id: 'rev', role: UserRole.CONTENT_REVIEWER };
-const PROJECT = { id: 'p1', status: ProjectStatus.ASSIGNED };
+const REVIEWER = { id: 'rev', role: UserRole.CONTENT_MANAGER };
+const PROJECT = { id: 'p1', status: ProjectStatus.DRAFT };
 const DEADLINE = '2099-01-10';
 const NEW_EPISODE = { title: ' Tập mới ', deliveryDeadline: DEADLINE } as NewEpisodeDto;
 const SEASON = { id: 's1', movieId: 'p1', releaseStartDate: null, releaseEndDate: null };

@@ -15,7 +15,7 @@ import type { RoomTerminationService } from 'src/modules/playback/watch-room/roo
 import { PublicationService } from './publication.service';
 
 const ADMIN = { id: 'admin', role: UserRole.ADMIN };
-const PROJECT = { status: ProjectStatus.IN_PRODUCTION, reviewerId: 'rev', creatorId: 'cre' };
+const PROJECT = { status: ProjectStatus.IN_PRODUCTION, managerId: 'rev' };
 const MOVIE = { title: 'Phim', synopsis: 'Tóm tắt', ageRating: 'T13', project: PROJECT };
 
 const episode = (overrides: Record<string, unknown> = {}) => ({
@@ -144,7 +144,7 @@ describe('PublicationService', () => {
       });
       expect(actions()).toEqual([CONTENT_EVENT.EPISODE_PUBLISHED]);
       expect(notifications.notify).toHaveBeenCalledWith(
-        ['rev', 'cre'],
+        ['rev'],
         expect.objectContaining({ type: NOTIFICATION_TYPE.EPISODE_PUBLISHED }),
         db,
       );
@@ -187,7 +187,7 @@ describe('PublicationService', () => {
       );
       db.aiContentLabel.count.mockResolvedValue(0);
       await expect(service.publish('e1', {}, ADMIN)).rejects.toBeInstanceOf(ConflictException);
-      access.episode.mockResolvedValue(episode({ project: { ...PROJECT, status: ProjectStatus.ASSIGNED } }));
+      access.episode.mockResolvedValue(episode({ project: { ...PROJECT, status: ProjectStatus.DRAFT } }));
       await expect(service.publish('e1', {}, ADMIN)).rejects.toBeInstanceOf(ConflictException);
       expect(prisma.$transaction).not.toHaveBeenCalled();
     });
@@ -207,12 +207,12 @@ describe('PublicationService', () => {
       expect(revisions.announce).toHaveBeenCalledWith('mail-1');
     });
 
-    it('tells the Reviewer and the lead Creator why a live episode was taken down', async () => {
+    it('tells the manager why a live episode was taken down', async () => {
       db.publication.findUnique.mockResolvedValue(publication({ publishedAt: new Date() }));
       access.episode.mockResolvedValue(episode({ status: EpisodeStatus.PUBLISHED }));
       await service.unpublish('pub1', { ...dto, mode: UnpublishMode.REMOVAL }, ADMIN);
       expect(notifications.notify).toHaveBeenCalledWith(
-        [PROJECT.reviewerId, PROJECT.creatorId],
+        [PROJECT.managerId],
         expect.objectContaining({
           type: 'EPISODE_UNPUBLISHED',
           body: 'Sai phụ đề',

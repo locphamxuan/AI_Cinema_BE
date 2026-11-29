@@ -30,7 +30,7 @@ export class FinalFilmService {
   ) {}
 
   async confirm(episodeId: string, reviewer: AuthenticatedUser) {
-    const episode = await this.access.episode(episodeId, reviewer, 'reviewer');
+    const episode = await this.access.episode(episodeId, reviewer, 'manager');
     assertProjectStatus(episode.project.status, DELIVERY_PROJECT_STATUSES, 'confirm the Final Film');
     assertEpisodeStatus(episode.status, [EpisodeStatus.COMPLIANCE_PASSED], 'confirm the Final Film');
     // 2026-11-11: the Admin prices the episode after this step, so no price is asked for here; the release gate
@@ -43,17 +43,6 @@ export class FinalFilmService {
         finalRejectionNote: null,
       });
       await this.record(tx, episode, CONTENT_EVENT.FINAL_FILM_CONFIRMED, reviewer.id, {});
-      await this.notifications.notify(
-        await this.notifications.adminIds(tx),
-        {
-          type: NOTIFICATION_TYPE.FINAL_FILM_CONFIRMED,
-          title: `Phim Final tập ${episode.episodeNumber} của "${episode.movie.title}" chờ Admin duyệt`,
-          body: 'Reviewer đã kiểm tra nội dung, pháp lý và xác nhận Phim Final; Admin xem và quyết định Publish.',
-          link: `/projects/${episode.movieId}/episodes/${episode.id}`,
-          payload: { projectId: episode.movieId, episodeId },
-        },
-        tx,
-      );
       return tx.episode.findUniqueOrThrow({ where: { id: episodeId } });
     });
   }
@@ -72,7 +61,7 @@ export class FinalFilmService {
       });
       await this.record(tx, episode, CONTENT_EVENT.FINAL_FILM_REJECTED, admin.id, { reason: note });
       await this.notifications.notify(
-        [episode.project.reviewerId],
+        [episode.project.managerId],
         {
           type: NOTIFICATION_TYPE.FINAL_FILM_REJECTED,
           title: `Admin yêu cầu sửa Phim Final tập ${episode.episodeNumber} của "${episode.movie.title}"`,

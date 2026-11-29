@@ -20,7 +20,6 @@ import {
   DELIVERY_PROJECT_STATUSES,
   OPEN_PROJECT_STATUSES,
 } from 'src/modules/production/project-access/project-rules';
-import { ProjectTeamService } from './team/project-team.service';
 
 const projectLink = (projectId: string) => `/projects/${projectId}`;
 
@@ -30,12 +29,11 @@ export class ProjectLifecycleService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly access: ProjectAccessService,
-    private readonly team: ProjectTeamService,
     private readonly notifications: NotificationService,
     private readonly auditLog: AuditLogService,
   ) {}
 
-  /** Throws unless the account is active and holds the role, e.g. the Reviewer or Creator the Admin picks. */
+  /** Throws unless the account is active and holds the role, e.g. the Content Manager the Admin hands a project to. */
   async assertActive(userId: string, role: UserRole): Promise<void> {
     const account = await this.prisma.user.findUnique({
       where: { id: userId },
@@ -46,34 +44,18 @@ export class ProjectLifecycleService {
     }
   }
 
-  /** Tells the Reviewer the Admin put them in charge of a new project. */
-  async announceReviewer(projectId: string): Promise<void> {
-    const project = await this.prisma.movieProject.findUniqueOrThrow({
-      where: { id: projectId },
-      include: { movie: true, studio: { select: { name: true } } },
-    });
-    const studio = project.studio ? ` Studio sản xuất: "${project.studio.name}".` : ' Admin sẽ chọn Studio sau.';
-    await this.notifications.notify([project.reviewerId], {
-      type: NOTIFICATION_TYPE.PROJECT_ASSIGNED,
-      title: `Bạn phụ trách duyệt dự án phim "${project.movie.title}"`,
-      body: `Admin vừa tạo dự án; lên cấu trúc mùa/tập và duyệt kịch bản Creator nộp.${studio}`,
-      link: projectLink(projectId),
-      payload: { projectId, studioId: project.studioId },
-    });
-  }
-
-  /** The Reviewer (and the lead Creator) learn which studio they will work with whenever the Admin picks one. */
+  /** The Content Manager is told which studio the project works with whenever it changes. */
   async announceStudio(projectId: string, studio: { id: string; name: string }, tx?: PrismaTx): Promise<void> {
     const project = await (tx ?? this.prisma).movieProject.findUniqueOrThrow({
       where: { id: projectId },
       include: { movie: { select: { title: true } } },
     });
     await this.notifications.notify(
-      [project.reviewerId, project.creatorId],
+      [project.managerId],
       {
         type: NOTIFICATION_TYPE.STUDIO_SELECTED,
         title: `Dự án "${project.movie.title}" làm việc với Studio "${studio.name}"`,
-        body: 'Admin đã chọn Studio sản xuất cho dự án; hợp đồng gửi Studio sau khi Kịch bản Final được duyệt.',
+        body: 'Studio sản xuất của dự án đã được chọn; hợp đồng gửi Studio sau khi kịch bản được chốt.',
         link: projectLink(projectId),
         payload: { projectId, studioId: studio.id },
       },
@@ -82,32 +64,37 @@ export class ProjectLifecycleService {
   }
 
   /**
-   * MF-1 step 1 (07/11/2026): the Admin assigns (or reassigns) the lead Creator, who then aligns the idea with the
-   * Admin and writes the script; budget and episodes come later, before the studio is contracted.
+   * Oversight (2026-11-28): the Admin hands a project to another Content Manager, e.g. when its manager left or broke
+   * the platform policy. Everything pending on the project follows it; both managers are told.
    */
-  async assignCreator(projectId: string, creatorId: string, user: AuthenticatedUser): Promise<void> {
+  async reassignManager(projectId: string, managerId: string, reason: string, user: AuthenticatedUser): Promise<void> {
     const project = await this.access.project(projectId, user, 'read');
-    assertProjectStatus(project.status, OPEN_PROJECT_STATUSES, 'assign a Content Creator');
-    await this.assertActive(creatorId, UserRole.CONTENT_CREATOR);
+    if (project.managerId === managerId) throw new BadRequestException('This Content Manager already owns the project');
+    await this.assertActive(managerId, UserRole.CONTENT_MANAGER);
 
     await this.prisma.$transaction(async (tx) => {
       const { count } = await tx.movieProject.updateMany({
-        where: { id: projectId, status: { in: OPEN_PROJECT_STATUSES } },
-        data: {
-          creatorId,
-          status: project.status === ProjectStatus.DRAFT ? ProjectStatus.ASSIGNED : project.status,
-        },
+        where: { id: projectId, managerId: project.managerId },
+        data: { managerId },
       });
       if (count === 0) throw changedMeanwhile('The project changed meanwhile; reload it');
-      // The lead takes a seat; the previous lead's seat ends and their episodes go back to the team.
-      if (project.creatorId && project.creatorId !== creatorId)
-        await this.team.release(tx, projectId, project.creatorId);
-      await this.team.seat(tx, project, creatorId, { assignedById: user.id });
       await this.notifications.notify(
-        [creatorId],
+        [managerId],
         {
           type: NOTIFICATION_TYPE.PROJECT_ASSIGNED,
-          title: `Bạn được giao dự án phim "${project.movie.title}"`,
+          title: `Bạn được giao phụ trách dự án phim "${project.movie.title}"`,
+          body: reason.trim(),
+          link: projectLink(projectId),
+          payload: { projectId },
+        },
+        tx,
+      );
+      await this.notifications.notify(
+        [project.managerId],
+        {
+          type: NOTIFICATION_TYPE.PROJECT_ASSIGNED,
+          title: `Dự án phim "${project.movie.title}" đã được giao cho người khác phụ trách`,
+          body: reason.trim(),
           link: projectLink(projectId),
           payload: { projectId },
         },
@@ -120,7 +107,7 @@ export class ProjectLifecycleService {
           entityId: projectId,
           projectId,
           actorId: user.id,
-          payload: { creatorId, previousCreatorId: project.creatorId },
+          payload: { managerId, previousManagerId: project.managerId, reason: reason.trim() },
         },
         tx,
       );
@@ -132,8 +119,9 @@ export class ProjectLifecycleService {
    * still scheduled are withdrawn with it, so the scheduler never puts them out.
    */
   async cancel(projectId: string, reason: string, user: AuthenticatedUser): Promise<void> {
-    // Only the Admin reaches here (project:create on the route, 12/11/2026); the Admin reads every project.
-    const project = await this.access.project(projectId, user, 'read');
+    // Its Content Manager cancels an own project; the Admin cancels any project, as oversight (2026-11-28).
+    const role = (await this.access.oversees(user)) ? 'read' : 'manager';
+    const project = await this.access.project(projectId, user, role);
     assertProjectStatus(project.status, OPEN_PROJECT_STATUSES, 'cancel the project');
     const published = await this.prisma.publication.count({
       where: { episode: { movieId: projectId }, publishedAt: { not: null } },
@@ -150,7 +138,7 @@ export class ProjectLifecycleService {
       const closedDeals = await this.closeOpenDeals(tx, projectId);
       const studio = await this.notifications.studioAccountIds(project.studioId, tx);
       await this.notifications.notify(
-        [project.creatorId, project.reviewerId, ...studio],
+        [project.managerId, ...studio],
         {
           type: NOTIFICATION_TYPE.PROJECT_CANCELLED,
           title: `Dự án phim "${project.movie.title}" đã bị huỷ`,

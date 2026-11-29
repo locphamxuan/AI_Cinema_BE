@@ -84,7 +84,7 @@ describe('ContractHandoffService', () => {
 
     expect(costs.assertAffordable).toHaveBeenCalledWith(tx, 'p1', 50_000_000);
     expect(tx.movieProject.updateMany).toHaveBeenCalledWith({
-      where: { id: 'p1', status: ProjectStatus.ASSIGNED },
+      where: { id: 'p1', status: ProjectStatus.DRAFT },
       data: expect.objectContaining({ status: ProjectStatus.IN_PRODUCTION, studioId: 's1' }),
     });
     expect(tx.studioHandoff.create).toHaveBeenCalledWith({

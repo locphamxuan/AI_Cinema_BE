@@ -7,14 +7,12 @@ import { NOTIFICATION_TYPE } from 'src/modules/platform/notification/notificatio
 import type { NotificationService } from 'src/modules/platform/notification/notification.service';
 import type { ProjectAccessService } from 'src/modules/production/project-access/project-access.service';
 import { ProjectLifecycleService } from './project-lifecycle.service';
-import type { ProjectTeamService } from './team/project-team.service';
 
 const ADMIN = { id: 'admin', role: UserRole.ADMIN };
 const PROJECT = {
   id: 'p1',
   status: ProjectStatus.DRAFT,
-  creatorId: null as string | null,
-  reviewerId: 'rev',
+  managerId: 'manager',
   movie: { title: 'Phim' },
 };
 
@@ -28,14 +26,12 @@ describe('ProjectLifecycleService', () => {
     studioHandoff: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
   };
   const prisma = { ...db, $transaction: jest.fn((work: (tx: unknown) => Promise<unknown>) => work(db)) };
-  const access = { project: jest.fn() };
-  const team = { release: jest.fn(), seat: jest.fn() };
+  const access = { project: jest.fn(), oversees: jest.fn() };
   const notifications = { notify: jest.fn(), studioAccountIds: jest.fn().mockResolvedValue(['st1']) };
   const auditLog = { record: jest.fn() };
   const service = new ProjectLifecycleService(
     prisma as unknown as PrismaService,
     access as unknown as ProjectAccessService,
-    team as unknown as ProjectTeamService,
     notifications as unknown as NotificationService,
     auditLog as unknown as AuditLogService,
   );
@@ -44,38 +40,27 @@ describe('ProjectLifecycleService', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     access.project.mockResolvedValue(PROJECT);
-    db.user.findUnique.mockResolvedValue({ role: UserRole.CONTENT_CREATOR, isActive: true });
+    access.oversees.mockResolvedValue(true);
+    db.user.findUnique.mockResolvedValue({ role: UserRole.CONTENT_MANAGER, isActive: true });
     db.movieProject.updateMany.mockResolvedValue({ count: 1 });
     db.publication.count.mockResolvedValue(0);
     db.publication.updateMany.mockResolvedValue({ count: 0 });
   });
 
   it('accepts only an active account of the expected role', async () => {
-    await expect(service.assertActive('u1', UserRole.CONTENT_CREATOR)).resolves.toBeUndefined();
-    await expect(service.assertActive('u1', UserRole.CONTENT_REVIEWER)).rejects.toBeInstanceOf(BadRequestException);
-    db.user.findUnique.mockResolvedValue({ role: UserRole.CONTENT_CREATOR, isActive: false });
-    await expect(service.assertActive('u1', UserRole.CONTENT_CREATOR)).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.assertActive('u1', UserRole.CONTENT_MANAGER)).resolves.toBeUndefined();
+    await expect(service.assertActive('u1', UserRole.ADMIN)).rejects.toBeInstanceOf(BadRequestException);
+    db.user.findUnique.mockResolvedValue({ role: UserRole.CONTENT_MANAGER, isActive: false });
+    await expect(service.assertActive('u1', UserRole.CONTENT_MANAGER)).rejects.toBeInstanceOf(BadRequestException);
     db.user.findUnique.mockResolvedValue(null);
-    await expect(service.assertActive('ghost', UserRole.CONTENT_CREATOR)).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.assertActive('ghost', UserRole.CONTENT_MANAGER)).rejects.toBeInstanceOf(BadRequestException);
   });
 
-  it('names the studio to the Reviewer when the Admin picked one at creation', async () => {
-    db.movieProject.findUniqueOrThrow.mockResolvedValue({ ...PROJECT, studioId: 's1', studio: { name: 'Studio A' } });
-    await service.announceReviewer('p1');
-    expect(notifications.notify).toHaveBeenCalledWith(
-      ['rev'],
-      expect.objectContaining({
-        body: expect.stringContaining('Studio A') as unknown,
-        payload: { projectId: 'p1', studioId: 's1' },
-      }),
-    );
-  });
-
-  it('tells the Reviewer and the Creator which studio the Admin chose', async () => {
-    db.movieProject.findUniqueOrThrow.mockResolvedValue({ ...PROJECT, creatorId: 'cre' });
+  it('tells the Content Manager which studio the project works with', async () => {
+    db.movieProject.findUniqueOrThrow.mockResolvedValue(PROJECT);
     await service.announceStudio('p1', { id: 's2', name: 'Studio B' }, db as never);
     expect(notifications.notify).toHaveBeenCalledWith(
-      ['rev', 'cre'],
+      ['manager'],
       expect.objectContaining({
         type: NOTIFICATION_TYPE.STUDIO_SELECTED,
         payload: { projectId: 'p1', studioId: 's2' },
@@ -84,48 +69,35 @@ describe('ProjectLifecycleService', () => {
     );
   });
 
-  it('tells the Reviewer they are in charge of a new project', async () => {
-    db.movieProject.findUniqueOrThrow.mockResolvedValue(PROJECT);
-    await service.announceReviewer('p1');
-    expect(notifications.notify).toHaveBeenCalledWith(
-      ['rev'],
-      expect.objectContaining({ type: NOTIFICATION_TYPE.PROJECT_ASSIGNED, link: '/projects/p1' }),
-    );
-  });
+  it('hands a project to another Content Manager, telling both and recording the reason', async () => {
+    await service.reassignManager('p1', 'next', '  Người cũ nghỉ  ', ADMIN);
 
-  it('assigns the first lead Creator and moves a draft project to ASSIGNED', async () => {
-    await service.assignCreator('p1', 'cre', ADMIN);
     expect(db.movieProject.updateMany).toHaveBeenCalledWith({
-      where: { id: 'p1', status: { in: [ProjectStatus.DRAFT, ProjectStatus.ASSIGNED, ProjectStatus.IN_PRODUCTION] } },
-      data: { creatorId: 'cre', status: ProjectStatus.ASSIGNED },
+      where: { id: 'p1', managerId: 'manager' },
+      data: { managerId: 'next' },
     });
-    expect(team.release).not.toHaveBeenCalled();
-    expect(team.seat).toHaveBeenCalledWith(db, PROJECT, 'cre', { assignedById: 'admin' });
+    expect(notifications.notify).toHaveBeenCalledWith(['next'], expect.objectContaining({ body: 'Người cũ nghỉ' }), db);
+    expect(notifications.notify).toHaveBeenCalledWith(['manager'], expect.anything(), db);
     expect(auditLog.record).toHaveBeenCalledWith(
       expect.objectContaining({
         action: CONTENT_EVENT.PROJECT_ASSIGNED,
-        payload: { creatorId: 'cre', previousCreatorId: null },
+        payload: { managerId: 'next', previousManagerId: 'manager', reason: 'Người cũ nghỉ' },
       }),
       db,
     );
   });
 
-  it('releases the previous lead when the Admin reassigns, keeping the project status', async () => {
-    access.project.mockResolvedValue({ ...PROJECT, status: ProjectStatus.IN_PRODUCTION, creatorId: 'old' });
-    await service.assignCreator('p1', 'cre', ADMIN);
-    expect(db.movieProject.updateMany).toHaveBeenCalledWith(
-      expect.objectContaining({ data: { creatorId: 'cre', status: ProjectStatus.IN_PRODUCTION } }),
-    );
-    expect(team.release).toHaveBeenCalledWith(db, 'p1', 'old');
+  it('refuses to reassign to the same person or when the project changed meanwhile', async () => {
+    await expect(service.reassignManager('p1', 'manager', 'x', ADMIN)).rejects.toBeInstanceOf(BadRequestException);
+    db.movieProject.updateMany.mockResolvedValue({ count: 0 });
+    await expect(service.reassignManager('p1', 'next', 'x', ADMIN)).rejects.toBeInstanceOf(ConflictException);
+    expect(notifications.notify).not.toHaveBeenCalled();
   });
 
-  it('refuses to assign on a closed project or when the project changed meanwhile', async () => {
-    access.project.mockResolvedValue({ ...PROJECT, status: ProjectStatus.COMPLETED });
-    await expect(service.assignCreator('p1', 'cre', ADMIN)).rejects.toBeInstanceOf(ConflictException);
-    access.project.mockResolvedValue(PROJECT);
-    db.movieProject.updateMany.mockResolvedValue({ count: 0 });
-    await expect(service.assignCreator('p1', 'cre', ADMIN)).rejects.toBeInstanceOf(ConflictException);
-    expect(team.seat).not.toHaveBeenCalled();
+  it('lets the owner cancel an own project, and asks for ownership from anyone without oversight', async () => {
+    access.oversees.mockResolvedValue(false);
+    await service.cancel('p1', 'Đổi kế hoạch', ADMIN);
+    expect(access.project).toHaveBeenCalledWith('p1', ADMIN, 'manager');
   });
 
   it('cancels an unpublished project and withdraws its scheduled releases (BR-39)', async () => {
@@ -156,8 +128,8 @@ describe('ProjectLifecycleService', () => {
     );
   });
 
-  it('closes the open contract rounds and tells the Reviewer and the studio as well', async () => {
-    access.project.mockResolvedValue({ ...PROJECT, status: ProjectStatus.ASSIGNED, creatorId: 'cre', studioId: 's1' });
+  it('closes the open contract rounds and tells the manager and the studio', async () => {
+    access.project.mockResolvedValue({ ...PROJECT, status: ProjectStatus.DRAFT, studioId: 's1' });
     db.publication.count.mockResolvedValue(0);
     db.movieProject.updateMany.mockResolvedValue({ count: 1 });
     db.publication.updateMany.mockResolvedValue({ count: 0 });
@@ -170,7 +142,7 @@ describe('ProjectLifecycleService', () => {
       expect.objectContaining({ where: { projectId: 'p1', milestoneStatus: 'BRIEF_SENT' } }),
     );
     expect(notifications.studioAccountIds).toHaveBeenCalledWith('s1', db);
-    expect(notifications.notify).toHaveBeenCalledWith(['cre', 'rev', 'st1'], expect.anything(), db);
+    expect(notifications.notify).toHaveBeenCalledWith(['manager', 'st1'], expect.anything(), db);
   });
 
   it('refuses to cancel once an episode was published', async () => {

@@ -15,7 +15,7 @@ import type { MediaOutcomeService } from './pipeline/media-outcome.service';
 
 const MP4 = Buffer.concat([Buffer.from([0, 0, 0, 0x18]), Buffer.from('ftypisom'), Buffer.alloc(64)]);
 const STUDIO = { id: 'studio-user', role: 'STUDIO' } as never;
-const CREATOR = { id: 'creator', role: 'CONTENT_CREATOR' } as never;
+const CREATOR = { id: 'creator', role: 'CONTENT_MANAGER' } as never;
 
 describe('MediaIngestService.submitUpload', () => {
   it('deletes the stored file when its version cannot be created', async () => {

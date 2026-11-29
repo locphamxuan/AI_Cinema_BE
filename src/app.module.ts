@@ -28,7 +28,6 @@ import { PolicyModule } from 'src/modules/platform/policy/policy.module';
 import { ProjectAccessModule } from 'src/modules/production/project-access/project-access.module';
 import { StudioHandoffModule } from 'src/modules/production/studio-handoff/studio-handoff.module';
 import { StudioModule } from 'src/modules/production/studio/studio.module';
-import { CostRequestModule } from 'src/modules/production/cost-request/cost-request.module';
 import { ContractModule } from 'src/modules/production/contract/contract.module';
 import { ScriptModule } from 'src/modules/production/script/script.module';
 import { StudioPortalModule } from 'src/modules/production/studio-portal/studio-portal.module';
@@ -66,7 +65,6 @@ import { AppController } from './app.controller';
     StudioHandoffModule,
     MediaIngestModule,
     StudioModule,
-    CostRequestModule,
     ContractModule,
     ScriptModule,
     StudioPortalModule,

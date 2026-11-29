@@ -15,17 +15,11 @@ export class MovieProjectSummaryDto {
   @ApiPropertyOptional({ example: { id: '8c1b2f3e-…', name: 'Studio Ánh Trăng' }, nullable: true })
   studio: { id: string; name: string } | null;
 
-  @ApiProperty()
-  reviewerId: string;
-
-  @ApiPropertyOptional()
-  creatorId: string | null;
+  @ApiProperty({ description: 'The Content Manager who owns the project.' })
+  managerId: string;
 
   @ApiProperty({ example: { episodes: 12 } })
   _count: { episodes: number };
-
-  @ApiProperty({ description: 'Change requests still waiting for the Admin (§4.1.8).' })
-  openChangeRequests: number;
 
   @ApiProperty()
   updatedAt: Date;

@@ -5,12 +5,6 @@ import { Trim } from 'src/common/validation/trim';
 import { IsCalendarDay } from './calendar-day';
 import { MAX_TARGET_DURATION_SECONDS } from './create-movie-project.request.dto';
 
-export class AssignCreatorRequestDto {
-  @ApiProperty({ description: 'Active Content Creator account that will run the project.' })
-  @IsUUID('4')
-  creatorId: string;
-}
-
 export class ReasonRequestDto {
   @ApiProperty({ example: 'The studio closed down and no replacement fits the budget.' })
   @Trim()
@@ -18,6 +12,12 @@ export class ReasonRequestDto {
   @MinLength(5)
   @MaxLength(2000)
   reason: string;
+}
+
+export class ReassignManagerRequestDto extends ReasonRequestDto {
+  @ApiProperty({ description: 'Active Content Manager account that takes the project over.' })
+  @IsUUID('4')
+  managerId: string;
 }
 
 /** Only the fields sent change; title, length and deadline cannot be cleared (null is refused). */

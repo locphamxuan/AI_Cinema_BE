@@ -73,7 +73,7 @@ describe('StudioService.update (deactivation, audit 2026-11-12)', () => {
     await expect(service.update(active.id, { isActive: false }, user)).resolves.toMatchObject({ isActive: false });
     expect(prisma.movieProject.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { studioId: active.id, status: { in: ['ASSIGNED', 'IN_PRODUCTION', 'UNDER_REVISION'] } },
+        where: { studioId: active.id, status: { in: ['DRAFT', 'IN_PRODUCTION', 'UNDER_REVISION'] } },
       }),
     );
   });
