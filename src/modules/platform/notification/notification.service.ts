@@ -3,7 +3,7 @@ import { Prisma, UserRole } from '@prisma/client';
 import { paginate, type PaginateQuery } from '@nestarc/pagination';
 import { PrismaService, type PrismaTx } from 'src/infrastructure/prisma/prisma.service';
 import { currentActorId } from 'src/common/http/request-actor';
-import { MF1_NOTIFICATION_TYPES, type NotificationType } from './notification-types';
+import { ADMIN_FOLLOWED_TYPES, type NotificationType } from './notification-types';
 
 export interface NotificationContent {
   type: NotificationType;
@@ -30,7 +30,7 @@ export class NotificationService {
 
   /** Sends the same notification to each recipient; pass `tx` to commit it with the change it reports. */
   async notify(userIds: (string | null | undefined)[], content: NotificationContent, tx?: PrismaTx): Promise<void> {
-    const admins = MF1_NOTIFICATION_TYPES.has(content.type) ? await this.overseers(tx) : [];
+    const admins = ADMIN_FOLLOWED_TYPES.has(content.type) ? await this.overseers(tx) : [];
     const recipients = [...new Set([...userIds, ...admins].filter((id): id is string => Boolean(id)))];
     if (!recipients.length) return;
     const persist = async (client: PrismaTx) => {
@@ -53,7 +53,7 @@ export class NotificationService {
     else await this.prisma.$transaction(persist);
   }
 
-  /** The Admins who follow every movie project, without the one who just acted. */
+  /** The Admins overseeing the projects, without the one who just acted. */
   private async overseers(tx?: PrismaTx): Promise<string[]> {
     const actor = currentActorId();
     return (await this.adminIds(tx)).filter((id) => id !== actor);

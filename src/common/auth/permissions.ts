@@ -4,17 +4,14 @@ import { UserRole } from '@prisma/client';
  * Every permission the API checks (PROJECT_OVERVIEW.md §2.2). The keys live in the
  * `permissions` table; which role holds which key lives in `role_permissions` and is edited
  * by the Admin. Endpoints name the keys they need with @RequirePermission(). Ownership
- * (a Reviewer's own projects, a Creator's assigned ones) is checked on top of these.
+ * (a Content Manager's own projects) is checked on top of these.
  */
 export const PERMISSION = {
   // MF-1 - movie projects
   PROJECT_CREATE: 'project:create',
   PROJECT_MANAGE: 'project:manage',
   PROJECT_READ_ALL: 'project:read.all',
-  PROJECT_SUGGEST: 'project:suggest',
-  PROJECT_CHANGE_REVIEW: 'project:change.review',
-  COST_REQUEST: 'cost:request',
-  COST_APPROVE: 'cost:approve',
+  PROJECT_OVERSEE: 'project:oversee',
   COST_ADJUST: 'cost:adjust',
   CONTRACT_MANAGE: 'contract:manage',
   CONTRACT_DOCUMENT_READ: 'contract:document.read',
@@ -70,28 +67,16 @@ export type PermissionKey = (typeof PERMISSION)[keyof typeof PERMISSION];
 export const PERMISSION_CATALOG: Record<PermissionKey, { area: string; description: string }> = {
   'project:create': {
     area: 'movie-project',
-    description: 'Create a movie project, pick its Reviewer, Creator and studio, reassign the Creator',
+    description: 'Create a movie project and own it as its Content Manager',
   },
   'project:manage': {
     area: 'movie-project',
-    description: 'Create movie projects, edit their seasons, episodes and idea files, assign a Creator, cancel them',
+    description: 'Edit the seasons, episodes and idea files of an own project, cancel it',
   },
   'project:read.all': { area: 'movie-project', description: "Read every movie project, not only one's own" },
-  'project:suggest': {
+  'project:oversee': {
     area: 'movie-project',
-    description: 'Send the Admin a change request for a project, with the reason and proof (BR-55)',
-  },
-  'project:change.review': {
-    area: 'movie-project',
-    description: 'Approve or reject the change requests of Reviewers and Creators (BR-55)',
-  },
-  'cost:request': {
-    area: 'movie-project',
-    description: 'Ask the Admin for more production cost (VND), with the studio quote as proof',
-  },
-  'cost:approve': {
-    area: 'movie-project',
-    description: 'Grant (in full or in part) or refuse the production cost requests of Reviewers',
+    description: 'Reassign the Content Manager of a project or cancel a project, as oversight',
   },
   'cost:adjust': { area: 'movie-project', description: 'Set the production budget (VND) of a project and correct it' },
   'contract:manage': {
@@ -191,7 +176,7 @@ export const LOCKED_ADMIN_PERMISSIONS: PermissionKey[] = [PERMISSION.USER_MANAGE
 
 /** The §2.2 matrix, seeded for a role that has no permission yet. */
 export const DEFAULT_ROLE_PERMISSIONS: Record<UserRole, PermissionKey[]> = {
-  // MF-2: a Member buys episodes, tops up Coins, checks in and runs their own plan.
+  // MF-4: a Member buys episodes, tops up Coins, checks in and runs their own plan.
   MEMBER: [
     PERMISSION.ACCESS_EPISODE_READ,
     PERMISSION.WALLET_READ,
@@ -201,20 +186,24 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<UserRole, PermissionKey[]> = {
     PERMISSION.SUPPORT_CHAT,
     PERMISSION.WATCH_PARTY,
   ],
-  CONTENT_CREATOR: [PERMISSION.PROJECT_SUGGEST, PERMISSION.SCRIPT_WRITE, PERMISSION.MEDIA_INGEST],
-  // 2026-11-11: the Reviewer stops at the Final Film and the AI label; pricing moved to the Admin.
-  CONTENT_REVIEWER: [
+  // 2026-11-28: one Content Manager owns a project end to end, from the idea to publishing (MF-1 to MF-3).
+  CONTENT_MANAGER: [
+    PERMISSION.PROJECT_CREATE,
     PERMISSION.PROJECT_MANAGE,
-    PERMISSION.PROJECT_SUGGEST,
-    PERMISSION.COST_REQUEST,
+    PERMISSION.SCRIPT_WRITE,
+    PERMISSION.SCRIPT_APPROVE,
     PERMISSION.CONTENT_REVIEW,
+    PERMISSION.MEDIA_INGEST,
+    PERMISSION.CONTRACT_MANAGE,
     PERMISSION.CONTRACT_DOCUMENT_READ,
+    PERMISSION.COST_ADJUST,
+    PERMISSION.EPISODE_PRICE,
+    PERMISSION.EPISODE_PUBLISH,
     PERMISSION.GENRE_MANAGE,
-    PERMISSION.USER_READ,
   ],
-  // MF-1 (07/11/2026): a partner studio negotiates its contracts and delivers its films, nothing else.
+  // A partner studio negotiates its contracts and delivers its films, nothing else.
   STUDIO: [PERMISSION.STUDIO_PORTAL],
-  // Billing and Coin support: read-only, changes go through the Admin.
+  // Support desk: answers members and reads their data, read-only; changes go through the Admin.
   STAFF: [
     PERMISSION.MEMBER_OPS_READ,
     PERMISSION.ACCESS_EPISODE_READ,
@@ -225,26 +214,17 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<UserRole, PermissionKey[]> = {
     PERMISSION.SUPPORT_CASE_READ,
     PERMISSION.SUPPORT_CASE_MANAGE,
   ],
-  // MF-1: the Admin creates projects, approves the Final Script, publishes, reads every project, sets its production budget and decides the change and cost requests (BR-55).
+  // 2026-11-28: the Admin oversees projects (reads them, reassigns their manager, cancels them), runs the platform
+  // settings, accounts, studios, plans, Coin, rewards, ads and finance, and reads the support desk.
   ADMIN: [
-    PERMISSION.PROJECT_CREATE,
     PERMISSION.PROJECT_READ_ALL,
-    PERMISSION.SCRIPT_APPROVE,
+    PERMISSION.PROJECT_OVERSEE,
     PERMISSION.STUDIO_MANAGE,
-    PERMISSION.EPISODE_PRICE,
-    PERMISSION.EPISODE_PUBLISH,
-    PERMISSION.PROJECT_CHANGE_REVIEW,
-    PERMISSION.COST_APPROVE,
-    PERMISSION.COST_ADJUST,
-    PERMISSION.CONTRACT_MANAGE,
     PERMISSION.CONTRACT_DOCUMENT_READ,
-    PERMISSION.PRICE_ALERT_MANAGE,
-    PERMISSION.GENRE_MANAGE,
     PERMISSION.USER_READ,
     PERMISSION.USER_MANAGE,
     PERMISSION.ROLE_MANAGE,
     PERMISSION.PLATFORM_SETTINGS_MANAGE,
-    // MF-2: the Billing Admin configures plans and prices, ends plans and reads the Coin ledger.
     PERMISSION.ACCESS_EPISODE_READ,
     PERMISSION.WALLET_READ,
     PERMISSION.BILLING_PLAN_MANAGE,
@@ -257,15 +237,10 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<UserRole, PermissionKey[]> = {
     PERMISSION.REWARD_RULE_MANAGE,
     PERMISSION.ANALYTICS_REVENUE_READ,
     PERMISSION.ANALYTICS_CHURN_READ,
-    // MF-5: profit per movie (BR-48 share included) and risky transactions stay with the Admin.
     PERMISSION.FINANCE_REPORT_READ,
     PERMISSION.RISK_FLAG_MANAGE,
-    // MF-3: mid-roll ads shown to ad-supported plans.
     PERMISSION.AD_MANAGE,
-    // AI Customer Support
     PERMISSION.SUPPORT_CASE_READ,
-    PERMISSION.SUPPORT_CASE_MANAGE,
-    PERMISSION.SUPPORT_CASE_ASSIGN,
     PERMISSION.SUPPORT_KNOWLEDGE_MANAGE,
   ],
 };

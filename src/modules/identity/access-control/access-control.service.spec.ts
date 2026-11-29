@@ -22,12 +22,12 @@ describe('AccessControlService', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    prisma.rolePermission.findMany.mockResolvedValue(rowsOf({ CONTENT_CREATOR: ['media:ingest'] }));
+    prisma.rolePermission.findMany.mockResolvedValue(rowsOf({ CONTENT_MANAGER: ['media:ingest'] }));
     service = new AccessControlService(prisma as unknown as PrismaService);
   });
 
   it('reads the role permissions once and serves them from memory afterwards', async () => {
-    expect([...(await service.permissionsOf(UserRole.CONTENT_CREATOR))]).toEqual(['media:ingest']);
+    expect([...(await service.permissionsOf(UserRole.CONTENT_MANAGER))]).toEqual(['media:ingest']);
     expect((await service.permissionsOf(UserRole.MEMBER)).size).toBe(0);
     expect(prisma.rolePermission.findMany).toHaveBeenCalledTimes(1);
   });
@@ -70,12 +70,20 @@ describe('default permission matrix', () => {
     expect(DEFAULT_ROLE_PERMISSIONS.ADMIN).toEqual(expect.arrayContaining(LOCKED_ADMIN_PERMISSIONS));
   });
 
-  it('lets the Admin create projects and publish, but leaves the structure to the Reviewer (MF-1, 07/11/2026)', () => {
+  it('gives the project work to the Content Manager and keeps the Admin to oversight (2026-11-28)', () => {
+    const projectWork = [
+      PERMISSION.PROJECT_CREATE,
+      PERMISSION.CONTRACT_MANAGE,
+      PERMISSION.EPISODE_PRICE,
+      PERMISSION.EPISODE_PUBLISH,
+    ];
+    expect(DEFAULT_ROLE_PERMISSIONS.CONTENT_MANAGER).toEqual(expect.arrayContaining(projectWork));
+    for (const key of [...projectWork, PERMISSION.SUPPORT_CASE_MANAGE]) {
+      expect(DEFAULT_ROLE_PERMISSIONS.ADMIN).not.toContain(key);
+    }
     expect(DEFAULT_ROLE_PERMISSIONS.ADMIN).toEqual(
-      expect.arrayContaining([PERMISSION.PROJECT_CREATE, PERMISSION.SCRIPT_APPROVE, PERMISSION.EPISODE_PUBLISH]),
+      expect.arrayContaining([PERMISSION.PROJECT_OVERSEE, PERMISSION.PROJECT_READ_ALL]),
     );
-    expect(DEFAULT_ROLE_PERMISSIONS.ADMIN).not.toContain(PERMISSION.PROJECT_MANAGE);
-    expect(DEFAULT_ROLE_PERMISSIONS.CONTENT_REVIEWER).not.toContain(PERMISSION.EPISODE_PUBLISH);
     expect(DEFAULT_ROLE_PERMISSIONS.STUDIO).toEqual([PERMISSION.STUDIO_PORTAL]);
   });
 });

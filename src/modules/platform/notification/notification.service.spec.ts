@@ -94,18 +94,18 @@ describe('NotificationService', () => {
     await expect(service.adminIds()).resolves.toEqual(['admin-1']);
   });
 
-  it('copies every MF-1 notification to the Admins except the one who acted (MF-1 oversight)', async () => {
+  it('copies the followed project notifications to the Admins except the one who acted', async () => {
     prisma.user.findMany.mockResolvedValue([{ id: 'admin-1' }, { id: 'admin-2' }]);
     await runAsActor('admin-1', () =>
-      service.notify(['rev'], { type: NOTIFICATION_TYPE.MEDIA_SUBMITTED, title: 'Studio giao tập 1' }),
+      service.notify(['rev'], { type: NOTIFICATION_TYPE.EPISODE_PUBLISHED, title: 'Đã phát tập 1' }),
     );
     const [{ data }] = prisma.notification.createMany.mock.calls[0] as [{ data: { userId: string }[] }];
     expect(data.map((row) => row.userId)).toEqual(['rev', 'admin-2']);
   });
 
-  it('reaches the Admins even with no other recipient, and leaves non-MF-1 notifications alone', async () => {
+  it('reaches the Admins even with no other recipient, and leaves other notifications alone', async () => {
     prisma.user.findMany.mockResolvedValue([{ id: 'admin-1' }]);
-    await service.notify([], { type: NOTIFICATION_TYPE.COMPLIANCE_PASSED, title: 'Đạt tuân thủ' });
+    await service.notify([], { type: NOTIFICATION_TYPE.EPISODE_OVERDUE, title: 'Tập trễ hạn' });
     await service.notify(['m1'], { type: NOTIFICATION_TYPE.COIN_SPENT, title: 'Trừ Coin' });
     const calls = prisma.notification.createMany.mock.calls as [{ data: { userId: string }[] }][];
     expect(calls[0][0].data.map((row) => row.userId)).toEqual(['admin-1']);
