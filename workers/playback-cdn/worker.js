@@ -92,7 +92,8 @@ export async function fromBucket(bucket, key, request) {
   if (!('body' in object)) {
     return new Response(null, { status: request.headers.get('If-None-Match') ? 304 : 412, headers });
   }
-  const slice = contentRange(object);
+  // R2 may describe a range on a full read too; only a request that asked for one gets a 206.
+  const slice = request.headers.has('Range') ? contentRange(object) : null;
   if (!slice) return new Response(object.body, { status: 200, headers });
   headers.set('Content-Range', slice.header);
   headers.set('Content-Length', String(slice.length));
@@ -106,7 +107,7 @@ function contentRange(object) {
   const size = object.size;
   const start = 'suffix' in range ? size - range.suffix : (range.offset ?? 0);
   const length = 'suffix' in range ? range.suffix : (range.length ?? size - start);
-  if (start === 0 && length === size) return null;
+  if (!Number.isFinite(start) || !Number.isFinite(length) || (start === 0 && length === size)) return null;
   return { header: `bytes ${start}-${start + length - 1}/${size}`, length };
 }
 
