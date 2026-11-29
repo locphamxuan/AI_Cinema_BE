@@ -24,11 +24,12 @@ export type CandidateMovie = {
   country: string | null;
   releaseYear: number | null;
   genres: { genre: { name: string } }[];
+  accessType: 'FREE' | 'PREMIUM';
 };
 
 /** Newest first, so equal scores keep a stable order. */
-export function loadCandidates(prisma: PrismaService): Promise<CandidateMovie[]> {
-  return prisma.movie.findMany({
+export async function loadCandidates(prisma: PrismaService): Promise<CandidateMovie[]> {
+  const movies = await prisma.movie.findMany({
     where: LISTED,
     orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
     select: {
@@ -39,7 +40,35 @@ export function loadCandidates(prisma: PrismaService): Promise<CandidateMovie[]>
       country: true,
       releaseYear: true,
       genres: { select: { genre: { select: { name: true } } } },
+      episodes: {
+        select: {
+          isFreeForGuest: true,
+          isFreeForMember: true,
+          status: true,
+          revisionStartedAt: true,
+          approvedMediaAsset: {
+            select: { ingestStatus: true, isSelfHosted: true, streamUrl: true },
+          },
+        },
+      },
     },
+  });
+
+  return movies.map((movie) => {
+    const movieEpisodes = movie.episodes ?? [];
+    const hasFreeEpisode = movieEpisodes.some((episode) => {
+      const asset = episode.approvedMediaAsset;
+      return (
+        episode.status === 'PUBLISHED' &&
+        episode.revisionStartedAt === null &&
+        asset?.ingestStatus === 'READY' &&
+        asset?.isSelfHosted === true &&
+        asset?.streamUrl != null &&
+        (episode.isFreeForGuest || episode.isFreeForMember)
+      );
+    });
+    const { ...rest } = movie;
+    return { ...rest, accessType: hasFreeEpisode ? 'FREE' : 'PREMIUM' };
   });
 }
 

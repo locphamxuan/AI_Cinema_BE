@@ -29,4 +29,17 @@ export class ViewingHistoryService {
     });
     return row?.updatedAt ?? null;
   }
+
+  async listIncomplete(userId: string, limit: number) {
+    return this.prisma.watchProgress.findMany({
+      where: { userId, completed: false, positionSeconds: { gt: 0 } },
+      orderBy: { lastWatchedAt: 'desc' },
+      take: limit,
+      select: {
+        positionSeconds: true,
+        durationSeconds: true,
+        episode: { select: { movie: { select: { id: true, title: true, ageRating: true, posterUrl: true } } } },
+      },
+    });
+  }
 }

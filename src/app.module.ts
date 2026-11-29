@@ -35,6 +35,7 @@ import { PlatformSettingModule } from 'src/modules/platform/platform-setting/pla
 import { FinanceModule } from 'src/modules/platform/finance/finance.module';
 import { UserModule } from 'src/modules/identity/user/user.module';
 import { UserPreferenceModule } from 'src/modules/user-preference/user-preference.module';
+import { HomeFeedModule } from 'src/modules/home-feed/home-feed.module';
 import { AppController } from './app.controller';
 
 @Module({
@@ -76,6 +77,7 @@ import { AppController } from './app.controller';
     PlaybackModule,
     SupportModule,
     UserPreferenceModule,
+    HomeFeedModule,
   ],
   controllers: [AppController],
   providers: [
