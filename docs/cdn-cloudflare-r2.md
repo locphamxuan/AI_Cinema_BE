@@ -93,6 +93,17 @@ Khi một tập bị gỡ (`POST /api/publications/:id/unpublish` cho bản đã
 Khi `CDN_BASE_URL` trống, `cdn.baseUrl` tự lấy `STORAGE_PUBLIC_BASE_URL`, và driver `local`
 vẫn phục vụ HLS qua `/media` như hiện tại — ứng dụng khởi động bình thường, không crash.
 
+## 4b. Cấu hình đang dùng (2026-11-29)
+
+Web chạy ở `ai-cinema-web.duckdns.org`. Tên miền DuckDNS **không** thêm được vào Cloudflare làm zone, nên Worker
+chạy trên địa chỉ miễn phí `https://aicinema-playback-cdn.<subdomain>.workers.dev` (`workers_dev = true` trong
+`wrangler.toml`, bucket `ai-cinema-media`). Hệ quả:
+
+- `CDN_BASE_URL` = địa chỉ `workers.dev` đó; `CLOUDFLARE_ZONE_ID` và `CLOUDFLARE_API_TOKEN` để trống (không có zone để purge).
+- Cloudflare không dùng cache biên (`caches.default`) trên `workers.dev`: mỗi đoạn phim được đọc thẳng từ R2 qua Worker,
+  chữ ký vẫn được kiểm tra đầy đủ. Muốn có cache biên thì mua một tên miền riêng, thêm vào Cloudflare và làm theo mục 5.
+- 108 tập catalog (MP4 trong `ai-film/`) vẫn phát qua `r2.dev`; chỉ tắt `r2.dev` sau khi chuyển chúng sang HLS.
+
 ## 5. Việc phải làm thủ công trên Cloudflare
 
 1. **Tạo R2 bucket** (ví dụ `aicinema-media`). **Không** bật Public Development URL (`r2.dev`)
