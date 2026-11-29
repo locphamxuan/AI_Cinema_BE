@@ -100,8 +100,8 @@ chạy trên địa chỉ miễn phí `https://aicinema-playback-cdn.<subdomain>
 `wrangler.toml`, bucket `ai-cinema-media`). Hệ quả:
 
 - `CDN_BASE_URL` = địa chỉ `workers.dev` đó; `CLOUDFLARE_ZONE_ID` và `CLOUDFLARE_API_TOKEN` để trống (không có zone để purge).
-- Cloudflare không dùng cache biên (`caches.default`) trên `workers.dev`: mỗi đoạn phim được đọc thẳng từ R2 qua Worker,
-  chữ ký vẫn được kiểm tra đầy đủ. Muốn có cache biên thì mua một tên miền riêng, thêm vào Cloudflare và làm theo mục 5.
+- Cache biên (`caches.default`) vẫn chạy trên `workers.dev` (đã thấy `CF-Cache-Status: HIT`); chỉ thiếu purge theo zone,
+  nên bản đã gỡ còn trong cache tối đa theo `Cache-Control` của nó. Muốn purge thì mua tên miền riêng và làm theo mục 5.
 - 108 tập catalog (MP4 trong `ai-film/`) vẫn phát qua `r2.dev`; chỉ tắt `r2.dev` sau khi chuyển chúng sang HLS.
 
 ## 5. Việc phải làm thủ công trên Cloudflare

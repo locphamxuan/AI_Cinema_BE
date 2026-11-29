@@ -4,7 +4,7 @@ compatibility_date = "2026-01-01"
 
 # The site lives on ai-cinema-web.duckdns.org, a DuckDNS name that cannot become a Cloudflare zone, so the Worker is
 # served on its free workers.dev address: https://aicinema-playback-cdn.<account-subdomain>.workers.dev = the API's
-# CDN_BASE_URL. Cloudflare skips the edge cache (caches.default) on workers.dev; R2 still serves every object.
+# CDN_BASE_URL. The edge cache (caches.default) works there too; only a cache purge needs a zone of your own.
 # With a domain of your own on Cloudflare later, set workers_dev = false and route it instead, e.g.:
 # routes = [{ pattern = "stream.example.com/public/hls/*", zone_name = "example.com" }]
 workers_dev = true
