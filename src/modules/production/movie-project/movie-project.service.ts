@@ -1,5 +1,5 @@
 import { ForbiddenException, Injectable } from '@nestjs/common';
-import { ProductionCostEntryType, ProjectStatus, Prisma, UserRole } from '@prisma/client';
+import { ProductionCostEntryType, ProjectStatus, Prisma } from '@prisma/client';
 import { paginate, type PaginateQuery } from '@nestarc/pagination';
 import type { AuthenticatedUser } from 'src/common/auth/authenticated-user';
 import { PrismaService, type PrismaTx } from 'src/infrastructure/prisma/prisma.service';
@@ -31,7 +31,6 @@ const PROJECT_DETAIL = {
           episodes: {
             orderBy: { episodeNumber: 'asc' },
             include: {
-              assignedCreator: PERSON,
               mediaAssets: {
                 orderBy: { version: 'desc' },
                 take: 1,
@@ -43,14 +42,8 @@ const PROJECT_DETAIL = {
       },
     },
   },
-  reviewer: PERSON,
-  creator: PERSON,
+  manager: PERSON,
   ideaFiles: { orderBy: [{ fileName: 'asc' }, { version: 'desc' }] },
-  creatorAssignments: {
-    where: { isActive: true },
-    orderBy: { assignedAt: 'asc' },
-    include: { creator: PERSON, delegatedFrom: PERSON },
-  },
   studio: true,
   studioHandoffs: {
     orderBy: { createdAt: 'desc' },
@@ -87,13 +80,11 @@ export class MovieProjectService {
   ) {}
 
   /**
-   * MF-1 step 1 (07/11/2026): the Admin creates the project with its budget, picks its Reviewer and assigns the
-   * lead Creator. The budget is the first entry of the cost ledger, written as the Cost tab would.
+   * MF-1 (2026-11-28): a Content Manager creates the project and owns it from then on; no Admin approval of the
+   * idea. A budget, when given, is the first entry of the cost ledger, written as the Cost tab would.
    */
   async create(dto: CreateMovieProjectRequestDto, user: AuthenticatedUser) {
     const studio = dto.studioId ? await this.studios.assertUsable(dto.studioId) : null;
-    await this.lifecycle.assertActive(dto.reviewerId, UserRole.CONTENT_REVIEWER);
-    if (dto.creatorId) await this.lifecycle.assertActive(dto.creatorId, UserRole.CONTENT_CREATOR);
     const seasons = (dto.seasons ?? []).map((season) => {
       const window = seasonWindow(season);
       return {
@@ -113,7 +104,7 @@ export class MovieProjectService {
           defaultLanguage: dto.defaultLanguage,
           genres: { create: genreIds.map((genreId) => ({ genreId })) },
           project: {
-            create: { ideaDescription: dto.ideaDescription.trim(), studioId: dto.studioId, reviewerId: dto.reviewerId },
+            create: { ideaDescription: dto.ideaDescription.trim(), studioId: dto.studioId, managerId: user.id },
           },
         },
       });
@@ -159,8 +150,6 @@ export class MovieProjectService {
         user,
       );
     }
-    await this.lifecycle.announceReviewer(projectId);
-    if (dto.creatorId) await this.lifecycle.assignCreator(projectId, dto.creatorId, user);
     if (studio) await this.lifecycle.announceStudio(projectId, studio);
     return this.detail(projectId, user);
   }
@@ -217,18 +206,16 @@ export class MovieProjectService {
   }
 
   async update(projectId: string, dto: UpdateMovieProjectRequestDto, user: AuthenticatedUser) {
-    const project = await this.access.project(projectId, user, 'reviewer');
+    const project = await this.access.project(projectId, user, 'manager');
     assertProjectStatus(
       project.status,
       [...OPEN_PROJECT_STATUSES, ProjectStatus.COMPLETED, ProjectStatus.UNDER_REVISION],
       'edit the project',
     );
     if (dto.studioId && dto.studioId !== project.studioId) {
-      // MF-1 (12/11/2026): the Admin chooses the studio — at creation, on the Final Script, or by a studio change
-      // after the hand-off. The Reviewer edits the project content only (and the Admin never edits it, BR-55).
-      throw new ForbiddenException(
-        'Only the Admin chooses the studio: at creation, on the Final Script or by a studio change',
-      );
+      // The studio is picked at creation, on the Final Script, or by a studio change after the hand-off: never by a
+      // plain edit, which would skip the contract.
+      throw new ForbiddenException('Pick the studio at creation, on the Final Script or by a studio change');
     }
 
     const { genreIds, genreNames, ...fields } = dto;

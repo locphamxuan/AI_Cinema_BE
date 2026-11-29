@@ -78,7 +78,7 @@ export class ContractHandoffService {
     await this.costs.assertAffordable(tx, round.projectId, fee);
     const actorId = round.adminSignedById ?? round.createdById;
     const { count } = await tx.movieProject.updateMany({
-      where: { id: round.projectId, status: ProjectStatus.ASSIGNED },
+      where: { id: round.projectId, status: ProjectStatus.DRAFT },
       data: { status: ProjectStatus.IN_PRODUCTION, studioId: round.studioId, handedOffAt: new Date() },
     });
     if (count === 0) throw new ConflictException('The project is no longer waiting for its contract; reload it');

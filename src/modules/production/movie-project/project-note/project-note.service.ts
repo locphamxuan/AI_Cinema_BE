@@ -1,9 +1,7 @@
 import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
 import { ProjectStatus } from '@prisma/client';
 import type { AuthenticatedUser } from 'src/common/auth/authenticated-user';
-import { PERMISSION } from 'src/common/auth/permissions';
 import { PrismaService } from 'src/infrastructure/prisma/prisma.service';
-import { AccessControlService } from 'src/modules/identity/access-control/access-control.service';
 import { AuditLogService } from 'src/modules/platform/audit-log/audit-log.service';
 import { CONTENT_EVENT } from 'src/modules/platform/audit-log/content-events';
 import { NOTIFICATION_TYPE } from 'src/modules/platform/notification/notification-types';
@@ -24,16 +22,15 @@ function messageOf(payload: unknown): string {
 }
 
 /**
- * MF-1 §1 (07/11/2026): the Admin and the lead Creator align on the idea and direction of the movie before the
- * script is written; the Reviewer follows along. Notes are content events of the project, like episode notes,
- * so they need no table of their own and stay in the project history.
+ * The Admin and the Content Manager of a project exchange notes on it, e.g. when the Admin follows up an issue
+ * (2026-11-28). Notes are content events of the project, so they need no table of their own and stay in the
+ * project history.
  */
 @Injectable()
 export class ProjectNoteService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly access: ProjectAccessService,
-    private readonly accessControl: AccessControlService,
     private readonly auditLog: AuditLogService,
     private readonly notifications: NotificationService,
   ) {}
@@ -53,18 +50,17 @@ export class ProjectNoteService {
     }));
   }
 
-  /** The Admin, the lead Creator or the Reviewer writes; the other two are told. */
+  /** The Admin or the manager writes; the other side is told. */
   async send(projectId: string, message: string, user: AuthenticatedUser): Promise<ProjectNote[]> {
     const project = await this.access.project(projectId, user, 'read');
     assertProjectStatus(project.status, [...OPEN_PROJECT_STATUSES, ProjectStatus.UNDER_REVISION], 'send a note');
-    const isAdmin = (await this.accessControl.permissionsOf(user.role)).has(PERMISSION.PROJECT_CREATE);
-    if (!isAdmin && user.id !== project.creatorId && user.id !== project.reviewerId) {
-      throw new ForbiddenException('Only the Admin, the lead Creator and the Reviewer write on the project');
+    if (user.id !== project.managerId && !(await this.access.oversees(user))) {
+      throw new ForbiddenException('Only the Admin and the Content Manager write on the project');
     }
     const text = message.trim();
     if (!text) throw new BadRequestException('Write a message');
     const admins = await this.notifications.adminIds();
-    const to = [project.creatorId, project.reviewerId, ...admins].filter((id): id is string => !!id && id !== user.id);
+    const to = [project.managerId, ...admins].filter((id) => id !== user.id);
     await this.prisma.$transaction(async (tx) => {
       await this.auditLog.record(
         {

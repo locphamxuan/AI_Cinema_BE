@@ -6,7 +6,7 @@ import type { ObjectStorage } from 'src/infrastructure/storage/object-storage';
 import type { ProjectAccessService } from 'src/modules/production/project-access/project-access.service';
 import { ContractDocumentService } from './contract-document.service';
 
-const REVIEWER = { id: 'rev', role: UserRole.CONTENT_REVIEWER };
+const REVIEWER = { id: 'rev', role: UserRole.CONTENT_MANAGER };
 const DOCUMENT = {
   storageKey: 'contracts/p1/final-abc.pdf',
   fileName: 'hop-dong-du-chu-ky-vong-1.pdf',

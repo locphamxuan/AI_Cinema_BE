@@ -88,7 +88,7 @@ export class ComplianceService {
   ) {}
 
   async run(mediaAssetId: string, dto: RunComplianceRequestDto, user: AuthenticatedUser) {
-    const asset = await this.access.mediaAsset(mediaAssetId, user, 'reviewer');
+    const asset = await this.access.mediaAsset(mediaAssetId, user, 'manager');
     assertProjectStatus(asset.episode.project.status, DELIVERY_PROJECT_STATUSES, 'check compliance');
     this.reviews.assertUnderReview(asset, [EpisodeStatus.LABELED]);
 

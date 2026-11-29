@@ -49,7 +49,7 @@ const contract = (overrides: Record<string, unknown> = {}) => ({
   adminSignedById: null,
   studioSignedAt: null,
   createdById: 'admin',
-  project: { id: 'p1', status: 'ASSIGNED', reviewerId: 'rev', creatorId: 'cre', movie: { title: 'Phim' } },
+  project: { id: 'p1', status: 'DRAFT', managerId: 'rev', creatorId: 'cre', movie: { title: 'Phim' } },
   studio: { id: 's1', name: 'Studio A' },
   handoff: null,
   createdBy: { id: 'admin', fullName: 'Admin' },
@@ -93,7 +93,7 @@ describe('StudioContractService', () => {
     jest.clearAllMocks();
     notifications.adminIds.mockResolvedValue(['admin']);
     notifications.studioAccountIds.mockResolvedValue(['studio-user']);
-    db.contract.findUnique.mockResolvedValue({ id: 'c1', studioId: 's1', project: { status: 'ASSIGNED' } });
+    db.contract.findUnique.mockResolvedValue({ id: 'c1', studioId: 's1', project: { status: 'DRAFT' } });
     signatures.prepare.mockResolvedValue(PREPARED);
     db.studio.findUniqueOrThrow.mockResolvedValue(PROFILE);
     completion.complete.mockImplementation((_tx, id: string) => Promise.resolve(contract({ id, status: 'SIGNED' })));

@@ -9,7 +9,7 @@ import type { CreateStudioRequestDto, UpdateStudioRequestDto } from './dto/studi
 /** The catalog of partner studios (BR-59); each logs in with STUDIO accounts (StudioAccountService). */
 /** Projects that still need their studio: being contracted or in delivery. */
 const STUDIO_BUSY_STATUSES: ProjectStatus[] = [
-  ProjectStatus.ASSIGNED,
+  ProjectStatus.DRAFT,
   ProjectStatus.IN_PRODUCTION,
   ProjectStatus.UNDER_REVISION,
 ];

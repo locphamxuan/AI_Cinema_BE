@@ -256,7 +256,7 @@ export class PublicationService {
       tx,
     );
     await this.notifications.notify(
-      [episode.project.reviewerId, episode.project.creatorId],
+      [episode.project.managerId],
       {
         type: NOTIFICATION_TYPE.EPISODE_PUBLISHED,
         title: `Tập ${episode.episodeNumber} của phim "${episode.movie.title}" đã phát hành`,

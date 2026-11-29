@@ -27,7 +27,7 @@ function setup() {
       episodeNumber: 2,
       assignedCreatorId: null,
       movie: { title: 'Phim A' },
-      project: { creatorId: 'lead', reviewerId: 'reviewer', studioId: 's1' },
+      project: { creatorId: 'lead', managerId: 'reviewer', studioId: 's1' },
     },
   } as unknown as ReviewedAsset;
   return { service, tx, notifications, mails, asset };

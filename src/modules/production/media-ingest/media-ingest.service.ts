@@ -204,20 +204,19 @@ export class MediaIngestService {
             select: {
               movieId: true,
               episodeNumber: true,
-              movie: { select: { title: true, project: { select: { reviewerId: true, creatorId: true } } } },
+              movie: { select: { title: true, project: { select: { managerId: true } } } },
             },
           },
         },
       });
-      // A Creator other than the lead passes their episode up: the lead follows it along with the Reviewer.
+      // The manager of the project reviews what was delivered.
       const { movie } = asset.episode;
-      const lead = movie.project?.creatorId;
       const studio = user.role === UserRole.STUDIO;
       await this.notifications.notify(
-        [movie.project?.reviewerId, ...(lead && lead !== user.id && !studio ? [lead] : [])],
+        [movie.project?.managerId].filter((id) => id !== user.id),
         {
           type: NOTIFICATION_TYPE.MEDIA_SUBMITTED,
-          title: `${studio ? 'Studio' : 'Creator'} vừa nộp tập ${asset.episode.episodeNumber} của phim "${movie.title}"`,
+          title: `${studio ? 'Studio' : 'Content Manager'} vừa nộp tập ${asset.episode.episodeNumber} của phim "${movie.title}"`,
           body: `Bản ${asset.version}, đang được xử lý.`,
           link: `/projects/${asset.episode.movieId}/episodes/${episodeId}`,
           payload: { projectId: asset.episode.movieId, episodeId, mediaAssetId: asset.id },

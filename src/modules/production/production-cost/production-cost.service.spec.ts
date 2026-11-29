@@ -7,7 +7,7 @@ import type { ProjectAccessService } from 'src/modules/production/project-access
 import { ProductionCostService } from './production-cost.service';
 
 const ADMIN = { id: 'admin', role: 'ADMIN' } as const;
-const PROJECT = { id: 'p1', status: ProjectStatus.ASSIGNED, reviewerId: 'reviewer', movie: { title: 'Phim' } };
+const PROJECT = { id: 'p1', status: ProjectStatus.DRAFT, managerId: 'reviewer', movie: { title: 'Phim' } };
 
 describe('ProductionCostService', () => {
   const db = {

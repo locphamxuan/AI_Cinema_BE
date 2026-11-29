@@ -23,21 +23,21 @@ const SCRIPT_DETAIL = {
   reviews: { orderBy: { createdAt: 'desc' }, include: { reviewer: PERSON } },
 } as const;
 
-/** The Creator may (re)submit before the first review or once the script was sent back. */
+/** The manager may (re)submit before the first review or once the script was sent back. */
 const WRITABLE: (ScriptStatus | null)[] = [null, ScriptStatus.REVISION_REQUESTED];
 
 /** `details.reason` of the 409s of the script workflow. */
 export const SCRIPT_REASON = {
   /** The script is not in the status the step needs (e.g. reviewed twice, resubmitted before its review). */
   STATUS: 'SCRIPT_STATUS_NOT_ALLOWED',
-  /** Scripts are written while the project is ASSIGNED, before the studio is contracted. */
+  /** Scripts are written while the project is DRAFT, before the studio is contracted. */
   PROJECT_STATUS: 'PROJECT_STATUS_NOT_ALLOWED',
 } as const;
 
 /**
- * MF-1 §2 (07/11/2026): the lead Creator writes the script; the Reviewer approves it or sends it back (loop);
- * the Admin then approves the Final Script or sends it straight back to the Creator, who resubmits it to the
- * Reviewer. Approving the Final Script locks it and has the system send the studio its template contract.
+ * MF-1 (2026-11-28): the Content Manager of the project writes the script, checks it and approves the Final Script;
+ * a version sent back is written again. Approving the Final Script locks it and has the system send the studio
+ * its template contract.
  */
 @Injectable()
 export class ScriptService {
@@ -63,7 +63,7 @@ export class ScriptService {
   }
 
   async submit(projectId: string, dto: SubmitScriptRequestDto, user: AuthenticatedUser) {
-    const project = await this.access.project(projectId, user, 'lead');
+    const project = await this.access.project(projectId, user, 'manager');
     this.assertAssigned(project);
     return this.prisma.$transaction(async (tx) => {
       // Two submissions at once would both take the next version number: they queue on the project row.
@@ -85,36 +85,25 @@ export class ScriptService {
         data: { projectId, version, content: dto.content, note: dto.note || null, submittedById: user.id },
       });
       await this.record(tx, project, CONTENT_EVENT.SCRIPT_SUBMITTED, user.id, { version });
-      await this.tell(tx, [project.reviewerId], project, `Creator đã nộp kịch bản bản ${version}, chờ Reviewer duyệt.`);
       return this.find(projectId, tx);
     });
   }
 
-  /** The Reviewer of the project passes the submitted version to the Admin, or sends it back. */
+  /** The manager checks the submitted version: passes it on to the Final Script step, or sends it back. */
   async review(projectId: string, dto: ReviewScriptRequestDto, user: AuthenticatedUser) {
-    const project = await this.access.project(projectId, user, 'reviewer');
+    const project = await this.access.project(projectId, user, 'manager');
     this.assertAssigned(project);
     return this.prisma.$transaction(async (tx) => {
       const script = await this.locked(tx, projectId, ScriptStatus.SUBMITTED);
       const status = dto.approve ? ScriptStatus.REVIEWER_APPROVED : ScriptStatus.REVISION_REQUESTED;
       await this.decide(tx, script.currentVersion, projectId, ScriptReviewStage.REVIEWER, dto, user.id, status);
-      if (dto.approve) {
-        await this.tell(
-          tx,
-          await this.notifications.adminIds(tx),
-          project,
-          `Reviewer đã duyệt kịch bản bản ${script.currentVersion}; mời Admin xem xét Kịch bản Final.`,
-        );
-      } else {
-        await this.tell(tx, [project.creatorId], project, `Reviewer yêu cầu sửa kịch bản: ${dto.comment}`);
-      }
       return this.find(projectId, tx);
     });
   }
 
-  /** The Admin approves the Final Script (the studio then gets its contract) or sends it back to the Creator. */
+  /** The manager approves the Final Script (the studio then gets its contract) or sends it back to be rewritten. */
   async finalReview(projectId: string, dto: FinalReviewScriptRequestDto, admin: AuthenticatedUser) {
-    const project = await this.access.project(projectId, admin, 'read');
+    const project = await this.access.project(projectId, admin, 'manager');
     this.assertAssigned(project);
     const studio = dto.approve ? await this.assertReadyForStudio(project, dto.studioId) : null;
     let mailId: string | null = null;
@@ -131,25 +120,19 @@ export class ScriptService {
           admin.id,
           ScriptStatus.REVISION_REQUESTED,
         );
-        await this.tell(
-          tx,
-          [project.creatorId, project.reviewerId],
-          project,
-          `Admin yêu cầu sửa kịch bản: ${dto.comment}`,
-        );
         return this.find(projectId, tx);
       }
       await this.decide(tx, version, projectId, ScriptReviewStage.ADMIN, dto, admin.id, ScriptStatus.FINAL);
       const chosen = studio as NonNullable<typeof studio>;
       if (chosen.id !== project.studioId) {
-        // MF-1: a studio picked (or replaced) on the Final Script is announced to the Reviewer and the lead Creator.
+        // MF-1: a studio picked (or replaced) on the Final Script is announced to the manager.
         await tx.movieProject.update({ where: { id: projectId }, data: { studioId: chosen.id } });
         await this.lifecycle.announceStudio(projectId, chosen, tx);
       }
       await this.record(tx, project, CONTENT_EVENT.SCRIPT_FINALIZED, admin.id, { version });
       await this.tell(
         tx,
-        [project.creatorId, project.reviewerId],
+        [project.managerId],
         project,
         `Admin đã duyệt Kịch bản Final (bản ${version}); hệ thống gửi hợp đồng mẫu cho Studio "${chosen.name}".`,
       );
@@ -161,10 +144,10 @@ export class ScriptService {
   }
 
   private assertAssigned(project: TitledProject): void {
-    if (project.status !== ProjectStatus.ASSIGNED) {
+    if (project.status !== ProjectStatus.DRAFT) {
       throw new ConflictException({
-        message: `The script is worked on while the project is ASSIGNED, not ${project.status}`,
-        details: { reason: SCRIPT_REASON.PROJECT_STATUS, status: project.status, allowed: [ProjectStatus.ASSIGNED] },
+        message: `The script is worked on while the project is DRAFT, not ${project.status}`,
+        details: { reason: SCRIPT_REASON.PROJECT_STATUS, status: project.status, allowed: [ProjectStatus.DRAFT] },
       });
     }
   }
@@ -178,7 +161,7 @@ export class ScriptService {
       this.prisma.episode.count({ where: { movieId: project.id } }),
       this.prisma.episode.count({ where: { movieId: project.id, deliveryDeadline: null } }),
     ]);
-    if (!episodes) throw new ConflictException('The Reviewer must plan at least one episode first');
+    if (!episodes) throw new ConflictException('Plan at least one episode first');
     if (undated) throw new ConflictException('Every episode needs a delivery deadline before the studio is contracted');
     return { id: studio.id, name: studio.name };
   }

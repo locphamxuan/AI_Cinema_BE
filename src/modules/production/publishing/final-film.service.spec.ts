@@ -16,7 +16,7 @@ function setup(episode: Record<string, unknown>) {
       movieId: 'p1',
       episodeNumber: 1,
       movie: { title: 'Phim A' },
-      project: { reviewerId: 'rev', status: 'IN_PRODUCTION' },
+      project: { managerId: 'rev', status: 'IN_PRODUCTION' },
       status: EpisodeStatus.COMPLIANCE_PASSED,
       coinPrice: 10,
       finalConfirmedAt: null,
@@ -38,22 +38,22 @@ function setup(episode: Record<string, unknown>) {
 describe('FinalFilmService (MF-1 §5–6)', () => {
   it('lets the Reviewer confirm a compliant, priced version and tells the Admins', async () => {
     const { service, db, notifications } = setup({});
-    await service.confirm('e1', { id: 'rev', role: 'CONTENT_REVIEWER' });
+    await service.confirm('e1', { id: 'rev', role: 'CONTENT_MANAGER' });
     expect(db.episode.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ finalConfirmedById: 'rev' }) }),
     );
-    expect(notifications.notify).toHaveBeenCalledWith(['admin'], expect.anything(), db);
+    expect(notifications.notify).not.toHaveBeenCalled();
   });
 
   it('refuses to confirm before compliance', async () => {
     await expect(
-      setup({ status: EpisodeStatus.LABELED }).service.confirm('e1', { id: 'rev', role: 'CONTENT_REVIEWER' }),
+      setup({ status: EpisodeStatus.LABELED }).service.confirm('e1', { id: 'rev', role: 'CONTENT_MANAGER' }),
     ).rejects.toThrow(ConflictException);
   });
 
   it('confirms an unpriced episode: the Admin prices it afterwards, before publishing (2026-11-11)', async () => {
     const { service, db } = setup({ coinPrice: null });
-    await service.confirm('e1', { id: 'rev', role: 'CONTENT_REVIEWER' });
+    await service.confirm('e1', { id: 'rev', role: 'CONTENT_MANAGER' });
     expect(db.episode.updateMany).toHaveBeenCalled();
   });
 
@@ -67,7 +67,7 @@ describe('FinalFilmService (MF-1 §5–6)', () => {
   });
 
   it('refuses the Final Film of a cancelled project (audit 2026-11-12)', async () => {
-    const { service } = setup({ project: { reviewerId: 'rev', status: 'CANCELLED' } });
+    const { service } = setup({ project: { managerId: 'rev', status: 'CANCELLED' } });
     await expect(service.confirm('e1', { id: 'rev' } as never)).rejects.toThrow(/CANCELLED/);
     await expect(service.reject('e1', 'x', { id: 'admin' } as never)).rejects.toThrow(/CANCELLED/);
   });

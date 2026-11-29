@@ -102,7 +102,7 @@ export class MediaOutcomeService {
         });
       }
       await this.notifications.notify(
-        [episode.project.reviewerId],
+        [episode.project.managerId],
         {
           type: NOTIFICATION_TYPE.MEDIA_READY,
           title: `Tập ${episode.episodeNumber} của phim "${episode.movie.title}" sẵn sàng để duyệt`,
@@ -152,7 +152,7 @@ export class MediaOutcomeService {
       // The studio delivered it and fixes it (MF-1, 08/11/2026); the Reviewer follows along.
       const studio = await this.notifications.studioAccountIds(project.studioId, tx);
       await this.notifications.notify(
-        [...studio, project.reviewerId],
+        [...studio, project.managerId],
         {
           type: NOTIFICATION_TYPE.MEDIA_FAILED,
           title: `Không xử lý được tập ${asset.episode.episodeNumber} của phim "${movie.title}"`,

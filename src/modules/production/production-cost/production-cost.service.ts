@@ -183,7 +183,7 @@ export class ProductionCostService {
 
   private notifyReviewer(tx: PrismaTx, project: TitledProject, message: { title: string; body?: string }) {
     return this.notifications.notify(
-      [project.reviewerId],
+      [project.managerId],
       {
         type: NOTIFICATION_TYPE.COST_BUDGET_CHANGED,
         ...message,

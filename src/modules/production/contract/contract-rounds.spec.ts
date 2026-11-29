@@ -23,7 +23,7 @@ describe('contract-rounds', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    db.contract.findUnique.mockResolvedValue({ studioId: 's1', projectId: 'p1', project: { status: 'ASSIGNED' } });
+    db.contract.findUnique.mockResolvedValue({ studioId: 's1', projectId: 'p1', project: { status: 'DRAFT' } });
     db.contract.findUniqueOrThrow.mockResolvedValue(CONTRACT);
     db.contract.create.mockResolvedValue({ id: 'c2' });
   });
@@ -53,7 +53,7 @@ describe('contract-rounds', () => {
     expect(db.$queryRaw).not.toHaveBeenCalled();
   });
 
-  it.each(['CANCELLED', 'COMPLETED', 'DRAFT'])('refuses to answer the contract of a %s project', async (status) => {
+  it.each(['CANCELLED', 'COMPLETED'])('refuses to answer the contract of a %s project', async (status) => {
     db.contract.findUnique.mockResolvedValue({ studioId: 's1', projectId: 'p1', project: { status } });
     await expect(lockedContract(tx, 'c1', 's1')).rejects.toBeInstanceOf(ConflictException);
     expect(db.$queryRaw).not.toHaveBeenCalled();

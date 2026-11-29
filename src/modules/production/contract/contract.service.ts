@@ -62,8 +62,8 @@ export class ContractService {
     await tx.$queryRaw`SELECT id FROM movie_projects WHERE id = ${projectId}::uuid FOR UPDATE`;
     const project = await tx.movieProject.findUniqueOrThrow({ where: { id: projectId } });
     if (!project.studioId) throw new ConflictException('Pick the studio of the project before sending its contract');
-    if (project.status !== ProjectStatus.ASSIGNED) {
-      throw new ConflictException(`A contract is only sent while the project is ASSIGNED, not ${project.status}`);
+    if (project.status !== ProjectStatus.DRAFT) {
+      throw new ConflictException(`A contract is only sent while the project is DRAFT, not ${project.status}`);
     }
     const open = await tx.contract.count({
       where: { projectId, status: { in: [...OPEN_CONTRACT_STATUSES, ContractStatus.SIGNED] } },

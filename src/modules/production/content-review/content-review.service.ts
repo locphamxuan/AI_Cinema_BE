@@ -58,7 +58,7 @@ export class ContentReviewService {
   ) {}
 
   async review(mediaAssetId: string, dto: ReviewMediaRequestDto, user: AuthenticatedUser) {
-    const asset = await this.access.mediaAsset(mediaAssetId, user, 'reviewer');
+    const asset = await this.access.mediaAsset(mediaAssetId, user, 'manager');
     assertProjectStatus(asset.episode.project.status, DELIVERY_PROJECT_STATUSES, 'review media');
 
     // While the episode is IN_REVIEW only its newest delivery is judged, never an older version that was READY.
@@ -154,7 +154,7 @@ export class ContentReviewService {
     const { episode } = asset;
     return this.mails.queue(tx, {
       studioId: episode.project.studioId,
-      senderId: episode.project.reviewerId,
+      senderId: episode.project.managerId,
       subject: `[AI Cinema] ${subject}`,
       lines,
       portalPath: `/projects/${episode.movieId}/episodes/${episode.id}`,
