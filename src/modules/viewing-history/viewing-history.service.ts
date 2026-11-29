@@ -16,6 +16,7 @@ export class ViewingHistoryService {
         positionSeconds: true,
         durationSeconds: true,
         completed: true,
+        rewatchCount: true,
         episode: { select: { targetDurationSeconds: true, movie: MOVIE_TASTE } },
       },
     });
