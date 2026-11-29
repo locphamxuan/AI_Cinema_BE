@@ -5,6 +5,7 @@ import { UserPreferenceService } from 'src/modules/user-preference/user-preferen
 import { recommendationScore } from './recommendation.scoring';
 import { isAdult } from 'src/modules/identity/auth/credentials';
 import { RecommendationResponseDto } from './dto/recommendation.response.dto';
+import type { PaginateQuery } from '@nestarc/pagination';
 import {
   buildTaste,
   genreAffinity,
@@ -20,8 +21,6 @@ const SIMILAR_WEIGHTS = { genres: 0.75, popularity: 0.25 } as const;
 /** "Xem gì tiếp" right after a movie ends: like that movie, and like the member. */
 const AFTER_WEIGHTS = { genres: 0.5, taste: 0.3, popularity: 0.2 } as const;
 
-const PAGE_SIZE = 20;
-const SHORT_LIST = 12;
 /** How far back viewing behavior shapes the taste. */
 const TASTE_WINDOW_MS = 90 * 24 * 3600 * 1000;
 const CACHE_TTL_MS = 6 * 3600 * 1000;
@@ -50,55 +49,70 @@ export class RecommendationService {
    * "Dành cho bạn": genres and countries the member watches to the end score up, the ones they leave in the
    * first minutes score down; movies already opened are skipped and T18 is only for confirmed adults.
    */
-  async forYou(userId: string): Promise<RecommendationResponseDto[]> {
+  async forYou(userId: string, query?: PaginateQuery): Promise<RecommendationResponseDto[]> {
+    const limit = Math.min(Math.max(query?.limit ?? 20, 1), 100);
+    const page = Math.max(query?.page ?? 1, 1);
+    const offset = (page - 1) * limit;
+
     // A like, a save, a watch or a birthday change since the last scoring makes the cached list stale at once.
     const adult = await this.isAdultViewer(userId);
     const stamp = `${adult ? 'adult' : 'minor'}:${await this.tasteStamp(userId)}`;
     const { movies, popularity } = await this.catalog();
     const cached = this.cache.get(userId);
     if (cached && cached.stamp === stamp && Date.now() - cached.at < CACHE_TTL_MS) {
+      // Mark as recently used for the in-memory LRU behavior.
+      this.cache.delete(userId);
+      this.cache.set(userId, cached);
+
       // A movie taken off the catalog or relabelled T18 since then drops out of the cached list too.
       const still = new Map(movies.map((m) => [m.id, m]));
-      return cached.rows.filter((row) => {
+      const filtered = cached.rows.filter((row) => {
         const movie = still.get(row.movieId);
         return !!movie && this.allowed(movie, adult);
       });
+      return filtered.slice(offset, offset + limit);
     }
 
     const taste = await this.tasteOf(userId);
     const preferences = await this.userPreferences.getGenrePreferences(userId);
     const preferenceMap = new Map(preferences.map((item) => [item.genre, item.score]));
-    const rows = movies
+    const ranked = movies
       .filter((m) => !taste.seen.has(m.id) && this.allowed(m, adult))
       .map((m) => ({ movie: m, score: this.score(m, taste, preferenceMap, popularity.get(m.id) ?? 0) }))
-      .sort((a, b) => b.score - a.score)
-      .slice(0, PAGE_SIZE)
-      .map((s) => RecommendationResponseDto.from(s.movie, s.score, 'hybrid', reasonFor(s.movie, taste)));
+      .sort((a, b) => b.score - a.score);
+    const rows = ranked.map((s) =>
+      RecommendationResponseDto.from(s.movie, s.score, 'hybrid', reasonFor(s.movie, taste)),
+    );
 
     this.cache.delete(userId);
     const [oldest] = this.cache.keys();
     if (this.cache.size >= CACHE_MAX_MEMBERS && oldest) this.cache.delete(oldest);
     this.cache.set(userId, { at: Date.now(), stamp, rows });
-    return rows;
+    return rows.slice(offset, offset + limit);
   }
 
   /** Cold start (Guest): the catalog ranked by platform-wide watch time and likes, never T18 (BR-68). */
-  async trending(): Promise<RecommendationResponseDto[]> {
+  async trending(query?: PaginateQuery): Promise<RecommendationResponseDto[]> {
+    const limit = Math.min(Math.max(query?.limit ?? 20, 1), 100);
+    const page = Math.max(query?.page ?? 1, 1);
+    const offset = (page - 1) * limit;
+
     const { movies, popularity } = await this.catalog();
-    return movies
+    const ranked = movies
       .filter((m) => this.allowed(m, false))
       .map((m) => ({ movie: m, score: popularity.get(m.id) ?? 0 }))
-      .sort((a, b) => b.score - a.score)
-      .slice(0, PAGE_SIZE)
+      .sort((a, b) => b.score - a.score);
+    return ranked
+      .slice(offset, offset + limit)
       .map((s) => RecommendationResponseDto.from(s.movie, s.score, 'trending', TRENDING_REASON));
   }
 
   /** "Phim tương tự" on a movie page: shared genres (Jaccard), same country and popularity. */
-  async similar(movieId: string, viewerId?: string): Promise<RecommendationResponseDto[]> {
+  async similar(movieId: string, viewerId?: string, query?: PaginateQuery): Promise<RecommendationResponseDto[]> {
     const target = await this.target(movieId);
     const adult = viewerId ? await this.isAdultViewer(viewerId) : false;
     const { movies, popularity } = await this.catalog();
-    return movies
+    const ranked = movies
       .filter((m) => m.id !== movieId && this.allowed(m, adult))
       .map((m) => {
         const { shared, overlap } = genreOverlap(target, m);
@@ -107,8 +121,12 @@ export class RecommendationService {
         return { movie: m, score, reason, related: shared.length > 0 };
       })
       .filter((s) => s.related)
-      .sort((a, b) => b.score - a.score)
-      .slice(0, SHORT_LIST)
+      .sort((a, b) => b.score - a.score);
+    const limit = Math.min(Math.max(query?.limit ?? 12, 1), 100);
+    const page = Math.max(query?.page ?? 1, 1);
+    const offset = (page - 1) * limit;
+    return ranked
+      .slice(offset, offset + limit)
       .map((s) => RecommendationResponseDto.from(s.movie, s.score, 'similar', s.reason));
   }
 
@@ -116,7 +134,7 @@ export class RecommendationService {
    * "AI đề xuất" under the player once a movie ends: close to the movie just watched and to the member's own
    * behavior, without what they already opened.
    */
-  async after(movieId: string, userId: string): Promise<RecommendationResponseDto[]> {
+  async after(movieId: string, userId: string, query?: PaginateQuery): Promise<RecommendationResponseDto[]> {
     const target = await this.prisma.movie.findFirst({
       where: { id: movieId, ...LISTED },
       select: { ...MOVIE_TASTE.select, title: true },
@@ -124,7 +142,7 @@ export class RecommendationService {
     if (!target) throw new NotFoundException('Movie not found');
     const adult = await this.isAdultViewer(userId);
     const [taste, { movies, popularity }] = await Promise.all([this.tasteOf(userId), this.catalog()]);
-    return movies
+    const ranked = movies
       .filter((m) => m.id !== movieId && !taste.seen.has(m.id) && this.allowed(m, adult))
       .map((m) => {
         const { shared, overlap } = genreOverlap(target, m);
@@ -138,8 +156,12 @@ export class RecommendationService {
           : reasonFor(m, taste);
         return { movie: m, score, reason };
       })
-      .sort((a, b) => b.score - a.score)
-      .slice(0, SHORT_LIST)
+      .sort((a, b) => b.score - a.score);
+    const limit = Math.min(Math.max(query?.limit ?? 12, 1), 100);
+    const page = Math.max(query?.page ?? 1, 1);
+    const offset = (page - 1) * limit;
+    return ranked
+      .slice(offset, offset + limit)
       .map((s) => RecommendationResponseDto.from(s.movie, s.score, 'after', s.reason));
   }
 
