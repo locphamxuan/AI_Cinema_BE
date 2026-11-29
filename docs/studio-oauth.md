@@ -100,5 +100,5 @@ Lỗi của `/oauth/*` theo dạng RFC: `{ "error": "...", "error_description": 
 
 ## 5. Cấu hình & chuyển đổi
 
-- BE `.env`: `OAUTH_STUDIO_WEB_CLIENT_ID`, `OAUTH_STUDIO_WEB_REDIRECT_URIS` (phân cách dấu phẩy), `OAUTH_STUDIO_WEB_CLIENT_SECRET` (bỏ trống = client public, chỉ PKCE), `OAUTH_CODE_TTL_SECONDS`. Chạy `npx prisma db seed` để đăng ký client.
+- BE `.env`: `OAUTH_STUDIO_WEB_CLIENT_ID`, `OAUTH_STUDIO_WEB_REDIRECT_URIS` (phân cách dấu phẩy), `OAUTH_STUDIO_WEB_CLIENT_SECRET` (bỏ trống = client public, chỉ PKCE), `OAUTH_CODE_TTL_SECONDS`. Client phải được thêm thẳng vào bảng `oauth_clients` (không còn seed); Studio Web hiện đăng nhập bằng mật khẩu.
 - `POST /auth/login` vẫn hoạt động cho tới khi Studio Web chuyển hẳn sang OAuth; sau đó có thể chặn role `STUDIO` ở endpoint này.

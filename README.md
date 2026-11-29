@@ -19,7 +19,7 @@ Requires Node.js 24.9+ (as in `engines`, CI and the Dockerfile). Pick one of the
 
 ```bash
 cp .env.example .env          # set JWT_SECRET; DATABASE_URL is ignored by compose
-docker compose up -d --build  # migrates, seeds, then serves http://localhost:3001/api
+docker compose up -d --build  # migrates, then serves http://localhost:3001/api
 docker compose logs -f api
 docker compose down           # add -v to wipe the database
 ```
@@ -33,12 +33,12 @@ The database is published on `localhost:54320` (`postgres` / `postgres`, db `ai_
 npm ci                      # also generates the Prisma client (postinstall)
 cp .env.example .env        # set DATABASE_URL and JWT_SECRET
 npx prisma migrate deploy   # create or update the schema
-npx prisma db seed          # permissions, legal policies, the Studio Web client
 npm run start:local         # http://localhost:3001/api, Swagger on /api/docs
 ```
 
-The seed is the system bootstrap only. Accounts, genres, plans, rewards, films and the support knowledge base
-are the Admin's data and are never seeded; a real database already has them. Public registration always creates
+Nothing is seeded. On start the API syncs the permission catalog from code and gives each role without any grant
+its defaults. Accounts, policies, genres, plans, rewards, films and the support knowledge base are created on the
+platform; a new database only needs its first Admin account inserted once. Public registration always creates
 a `MEMBER` (18+, BR-54). The e2e suites create their own accounts and data in their own database
 (`test/support/e2e-fixtures.ts`).
 
@@ -56,7 +56,7 @@ npm run test:cov            # with coverage → coverage/lcov.info
 npm run lint                # ESLint + Prettier (autofix), max 300 lines per file
 
 npm run test:e2e:db         # throwaway Postgres on localhost:54329 (tmpfs)
-npm run test:e2e            # migrate + seed it, then the whole MF-1 flow
+npm run test:e2e            # migrate it, add the e2e fixtures, then the whole MF-1 flow
 npm run test:e2e:cov        # with coverage → coverage-e2e/lcov.info (floor: 65% lines)
 npm run test:e2e:db:down
 ```
@@ -97,7 +97,7 @@ src/
     production/      MF-1: movie-project, production-fee, project-access, studio-handoff,
                      media-ingest, content-review, publishing
     catalog/         public catalog (Guests and Members)
-prisma/              schema/*.prisma (one file per area), migrations/, seed.ts
+prisma/              schema/*.prisma (one file per area), migrations/
 test/                e2e suite (supertest against a real Postgres, plus Redis for the queue suite)
 ```
 

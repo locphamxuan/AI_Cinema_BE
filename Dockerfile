@@ -11,11 +11,11 @@ COPY package.json package-lock.json prisma.config.ts ./
 COPY prisma ./prisma
 RUN npm ci
 
-# Migration and seed stage.
+# Migration stage (the API syncs the permission catalog itself when it starts).
 FROM deps AS migrate
 COPY tsconfig.json ./
 COPY src ./src
-CMD ["sh", "-c", "npx prisma migrate deploy && npx prisma db seed"]
+CMD ["npx", "prisma", "migrate", "deploy"]
 
 # Build the NestJS application.
 FROM deps AS build
