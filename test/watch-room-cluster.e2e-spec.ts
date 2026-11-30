@@ -14,6 +14,7 @@ import { type Actor, bootApp, signIn } from './support/api';
 import { compliantEpisode, priceEpisode, release } from './support/media';
 import { episodesOf, projectInProduction } from './support/projects';
 import { giveMonthlyPlan } from './support/members';
+import { withTestDoubles } from './support/test-doubles';
 
 /**
  * Two API instances behind one Redis (socket.io Redis adapter + RoomCluster): the Host plays on
@@ -60,7 +61,7 @@ describe('Watch room across two API instances (e2e)', () => {
 
   /** An API instance on Redis: the process-wide config was read without it, so this one is read again. */
   async function bootOnRedis(): Promise<INestApplication<App>> {
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+    const moduleRef = await withTestDoubles(Test.createTestingModule({ imports: [AppModule] }))
       .overrideProvider(APP_CONFIG)
       .useValue(loadConfig({ ...process.env, REDIS_URL: E2E_REDIS_URL }))
       .compile();
