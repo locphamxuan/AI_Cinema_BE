@@ -62,7 +62,6 @@ model Episode {
     streamingSessions  StreamingSession[]
     watchProgresses    WatchProgress[]
     views              EpisodeView[]
-    adSlots            EpisodeAdSlot[]
     watchStats         EpisodeWatchStat[]
     watchRooms         WatchRoom[]
 

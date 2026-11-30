@@ -25,9 +25,6 @@ model PlatformSetting {
   refundOnRemoval                 Boolean  @default(true) @map("refund_on_removal")
   /// MF-3 step 18: position/duration percent that counts as completed.
   episodeCompletionPercent        Int      @default(90) @map("episode_completion_percent")
-  /// MF-3 step 13: how many random mid-roll cues an episode gets when the Admin has not placed
-  /// its cues by hand (episode_ad_slots).
-  adMaxBreaksPerEpisode           Int      @default(2) @map("ad_max_breaks_per_episode")
   /// MF-1 contract, Bên A: the legal identity the platform signs production contracts under.
   /// The Admin keeps it in the settings; a field left empty prints as a blank to fill in by hand.
   contractCompanyName             String?  @map("contract_company_name") @db.VarChar(255)
