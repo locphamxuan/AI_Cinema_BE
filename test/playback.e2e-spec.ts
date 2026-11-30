@@ -24,7 +24,6 @@ describe('Playback viewing experience (e2e)', () => {
   let reviewer: Actor;
   let creator: Actor;
   let member: Actor;
-  let admin: Actor;
   let project: ProjectDetail;
 
   const episodeId = (i: number) => episodesOf(project)[i].id;
@@ -40,11 +39,10 @@ describe('Playback viewing experience (e2e)', () => {
 
   beforeAll(async () => {
     app = await bootApp();
-    [reviewer, creator, member, admin] = await Promise.all([
+    [reviewer, creator, member] = await Promise.all([
       signIn(app, 'reviewer01@aicinema.com'),
       signIn(app, 'creator01@aicinema.com'),
       signIn(app, 'member01@aicinema.com'),
-      signIn(app, 'admin@aicinema.com'),
     ]);
     // The e2e database outlives a run and each run plays from a new device: free the member's
     // device slots the way a member would (MF-4), so the plan's device limit is not hit.
