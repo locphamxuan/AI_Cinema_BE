@@ -53,8 +53,6 @@ export const NOTIFICATION_TYPE = {
   SUPPORT_MEMBER_REPLIED: 'SUPPORT_MEMBER_REPLIED',
   SUPPORT_AGENT_REPLIED: 'SUPPORT_AGENT_REPLIED',
   SUPPORT_CASE_CLOSED: 'SUPPORT_CASE_CLOSED',
-  // MF-5 - the scheduled risk scan found new risky Coin transactions (Admins only)
-  RISK_FLAGS_FOUND: 'RISK_FLAGS_FOUND',
 } as const;
 
 export type NotificationType = (typeof NOTIFICATION_TYPE)[keyof typeof NOTIFICATION_TYPE];

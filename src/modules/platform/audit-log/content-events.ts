@@ -101,7 +101,6 @@ export const CONTENT_EVENT = {
   SUPPORT_AI_ANSWER_RATED: 'SUPPORT_AI_ANSWER_RATED',
   // MF-5 finance (Admin only)
   REVENUE_ALLOCATED: 'REVENUE_ALLOCATED',
-  TRANSACTION_FLAG_REVIEWED: 'TRANSACTION_FLAG_REVIEWED',
 } as const;
 
 export type ContentEvent = (typeof CONTENT_EVENT)[keyof typeof CONTENT_EVENT];
@@ -144,5 +143,4 @@ export type AuditEntity =
   | 'SupportKnowledgeArticle'
   | 'SupportMessage'
   // MF-5 finance: platform-wide, no movie_id on the audit row.
-  | 'RevenueAllocation'
-  | 'TransactionFlag';
+  | 'RevenueAllocation';
