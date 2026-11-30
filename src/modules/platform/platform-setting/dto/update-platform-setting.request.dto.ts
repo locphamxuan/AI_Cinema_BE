@@ -14,6 +14,13 @@ export class UpdatePlatformSettingRequestDto extends ContractPartySettingsDto {
   @IsOptional()
   freeStarterEpisodeCount?: number;
 
+  @ApiPropertyOptional({ example: 1, description: 'Films a Guest must have watched before Home adds "Phim tương tự".' })
+  @IsInt()
+  @Min(1)
+  @Max(20)
+  @IsOptional()
+  guestSimilarAfterMovies?: number;
+
   @ApiPropertyOptional({ example: 1000, description: 'VND value of one main Coin, the unit of revenue (BR-45).' })
   @IsInt()
   @Min(1)

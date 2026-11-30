@@ -39,7 +39,13 @@ export class ViewingHistoryService {
       select: {
         positionSeconds: true,
         durationSeconds: true,
-        episode: { select: { movie: { select: { id: true, title: true, ageRating: true, posterUrl: true } } } },
+        episode: {
+          select: {
+            id: true,
+            episodeNumber: true,
+            movie: { select: { id: true, title: true, ageRating: true, posterUrl: true } },
+          },
+        },
       },
     });
   }
