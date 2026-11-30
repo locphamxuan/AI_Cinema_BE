@@ -2,7 +2,7 @@ import { NotFoundException } from '@nestjs/common';
 import type { PrismaService } from 'src/infrastructure/prisma/prisma.service';
 import { runAsActor } from 'src/common/http/request-actor';
 import { NotificationService } from './notification.service';
-import { NOTIFICATION_TYPE } from './notification-types';
+import { ADMIN_FOLLOWED_TYPES, NOTIFICATION_TYPE } from './notification-types';
 
 describe('NotificationService', () => {
   const prisma = {
@@ -110,5 +110,27 @@ describe('NotificationService', () => {
     const calls = prisma.notification.createMany.mock.calls as [{ data: { userId: string }[] }][];
     expect(calls[0][0].data.map((row) => row.userId)).toEqual(['admin-1']);
     expect(calls[1][0].data.map((row) => row.userId)).toEqual(['m1']);
+  });
+
+  it('tells the Admins when a project is stopped, as when one is cancelled (BR-102)', async () => {
+    prisma.user.findMany.mockResolvedValue([{ id: 'admin-1' }]);
+    await service.notify(['manager', 'studio-1'], {
+      type: NOTIFICATION_TYPE.PROJECT_STOPPED,
+      title: 'Dự án đã bị dừng',
+    });
+    const [{ data }] = prisma.notification.createMany.mock.calls[0] as [{ data: { userId: string }[] }];
+    expect(data.map((row) => row.userId)).toEqual(['manager', 'studio-1', 'admin-1']);
+  });
+
+  it('copies only project events to the Admins, never Member or support notifications', () => {
+    const memberOrDesk = [
+      NOTIFICATION_TYPE.ROOM_INVITE,
+      NOTIFICATION_TYPE.COIN_SPENT,
+      NOTIFICATION_TYPE.SUB_RENEWED,
+      NOTIFICATION_TYPE.REWARD_SPIN_WON,
+      NOTIFICATION_TYPE.SUPPORT_AGENT_REPLIED,
+      NOTIFICATION_TYPE.SUPPORT_CASE_ESCALATED,
+    ];
+    for (const type of memberOrDesk) expect(ADMIN_FOLLOWED_TYPES.has(type)).toBe(false);
   });
 });
