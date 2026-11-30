@@ -55,7 +55,7 @@ describe('UserService.update', () => {
     expect(sessions.revokeAll).toHaveBeenCalledWith('u1');
   });
 
-  it('signs an account out everywhere for a lock made elsewhere (a risk flag)', async () => {
+  it('signs an account out everywhere for a lock made elsewhere', async () => {
     await service.signOutEverywhere('m1');
     expect(forgetAccount).toHaveBeenCalledWith('m1');
     expect(sessions.revokeAll).toHaveBeenCalledWith('m1');

@@ -40,9 +40,8 @@ export const PERMISSION = {
   REWARD_RULE_MANAGE: 'reward.rule.manage',
   ANALYTICS_REVENUE_READ: 'analytics.revenue.read',
   ANALYTICS_CHURN_READ: 'analytics.churn.read',
-  // MF-5 — Admin only: profit, BR-48 revenue sharing, risky transactions
+  // MF-5 — Admin only: profit, BR-48 revenue sharing
   FINANCE_REPORT_READ: 'finance:report.read',
-  RISK_FLAG_MANAGE: 'risk:flag.manage',
   // MF-3 — mid-roll ads
   AD_MANAGE: 'ad.manage',
   // AI Customer Support
@@ -142,10 +141,6 @@ export const PERMISSION_CATALOG: Record<PermissionKey, { area: string; descripti
     area: 'finance',
     description: 'Read profit and the Monthly-plan revenue shared per movie',
   },
-  'risk:flag.manage': {
-    area: 'finance',
-    description: 'Scan the Coin ledger and confirm or dismiss risky transactions',
-  },
   'ad.manage': { area: 'advertising', description: 'Create ads and pause or resume them' },
   // AI Customer Support
   'support:chat': { area: 'support', description: 'Member mở chat hỗ trợ' },
@@ -236,7 +231,6 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<UserRole, PermissionKey[]> = {
     PERMISSION.ANALYTICS_REVENUE_READ,
     PERMISSION.ANALYTICS_CHURN_READ,
     PERMISSION.FINANCE_REPORT_READ,
-    PERMISSION.RISK_FLAG_MANAGE,
     PERMISSION.AD_MANAGE,
     PERMISSION.SUPPORT_CASE_READ,
     PERMISSION.SUPPORT_KNOWLEDGE_MANAGE,
