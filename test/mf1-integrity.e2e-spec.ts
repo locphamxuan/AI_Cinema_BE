@@ -31,7 +31,7 @@ describe('MF-1 integrity (e2e)', () => {
       signIn(app, 'reviewer01@aicinema.com'),
       signIn(app, 'creator01@aicinema.com'),
     ]);
-    project = await projectInProduction(reviewer, creator, 2);
+    project = await projectInProduction(reviewer, 2);
     await reviewer.patch(`/projects/${project.id}`, {
       synopsis: 'Một thám tử AI điều tra chuỗi vụ mất tích ở Đà Lạt.',
       ageRating: 'T16',

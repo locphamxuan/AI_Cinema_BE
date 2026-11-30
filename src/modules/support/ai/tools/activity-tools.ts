@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from 'src/infrastructure/prisma/prisma.service';
 import { CatalogService } from 'src/modules/catalog/catalog.service';
 import { DailyRewardService } from 'src/modules/episode-access/daily-reward/daily-reward.service';
-import { RecommendationService } from 'src/modules/playback/recommendation/recommendation.service';
+import { RecommendationService } from 'src/modules/recommendation/recommendation.service';
 import type { SupportToolResult } from './support-tools.service';
 
 const LIST_SIZE = 10;

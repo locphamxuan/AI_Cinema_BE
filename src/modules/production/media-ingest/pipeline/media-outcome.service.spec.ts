@@ -20,7 +20,7 @@ function outcomeService() {
         id: 'e1',
         movieId: 'm1',
         episodeNumber: 1,
-        movie: { id: 'm1', title: 'Phim', project: { status: 'IN_PRODUCTION', reviewerId: 'r1' } },
+        movie: { id: 'm1', title: 'Phim', project: { status: 'IN_PRODUCTION', managerId: 'r1' } },
       }),
     },
   };

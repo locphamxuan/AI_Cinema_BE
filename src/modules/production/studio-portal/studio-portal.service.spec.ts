@@ -59,7 +59,7 @@ describe('StudioPortalService', () => {
     prisma.movieProject.findMany.mockResolvedValue([
       {
         id: 'p1',
-        status: 'ASSIGNED',
+        status: 'DRAFT',
         handedOffAt: null,
         movie: { title: 'Phim A', _count: { episodes: 3 } },
         contracts: [{ id: 'c2', status: 'SENT', costVnd: null }],
@@ -75,7 +75,7 @@ describe('StudioPortalService', () => {
     await expect(service.projects(STUDIO_USER)).resolves.toEqual([
       {
         id: 'p1',
-        status: 'ASSIGNED',
+        status: 'DRAFT',
         handedOffAt: null,
         title: 'Phim A',
         episodeCount: 3,

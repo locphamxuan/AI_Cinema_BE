@@ -32,7 +32,7 @@ describe('ContentReviewService.review: only the version under review is judged',
       episodeNumber: 1,
       approvedMediaAssetId: null,
       movie: { title: 'Phim' },
-      project: { status: 'IN_PRODUCTION', studioId: 's1', reviewerId: 'rev' },
+      project: { status: 'IN_PRODUCTION', studioId: 's1', managerId: 'rev' },
     },
   });
 

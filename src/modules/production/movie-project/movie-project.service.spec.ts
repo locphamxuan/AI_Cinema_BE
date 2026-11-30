@@ -18,7 +18,7 @@ const QUERY = { path: '', page: 1, limit: 10 } as PaginateQuery;
 const NEW_PROJECT = {
   title: ' Căn Hộ 13 ',
   ideaDescription: ' Kinh dị ',
-  reviewerId: 'rev',
+  managerId: 'rev',
   genreIds: ['g1'],
 } as CreateMovieProjectRequestDto;
 
@@ -56,14 +56,13 @@ describe('MovieProjectService', () => {
   const detailRow = {
     id: 'p1',
     status: ProjectStatus.DRAFT,
-    _count: { changeRequests: 2 },
     movie: { id: 'p1', title: 'Phim', genres: [{ genre: { id: 'g1', name: 'Kinh dị' } }], seasons: [] },
   };
 
   beforeEach(() => {
     jest.clearAllMocks();
     access.project.mockResolvedValue({ id: 'p1', status: ProjectStatus.DRAFT, studioId: null, handedOffAt: null });
-    access.readableWhere.mockResolvedValue({ reviewerId: 'rev' });
+    access.readableWhere.mockResolvedValue({ managerId: 'rev' });
     db.genre.count.mockResolvedValue(1);
     db.movie.create.mockResolvedValue({ id: 'p1' });
     db.season.create.mockResolvedValue({ id: 's1' });
@@ -73,13 +72,12 @@ describe('MovieProjectService', () => {
   });
 
   describe('create', () => {
-    it('creates the project without seasons, tells the Reviewer and audits it', async () => {
-      await expect(service.create(NEW_PROJECT, ADMIN)).resolves.toMatchObject({ id: 'p1', openChangeRequests: 2 });
-      expect(lifecycle.assertActive).toHaveBeenCalledWith('rev', UserRole.CONTENT_REVIEWER);
+    it('creates a project owned by its creator and audits it', async () => {
+      await expect(service.create(NEW_PROJECT, ADMIN)).resolves.toMatchObject({ id: 'p1' });
       expect(db.movie.create).toHaveBeenCalledWith({
         data: expect.objectContaining({
           title: 'Căn Hộ 13',
-          project: { create: { ideaDescription: 'Kinh dị', studioId: undefined, reviewerId: 'rev' } },
+          project: { create: { ideaDescription: 'Kinh dị', studioId: undefined, managerId: 'admin' } },
         }),
       });
       expect(db.season.create).not.toHaveBeenCalled();
@@ -87,8 +85,6 @@ describe('MovieProjectService', () => {
         expect.objectContaining({ action: CONTENT_EVENT.PROJECT_CREATED, entityId: 'p1', actorId: 'admin' }),
         db,
       );
-      expect(lifecycle.announceReviewer).toHaveBeenCalledWith('p1');
-      expect(lifecycle.assignCreator).not.toHaveBeenCalled();
     });
 
     it('writes the budget entered with the project as the first entry of its cost ledger', async () => {
@@ -103,20 +99,18 @@ describe('MovieProjectService', () => {
       expect(costs.addEntry).not.toHaveBeenCalled();
     });
 
-    it('numbers episodes across seasons and assigns the Creator after the transaction', async () => {
+    it('numbers episodes across seasons and announces the studio after the transaction', async () => {
       studios.assertUsable.mockResolvedValueOnce({ id: 'st1', name: 'Lumen' });
       const episode = (title: string) => ({ title, deliveryDeadline: '2099-01-10' });
       await service.create(
         {
           ...NEW_PROJECT,
           studioId: 'st1',
-          creatorId: 'cre',
           seasons: [{ episodes: [episode('A '), episode('B')] }, { title: 'Mùa 2', episodes: [episode('C')] }],
         } as CreateMovieProjectRequestDto,
         ADMIN,
       );
       expect(studios.assertUsable).toHaveBeenCalledWith('st1');
-      expect(lifecycle.assertActive).toHaveBeenCalledWith('cre', UserRole.CONTENT_CREATOR);
       expect(db.season.create).toHaveBeenNthCalledWith(1, {
         data: expect.objectContaining({ movieId: 'p1', seasonNumber: 1 }),
       });
@@ -132,7 +126,6 @@ describe('MovieProjectService', () => {
       expect(db.episode.createMany).toHaveBeenNthCalledWith(2, {
         data: [expect.objectContaining({ episodeNumber: 3, title: 'C' })],
       });
-      expect(lifecycle.assignCreator).toHaveBeenCalledWith('p1', 'cre', ADMIN);
       expect(lifecycle.announceStudio).toHaveBeenCalledWith('p1', { id: 'st1', name: 'Lumen' });
     });
   });
@@ -141,7 +134,6 @@ describe('MovieProjectService', () => {
     const row = (id: string, updatedAt: Date) => ({
       id,
       updatedAt,
-      _count: { changeRequests: 1 },
       movie: { title: `Phim ${id}`, _count: { episodes: 4 } },
     });
 
@@ -161,7 +153,6 @@ describe('MovieProjectService', () => {
           id: 'p1',
           title: 'Phim p1',
           _count: { episodes: 4 },
-          openChangeRequests: 1,
           lastActivityAt: logged,
         }),
         expect.objectContaining({ id: 'p2', lastActivityAt: updatedAt }),
@@ -169,7 +160,7 @@ describe('MovieProjectService', () => {
       expect(paginateMock).toHaveBeenCalledWith(
         QUERY,
         db.movieProject,
-        expect.objectContaining({ where: { AND: [{ reviewerId: 'rev' }, {}] } }),
+        expect.objectContaining({ where: { AND: [{ managerId: 'rev' }, {}] } }),
       );
     });
 
@@ -180,7 +171,7 @@ describe('MovieProjectService', () => {
         expect.anything(),
         db.movieProject,
         expect.objectContaining({
-          where: { AND: [{ reviewerId: 'rev' }, { movie: { title: { contains: 'căn', mode: 'insensitive' } } }] },
+          where: { AND: [{ managerId: 'rev' }, { movie: { title: { contains: 'căn', mode: 'insensitive' } } }] },
         }),
       );
     });
@@ -192,7 +183,6 @@ describe('MovieProjectService', () => {
       title: 'Phim',
       genres: [{ id: 'g1', name: 'Kinh dị' }],
       cost: { remainingVnd: 5 },
-      openChangeRequests: 2,
     });
     expect(access.project).toHaveBeenCalledWith('p1', ADMIN, 'read');
   });
@@ -234,7 +224,7 @@ describe('MovieProjectService', () => {
     });
 
     it('lets only the Admin choose the studio (MF-1, 12/11/2026)', async () => {
-      const reviewer = { ...ADMIN, id: 'rev', role: UserRole.CONTENT_REVIEWER };
+      const reviewer = { ...ADMIN, id: 'rev', role: UserRole.CONTENT_MANAGER };
       await expect(service.update('p1', { studioId: 'st2' }, reviewer as never)).rejects.toBeInstanceOf(
         ForbiddenException,
       );

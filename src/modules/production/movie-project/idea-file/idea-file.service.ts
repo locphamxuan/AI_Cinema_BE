@@ -67,7 +67,7 @@ export class IdeaFileService {
     purpose: IdeaFilePurpose = 'IDEA',
   ) {
     if (!file?.buffer.length) throw new BadRequestException('Attach a file in the "file" field');
-    const project = await this.access.project(projectId, user, 'reviewer');
+    const project = await this.access.project(projectId, user, 'manager');
     assertProjectStatus(project.status, OPEN_PROJECT_STATUSES, 'add idea files');
     const fileName = safeFileName(file.originalname);
     if (fileName.toLowerCase().endsWith('.txt') && !isUtf8Text(file.buffer)) {
@@ -123,7 +123,7 @@ export class IdeaFileService {
 
   /** The Reviewer takes a file version off an open project; the stored object goes with it. */
   async remove(projectId: string, fileId: string, user: AuthenticatedUser): Promise<void> {
-    const project = await this.access.project(projectId, user, 'reviewer');
+    const project = await this.access.project(projectId, user, 'manager');
     assertProjectStatus(project.status, OPEN_PROJECT_STATUSES, 'remove idea files');
     const file = await this.prisma.movieIdeaFile.findFirst({ where: { id: fileId, projectId } });
     if (!file) throw new NotFoundException('Idea file not found');

@@ -24,7 +24,6 @@ import {
   type SupportAgentResolution,
 } from './agent-output';
 import { agentMetadata, applyGuardrails, applyScopeGate, fallbackReply } from './agent-replies';
-import { mockReply } from './mock-agent';
 
 export type { SupportAgentResolution };
 
@@ -84,7 +83,7 @@ const FINAL_ANSWER_INSTRUCTION = [
 export class SupportAgentService {
   constructor(
     @Inject(APP_CONFIG) private readonly config: AppConfig,
-    private readonly intent: IntentRouterService,
+    protected readonly intent: IntentRouterService,
     @Optional() @Inject(CHAT_CLIENT) private readonly chatClient: ChatClient | null,
     private readonly tools: SupportTools,
     private readonly promptBuilder: PromptBuilderService,
@@ -103,9 +102,6 @@ export class SupportAgentService {
     const startedAt = Date.now();
     const intent = this.intent.route(turn.message);
 
-    if (this.config.support.aiMode === 'mock') {
-      return mockReply(turn, intent, startedAt);
-    }
     // Plan §5.4: a direct staff request never waits for the model.
     if (intent === 'escalate' && turn.audience !== 'STAFF') {
       return this.directEscalationReply(turn, startedAt);

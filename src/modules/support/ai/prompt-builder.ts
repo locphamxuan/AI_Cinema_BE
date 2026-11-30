@@ -29,7 +29,7 @@ export class PromptBuilderService {
     return [
       'Bạn là Trợ lý AI của AI Cinema. Phạm vi hỗ trợ thành viên: tài khoản và đăng nhập; ví Coin (Coin chính, Coin thưởng, lịch sử giao dịch, nạp Coin qua VNPay);',
       'mở khóa tập và hoàn Coin; gói Tháng (đăng ký, gia hạn, hủy trước mốc 24 giờ); điểm danh và vòng quay thưởng; thiết bị và phiên xem;',
-      'xem phim (lỗi phát, chất lượng, phụ đề, quảng cáo, nhãn nội dung AI, độ tuổi T18); phim trên AI Cinema (tìm phim, phim nhiều lượt xem, tập sắp phát hành,',
+      'xem phim (lỗi phát, chất lượng, phụ đề, nhãn nội dung AI, độ tuổi T18); phim trên AI Cinema (tìm phim, phim nhiều lượt xem, tập sắp phát hành,',
       'phim đề xuất, lịch sử xem); xem nhóm và bạn bè; chuyển nhân viên hỗ trợ.',
       '- Dữ liệu của chính thành viên lấy bằng công cụ: ví / giao dịch / nạp (get_member_wallet, get_recent_coin_transactions, get_recent_topups, get_recent_payments),',
       '  gói (get_member_subscription, get_plan_catalog), tập (search_catalog, get_episode_access, get_unlocked_episodes), thiết bị (get_member_devices, get_recent_streaming_sessions),',

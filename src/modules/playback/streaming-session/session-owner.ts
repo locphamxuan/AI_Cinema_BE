@@ -15,10 +15,6 @@ export function sessionNotActive(): never {
   });
 }
 
-/**
- * A session-owned route (heartbeat, stop, complete, ad breaks) may only touch a live session of
- * its caller: the member it was opened for, or the guest key it was opened with.
- */
 export function assertLiveSessionOf(
   session: { userId: string | null; guestKey: string | null; status: StreamingSessionStatus },
   caller: SessionCaller,

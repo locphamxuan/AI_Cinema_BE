@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { SEED_USER_PASSWORD } from '../../prisma/seed-accounts';
+import { SEED_USER_PASSWORD } from './accounts';
 import type { Actor, Row } from './api';
 import { adminSign, LEGAL_PROFILE, proposeCost } from './contracts';
 
@@ -11,7 +11,7 @@ export interface ProjectDetail extends Row {
 
 export const episodesOf = (project: ProjectDetail) => project.seasons.flatMap((season) => season.episodes);
 
-/** Budget (VND) the Admin sets on every project of the helpers below. */
+/** Budget (VND) the Content Manager sets on every project of the helpers below. */
 export const PROJECT_BUDGET_VND = 100_000_000;
 /** Cost (VND) the helpers' studios quote and the Admin signs. */
 export const HANDOFF_FEE_VND = 40_000_000;
@@ -20,10 +20,9 @@ export const HANDOFF = { offeredFeeVnd: HANDOFF_FEE_VND };
 
 const ADMIN_EMAIL = 'admin@aicinema.com';
 
-/** The Admin sets the production budget of a project (BR-46). */
-export async function fundProject(anyActor: Actor, projectId: string, amountVnd = PROJECT_BUDGET_VND): Promise<void> {
-  const admin = await anyActor.signInAs(ADMIN_EMAIL);
-  await admin.post(`/projects/${projectId}/costs/entries`, { entryType: 'BUDGET', amountVnd });
+/** The Content Manager of a project sets its production budget (BR-46). */
+export async function fundProject(manager: Actor, projectId: string, amountVnd = PROJECT_BUDGET_VND): Promise<void> {
+  await manager.post(`/projects/${projectId}/costs/entries`, { entryType: 'BUDGET', amountVnd });
 }
 
 const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
@@ -63,20 +62,17 @@ export async function studioAccount(anyActor: Actor, studioId: string): Promise<
 }
 
 /**
- * The Admin creates a project with `reviewer` in charge, assigned to `creator`, funded with PROJECT_BUDGET_VND, with
- * `episodes` episodes of 15 minutes in one season (MF-1 step 1).
+ * The Content Manager `manager` creates a project it owns, funded with PROJECT_BUDGET_VND, with `episodes` episodes of
+ * 15 minutes in one season (MF-1 step 1). The studio is made by the Admin.
  */
-export async function assignedProject(reviewer: Actor, creator: Actor, episodes = 2): Promise<ProjectDetail> {
-  const admin = await reviewer.signInAs(ADMIN_EMAIL);
-  const genreId = (await reviewer.get<{ data: Row[] }>('/genres?limit=1')).data[0].id;
-  const studio = await newStudio(admin);
-  const project = await admin.post<ProjectDetail>('/projects', {
+export async function assignedProject(manager: Actor, episodes = 2): Promise<ProjectDetail> {
+  const genreId = (await manager.get<{ data: Row[] }>('/genres?limit=1')).data[0].id;
+  const studio = await newStudio(manager);
+  const project = await manager.post<ProjectDetail>('/projects', {
     title: `Dự án e2e ${Date.now()}`,
     ideaDescription: 'Một bộ phim trinh thám AI dùng cho bộ test end-to-end.',
     genreIds: [genreId],
     studioId: studio.id,
-    reviewerId: reviewer.id,
-    creatorId: creator.id,
     seasons: [
       {
         releaseStartDate: inDays(30),
@@ -90,27 +86,25 @@ export async function assignedProject(reviewer: Actor, creator: Actor, episodes 
       },
     ],
   });
-  await fundProject(reviewer, project.id);
-  return reviewer.get<ProjectDetail>(`/projects/${project.id}`);
+  await fundProject(manager, project.id);
+  return manager.get<ProjectDetail>(`/projects/${project.id}`);
 }
 
-/** MF-1 §2: the Creator submits the script, the Reviewer and then the Admin approve it; the studio gets its contract. */
-export async function finalScript(reviewer: Actor, creator: Actor, projectId: string): Promise<void> {
-  const admin = await reviewer.signInAs(ADMIN_EMAIL);
-  await creator.post(`/projects/${projectId}/script/versions`, { content: 'CẢNH 1 — NỘI. PHÒNG LAB — ĐÊM' });
-  await reviewer.post(`/projects/${projectId}/script/review`, { approve: true });
-  await admin.post(`/projects/${projectId}/script/final-review`, { approve: true });
+/** MF-1 §2: the Content Manager writes the script and makes it final; the studio gets its contract. */
+export async function finalScript(manager: Actor, projectId: string): Promise<void> {
+  await manager.post(`/projects/${projectId}/script/versions`, { content: 'CẢNH 1 — NỘI. PHÒNG LAB — ĐÊM' });
+  await manager.post(`/projects/${projectId}/script/review`, { approve: true });
+  await manager.post(`/projects/${projectId}/script/final-review`, { approve: true });
 }
 
 /**
- * MF-1 §3–4: the studio quotes HANDOFF_FEE_VND and signs with its signature image, the Admin countersigns with
- * AI Cinema's: the round carries both signatures and the project is handed off.
+ * MF-1 §3–4: the studio quotes HANDOFF_FEE_VND and signs with its signature image, the Content Manager countersigns
+ * for AI Cinema: the round carries both signatures and the project is handed off.
  */
-export async function signContract(reviewer: Actor, projectId: string, studio: Actor): Promise<void> {
-  const admin = await reviewer.signInAs(ADMIN_EMAIL);
-  const [template] = await admin.get<Row[]>(`/projects/${projectId}/contracts`);
+export async function signContract(manager: Actor, projectId: string, studio: Actor): Promise<void> {
+  const [template] = await manager.get<Row[]>(`/projects/${projectId}/contracts`);
   await proposeCost(studio, template.id, HANDOFF_FEE_VND);
-  await adminSign(admin, template.id);
+  await adminSign(manager, template.id);
 }
 
 /** The studio account each project of projectInProduction signed with, by project id. */
@@ -119,9 +113,9 @@ const studios = new Map<string, Actor>();
 const episodeStudios = new Map<string, Actor>();
 
 /** The project above, through the Final Script and a signed contract: IN_PRODUCTION, its studio delivering. */
-export async function projectInProduction(reviewer: Actor, creator: Actor, episodes = 2): Promise<ProjectDetail> {
-  const project = await assignedProject(reviewer, creator, episodes);
-  await finalScript(reviewer, creator, project.id);
+export async function projectInProduction(reviewer: Actor, episodes = 2): Promise<ProjectDetail> {
+  const project = await assignedProject(reviewer, episodes);
+  await finalScript(reviewer, project.id);
   const studio = await studioAccount(reviewer, project.studio!.id);
   await signContract(reviewer, project.id, studio);
   studios.set(project.id, studio);

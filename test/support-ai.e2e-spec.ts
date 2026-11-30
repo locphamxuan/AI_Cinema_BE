@@ -1,10 +1,10 @@
-// Support E2E in AI_MODE=mock (TODO §5.2).
+// Support E2E in offline AI (test-doubles.ts) (TODO §5.2).
 //
 // Why a separate file from support-ai-disabled.e2e-spec.ts: the app config is read while the
 // Nest module is compiled, so each AI mode gets its own suite process.
 pressMockEnv();
 function pressMockEnv() {
-  process.env.AI_MODE = 'mock';
+  process.env.AI_MODE = 'live';
 }
 
 import { INestApplication } from '@nestjs/common';
@@ -12,14 +12,14 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient, SupportStatus, UserRole } from '@prisma/client';
 import type { App } from 'supertest/types';
 import { bootApp, signIn, type Actor, type Row } from './support/api';
-import { createAccounts, SEED_USER_PASSWORD } from '../prisma/seed-accounts';
+import { createAccounts, SEED_USER_PASSWORD } from './support/accounts';
 
 const RUN = `e2e-${Date.now()}`;
-const MEMBER_EMAIL = 'member01@aicinema.com'; // e2e-accounts
+const MEMBER_EMAIL = 'member01@aicinema.com'; // e2e-fixtures
 const OTHER_MEMBER_EMAIL = `member02-${RUN}@aicinema.com`;
 const STAFF_A_EMAIL = `staff-a-${RUN}@aicinema.com`;
 const STAFF_B_EMAIL = `staff-b-${RUN}@aicinema.com`;
-const ADMIN_EMAIL = 'admin@aicinema.com'; // e2e-accounts
+const ADMIN_EMAIL = 'admin@aicinema.com'; // e2e-fixtures
 
 let app: INestApplication<App>;
 let prisma: PrismaClient;
@@ -85,7 +85,7 @@ afterAll(async () => {
 
 let caseId: string;
 
-describe('AI Customer Support E2E (AI_MODE=mock)', () => {
+describe('AI Customer Support E2E (offline AI (test-doubles.ts))', () => {
   it('member opens a case and a second start reuses the same open case (#1)', async () => {
     const first = await member.post<ConversationRow>('/support/conversations');
     expect(first.status).toBe(SupportStatus.AI_HANDLING);
@@ -350,6 +350,6 @@ describe('permissions (§5.2 #12)', () => {
     expect(Array.isArray(queue.data)).toBe(true);
 
     const health = await admin.get<Row & { mode: string }>('/admin/support/ai/health');
-    expect(health.mode).toBe('mock');
+    expect(health.mode).toBe('live');
   });
 });

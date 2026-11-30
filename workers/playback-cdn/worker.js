@@ -78,8 +78,9 @@ export default {
  */
 export async function fromBucket(bucket, key, request) {
   const conditional = request.headers.get('If-None-Match') ?? request.headers.get('If-Match');
+  const range = parseRange(request.headers.get('Range'));
   const object = await bucket.get(key, {
-    range: request.headers.has('Range') ? request.headers : undefined,
+    range: range ?? undefined,
     onlyIf: conditional ? request.headers : undefined,
   });
   if (object === null) return new Response('Not found', { status: 404 });
@@ -92,22 +93,29 @@ export async function fromBucket(bucket, key, request) {
   if (!('body' in object)) {
     return new Response(null, { status: request.headers.get('If-None-Match') ? 304 : 412, headers });
   }
-  const slice = contentRange(object);
+  // Only a request that asked for a slice gets a 206; R2's own range report is not relied on.
+  const slice = range ? contentRange(range, object.size) : null;
   if (!slice) return new Response(object.body, { status: 200, headers });
   headers.set('Content-Range', slice.header);
   headers.set('Content-Length', String(slice.length));
   return new Response(object.body, { status: 206, headers });
 }
 
-/** `bytes <start>-<end>/<size>` for the slice R2 actually returned, or null for a full body. */
-function contentRange(object) {
-  const range = object.range;
-  if (!range) return null;
-  const size = object.size;
-  const start = 'suffix' in range ? size - range.suffix : (range.offset ?? 0);
-  const length = 'suffix' in range ? range.suffix : (range.length ?? size - start);
-  if (start === 0 && length === size) return null;
-  return { header: `bytes ${start}-${start + length - 1}/${size}`, length };
+/** `bytes=a-b`, `bytes=a-` or `bytes=-n` as an R2 range; anything else (several ranges, units) reads the whole object. */
+export function parseRange(header) {
+  const match = /^bytes=(\d*)-(\d*)$/.exec(header ?? '');
+  if (!match || (match[1] === '' && match[2] === '')) return null;
+  if (match[1] === '') return { suffix: Number(match[2]) };
+  const offset = Number(match[1]);
+  return match[2] === '' ? { offset } : { offset, length: Math.max(Number(match[2]) - offset + 1, 0) };
+}
+
+/** `bytes <start>-<end>/<size>` for the slice asked, clamped to the object, or null when it covers all of it. */
+export function contentRange(range, size) {
+  const start = 'suffix' in range ? Math.max(size - range.suffix, 0) : range.offset;
+  const end = 'length' in range ? Math.min(start + range.length, size) - 1 : size - 1;
+  if (start === 0 && end === size - 1) return null;
+  return { header: `bytes ${start}-${end}/${size}`, length: end - start + 1 };
 }
 
 /** Development fallback: a plain HTTP origin (local MinIO) instead of the R2 binding. */

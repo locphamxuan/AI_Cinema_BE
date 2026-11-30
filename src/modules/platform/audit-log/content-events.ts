@@ -83,8 +83,6 @@ export const CONTENT_EVENT = {
   // MF-3 — playback sessions (hardening #12); kept off the movie timeline, see playback-events.ts
   PLAYBACK_SESSION_STARTED: 'PLAYBACK_SESSION_STARTED',
   PLAYBACK_SESSION_ENDED: 'PLAYBACK_SESSION_ENDED',
-  // MF-3 — the Admin places the mid-roll ads of an episode (BR-32)
-  EPISODE_AD_SLOTS_SET: 'EPISODE_AD_SLOTS_SET',
   // AI Customer Support (plan §3.5)
   SUPPORT_CONVERSATION_CREATED: 'SUPPORT_CONVERSATION_CREATED',
   SUPPORT_CASE_ESCALATED: 'SUPPORT_CASE_ESCALATED',
@@ -101,7 +99,6 @@ export const CONTENT_EVENT = {
   SUPPORT_AI_ANSWER_RATED: 'SUPPORT_AI_ANSWER_RATED',
   // MF-5 finance (Admin only)
   REVENUE_ALLOCATED: 'REVENUE_ALLOCATED',
-  TRANSACTION_FLAG_REVIEWED: 'TRANSACTION_FLAG_REVIEWED',
 } as const;
 
 export type ContentEvent = (typeof CONTENT_EVENT)[keyof typeof CONTENT_EVENT];
@@ -144,5 +141,4 @@ export type AuditEntity =
   | 'SupportKnowledgeArticle'
   | 'SupportMessage'
   // MF-5 finance: platform-wide, no movie_id on the audit row.
-  | 'RevenueAllocation'
-  | 'TransactionFlag';
+  | 'RevenueAllocation';

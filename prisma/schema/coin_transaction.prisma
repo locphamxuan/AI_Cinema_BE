@@ -63,7 +63,6 @@ model CoinTransaction {
   reversedBy        CoinTransaction[]  @relation("CoinTransactionReversal")
   payment           CoinTransaction?   @relation("CoinPaymentRows", fields: [paymentId], references: [id], onDelete: Restrict)
   paymentRows       CoinTransaction[]  @relation("CoinPaymentRows")
-  flags             TransactionFlag[]
   createdBy         User?              @relation("CoinTransactionCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
   topUp             CoinTopUp?
   checkIn           DailyCheckIn?

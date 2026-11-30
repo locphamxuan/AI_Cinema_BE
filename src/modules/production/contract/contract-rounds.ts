@@ -26,9 +26,9 @@ export const OPEN_CONTRACT_STATUSES: ContractStatus[] = [
   ContractStatus.ADMIN_COUNTERED,
 ];
 
-/** A contract is answered while the studio is being contracted (ASSIGNED) or changed during delivery. */
+/** A contract is answered while the studio is being contracted (DRAFT) or changed during delivery. */
 export const NEGOTIATING_PROJECT_STATUSES: ProjectStatus[] = [
-  ProjectStatus.ASSIGNED,
+  ProjectStatus.DRAFT,
   ProjectStatus.IN_PRODUCTION,
   ProjectStatus.UNDER_REVISION,
 ];

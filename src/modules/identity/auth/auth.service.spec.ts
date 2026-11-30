@@ -15,7 +15,7 @@ const profile = {
   fullName: 'Reviewer',
   dateOfBirth: null,
   phoneNumber: null,
-  role: UserRole.CONTENT_REVIEWER,
+  role: UserRole.CONTENT_MANAGER,
   isActive: true,
   createdAt: new Date(),
   updatedAt: new Date(),
@@ -130,7 +130,7 @@ describe('AuthService', () => {
   });
 
   describe('own profile', () => {
-    const caller = { id: profile.id, role: UserRole.CONTENT_REVIEWER };
+    const caller = { id: profile.id, role: UserRole.CONTENT_MANAGER };
 
     it('saves the name and phone number the owner typed', async () => {
       prisma.user.update.mockResolvedValue({ ...profile, phoneNumber: '0912345678' });

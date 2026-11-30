@@ -23,7 +23,7 @@ describe('UserService.update', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    prisma.user.findUnique.mockResolvedValue({ role: UserRole.CONTENT_CREATOR });
+    prisma.user.findUnique.mockResolvedValue({ role: UserRole.CONTENT_MANAGER });
   });
 
   it('changes the role and makes the next request see it', async () => {
@@ -55,14 +55,14 @@ describe('UserService.update', () => {
     expect(sessions.revokeAll).toHaveBeenCalledWith('u1');
   });
 
-  it('signs an account out everywhere for a lock made elsewhere (a risk flag)', async () => {
+  it('signs an account out everywhere for a lock made elsewhere', async () => {
     await service.signOutEverywhere('m1');
     expect(forgetAccount).toHaveBeenCalledWith('m1');
     expect(sessions.revokeAll).toHaveBeenCalledWith('m1');
   });
 
   it('keeps the sessions when nothing security-relevant changes', async () => {
-    await service.update('u1', { role: UserRole.CONTENT_CREATOR, isActive: true }, admin);
+    await service.update('u1', { role: UserRole.CONTENT_MANAGER, isActive: true }, admin);
     expect(sessions.revokeAll).not.toHaveBeenCalled();
   });
 

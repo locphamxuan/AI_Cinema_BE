@@ -28,7 +28,6 @@ Kiểm tra hồ sơ: MST 10 chữ số hoặc 10 chữ số + `-` + 3 chữ số
 
 ## Chuẩn bị demo
 
-- `npm run seed:mf1-demo`: dữ liệu demo đọc từ `prisma/demo/mf1-demo.json` (Bên A, liên hệ Studio, hồ sơ pháp lý Studio, ngân sách, mốc), tạo 6 dự án dừng ở 6 mốc qua service thật. Hai bên ký bằng ảnh `prisma/demo/signature-studio.png` và `prisma/demo/signature-admin.png`.
 - Khi demo trực tiếp, dùng chính hai ảnh trên để tải lên ở Studio Web và trang Admin.
 
 Ảnh chữ ký demo là hình vẽ minh hoạ có chữ "DEMO", không phải chữ ký thật hay chữ ký số; tên đơn vị, MST, tài khoản trong file demo là dữ liệu giả lập.

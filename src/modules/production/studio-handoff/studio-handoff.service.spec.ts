@@ -17,7 +17,7 @@ import type { BriefService } from './brief/brief.service';
 import { StudioHandoffService } from './studio-handoff.service';
 
 const ADMIN = { id: 'admin', role: UserRole.ADMIN };
-const PROJECT = { id: 'p1', status: ProjectStatus.IN_PRODUCTION, reviewerId: 'rev', movie: { title: 'Phim' } };
+const PROJECT = { id: 'p1', status: ProjectStatus.IN_PRODUCTION, managerId: 'rev', movie: { title: 'Phim' } };
 const STUDIO = { id: 'st2', name: 'Lumen' };
 const DTO = { reason: ' Trễ hạn ', offeredFeeVnd: 30_000_000, forfeitedVnd: 5_000_000 };
 const BRIEF = { subject: 'Brief', lines: ['a'], attachments: [], offeredFeeVnd: 30_000_000, briefKey: 'briefs/1.pdf' };
@@ -178,7 +178,7 @@ describe('StudioHandoffService', () => {
       await expect(service.changeStudio('p1', { ...DTO, seasonId: 's9' }, ADMIN)).rejects.toBeInstanceOf(
         NotFoundException,
       );
-      access.project.mockResolvedValue({ ...PROJECT, status: ProjectStatus.ASSIGNED });
+      access.project.mockResolvedValue({ ...PROJECT, status: ProjectStatus.DRAFT });
       await expect(service.changeStudio('p1', DTO as never, ADMIN)).rejects.toBeInstanceOf(ConflictException);
       expect(prisma.$transaction).not.toHaveBeenCalled();
     });

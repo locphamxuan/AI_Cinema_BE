@@ -12,7 +12,7 @@ import type { ContractSignatureService, PreparedSignature } from './contract-sig
 import { ContractService } from './contract.service';
 
 const ADMIN = { id: 'admin', role: 'ADMIN' } as const;
-const PROJECT = { id: 'p1', status: 'ASSIGNED', reviewerId: 'rev', creatorId: 'cre', movie: { title: 'Phim' } };
+const PROJECT = { id: 'p1', status: 'DRAFT', managerId: 'rev', creatorId: 'cre', movie: { title: 'Phim' } };
 const SIGNED_AT = new Date('2026-11-10T03:00:00.000Z');
 
 const prepared = (): PreparedSignature => ({
@@ -109,8 +109,8 @@ describe('ContractService', () => {
     notifications.studioAccountIds.mockResolvedValue(['studio-user']);
     access.project.mockResolvedValue(PROJECT);
     db.studio.findUniqueOrThrow.mockResolvedValue(STUDIO_PROFILE);
-    db.contract.findUnique.mockResolvedValue({ id: 'c1', studioId: 's1', project: { status: 'ASSIGNED' } });
-    db.movieProject.findUniqueOrThrow.mockResolvedValue({ id: 'p1', studioId: 's1', status: ProjectStatus.ASSIGNED });
+    db.contract.findUnique.mockResolvedValue({ id: 'c1', studioId: 's1', project: { status: 'DRAFT' } });
+    db.movieProject.findUniqueOrThrow.mockResolvedValue({ id: 'p1', studioId: 's1', status: ProjectStatus.DRAFT });
     completion.complete.mockImplementation((_tx, id: string) => Promise.resolve(contract({ id, status: 'SIGNED' })));
     signatures.prepare.mockResolvedValue(prepared());
   });
@@ -183,7 +183,7 @@ describe('ContractService', () => {
   it('refuses a second contract and a project without a studio', async () => {
     db.contract.count.mockResolvedValue(1);
     await expect(service.sendTemplate(db as never, 'p1', 'admin')).rejects.toThrow(ConflictException);
-    db.movieProject.findUniqueOrThrow.mockResolvedValue({ id: 'p1', studioId: null, status: ProjectStatus.ASSIGNED });
+    db.movieProject.findUniqueOrThrow.mockResolvedValue({ id: 'p1', studioId: null, status: ProjectStatus.DRAFT });
     await expect(service.sendTemplate(db as never, 'p1', 'admin')).rejects.toThrow(/studio/);
   });
 

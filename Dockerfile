@@ -17,20 +17,11 @@ RUN npm ci --include=dev
 
 RUN npm ls tsx prisma @prisma/client
 
-# Migration and seed stage.
+# Migration stage (the API syncs the permission catalog itself when it starts).
 FROM deps AS migrate
 COPY tsconfig.json ./
 COPY src ./src
-
-RUN echo "=== NODE_ENV=$NODE_ENV ===" \
-  && ls -la node_modules/.bin/tsx 2>&1 || true \
-  && ls -d node_modules/tsx 2>&1 || true \
-  && npm ls tsx 2>&1 || true
-
-RUN test -x node_modules/.bin/tsx \
- || npm install --no-save --include=dev tsx prisma
-
-CMD ["sh", "-c", "npx prisma migrate deploy && npx prisma db seed"]
+CMD ["npx", "prisma", "migrate", "deploy"]
 
 # Build the NestJS application.
 FROM deps AS build

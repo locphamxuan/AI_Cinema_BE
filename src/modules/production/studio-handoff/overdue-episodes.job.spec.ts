@@ -5,7 +5,7 @@ const EPISODE = {
   movieId: 'p1',
   episodeNumber: 3,
   dueDate: new Date('2026-11-01T00:00:00Z'),
-  movie: { title: 'Phim A', project: { reviewerId: 'rev', studioId: 's1' } },
+  movie: { title: 'Phim A', project: { managerId: 'rev', studioId: 's1' } },
 };
 
 function setup(alreadyFlagged = 0) {

@@ -1,8 +1,8 @@
-// Admin AI console E2E (AI_MODE=mock, 2026-11-14): delete a KB article for good, test the chatbot in the
+// Admin AI console E2E (offline AI (test-doubles.ts), 2026-11-14): delete a KB article for good, test the chatbot in the
 // playground, and rate the answers it gave members.
 pressMockEnv();
 function pressMockEnv() {
-  process.env.AI_MODE = 'mock';
+  process.env.AI_MODE = 'live';
 }
 
 import { INestApplication } from '@nestjs/common';
@@ -10,12 +10,12 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient, UserRole } from '@prisma/client';
 import type { App } from 'supertest/types';
 import { bootApp, signIn, type Actor, type Row } from './support/api';
-import { createAccounts, SEED_USER_PASSWORD } from '../prisma/seed-accounts';
+import { createAccounts, SEED_USER_PASSWORD } from './support/accounts';
 
 const RUN = `e2e-console-${Date.now()}`;
 const MEMBER_EMAIL = `member-${RUN}@aicinema.com`;
 const STAFF_EMAIL = `staff-${RUN}@aicinema.com`;
-const ADMIN_EMAIL = 'admin@aicinema.com'; // e2e-accounts
+const ADMIN_EMAIL = 'admin@aicinema.com'; // e2e-fixtures
 
 let app: INestApplication<App>;
 let prisma: PrismaClient;

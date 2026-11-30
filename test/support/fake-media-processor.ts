@@ -1,0 +1,27 @@
+import { mkdir, writeFile } from 'node:fs/promises';
+import * as path from 'node:path';
+import { HLS_LADDER } from 'src/common/hls/quality-ladder';
+import { MediaProcessor, type ProbedFile, type TranscodedHls } from 'src/infrastructure/media/media-processor';
+
+/** The e2e stand-in for FFmpeg: accepts any file as a 60-second 1080p video and writes a placeholder playlist. */
+export class FakeMediaProcessor extends MediaProcessor {
+  probe(): Promise<ProbedFile> {
+    return Promise.resolve({ durationSeconds: 60, height: 1080, hasAudio: true });
+  }
+
+  async transcode(_inputPath: string, outputDir: string): Promise<TranscodedHls> {
+    await mkdir(outputDir, { recursive: true });
+    await writeFile(
+      path.join(outputDir, 'master.m3u8'),
+      HLS_LADDER.map((r) => `#EXT-X-STREAM-INF:BANDWIDTH=1,RESOLUTION=1x${r.height}\n${r.name}/index.m3u8`)
+        .reverse()
+        .join('\n')
+        .replace(/^/, '#EXTM3U\n'),
+    );
+    return { outputDir, qualities: [...HLS_LADDER].reverse().map((rung) => rung.name) };
+  }
+
+  async extractSubtitle(_inputPath: string, _position: number, outputPath: string): Promise<void> {
+    await writeFile(outputPath, 'WEBVTT\n\n00:00:00.000 --> 00:00:02.000\nPhụ đề mẫu\n');
+  }
+}

@@ -5,13 +5,14 @@ import request from 'supertest';
 import type { App } from 'supertest/types';
 import { AppModule } from 'src/app.module';
 import { configureApp } from 'src/app.setup';
-import { SEED_USER_PASSWORD } from '../../prisma/seed-accounts';
+import { SEED_USER_PASSWORD } from './accounts';
+import { withTestDoubles } from './test-doubles';
 
 /** The fields of an API response the suite reads. */
 export type Row = Record<string, unknown> & { id: string };
 
 export async function bootApp(): Promise<INestApplication<App>> {
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+  const moduleRef = await withTestDoubles(Test.createTestingModule({ imports: [AppModule] })).compile();
   const app = moduleRef.createNestApplication<INestApplication<App>>();
   configureApp(app);
   await app.init();

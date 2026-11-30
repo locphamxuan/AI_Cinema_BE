@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { APP_CONFIG, type AppConfig } from 'src/config/app-config';
-import { HashingEmbeddingClient } from 'src/infrastructure/ai/hashing-embedding.client';
 import { CHAT_CLIENT, EMBEDDING_CLIENT, type ChatClient } from 'src/infrastructure/ai/llm-client';
 import { OpenAiCompatibleChatClient } from 'src/infrastructure/ai/openai-compatible-chat.client';
 import { OpenAiCompatibleEmbeddingClient } from 'src/infrastructure/ai/openai-compatible-embedding.client';
@@ -14,7 +13,7 @@ import { IntentRouterService } from './ai/intent-router';
 import { PromptBuilderService } from './ai/prompt-builder';
 import { SummaryService } from './ai/summary.service';
 import { ActivityTools } from './ai/tools/activity-tools';
-import { RecommendationModule } from 'src/modules/playback/recommendation/recommendation.module';
+import { RecommendationModule } from 'src/modules/recommendation/recommendation.module';
 import { DailyRewardModule } from 'src/modules/episode-access/daily-reward/daily-reward.module';
 import { HandoffSummaryAiService } from './ai/handoff-summary-ai.service';
 import { SupportTools } from './ai/tools/support-tools.service';
@@ -65,7 +64,7 @@ import { AiPlaygroundService } from './ai-console/ai-playground.service';
       provide: CHAT_CLIENT,
       inject: [APP_CONFIG],
       useFactory: (config: AppConfig): ChatClient | null => {
-        // mock mode answers inside SupportAgentService; disabled runs as a human inbox.
+        // Disabled runs the support desk as a human inbox.
         if (config.support.aiMode !== 'live') return null;
         if (!config.support.aiChatBaseUrl || !config.support.aiChatApiKey) return null;
         return new OpenAiCompatibleChatClient({
@@ -83,7 +82,6 @@ import { AiPlaygroundService } from './ai-console/ai-playground.service';
       inject: [APP_CONFIG],
       useFactory: (config: AppConfig) => {
         if (config.support.aiMode === 'disabled') return null;
-        if (config.support.aiMode === 'mock') return new HashingEmbeddingClient(config.support.aiEmbeddingDimensions);
         const baseUrl = config.support.aiEmbeddingBaseUrl ?? config.support.aiChatBaseUrl;
         const apiKey = config.support.aiEmbeddingApiKey ?? config.support.aiChatApiKey;
         // Missing credentials leave the client null: indexing reports FAILED and retrieval falls

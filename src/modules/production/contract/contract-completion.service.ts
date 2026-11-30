@@ -3,6 +3,7 @@ import type { PrismaTx } from 'src/infrastructure/prisma/prisma.service';
 import { AuditLogService } from 'src/modules/platform/audit-log/audit-log.service';
 import { CONTENT_EVENT } from 'src/modules/platform/audit-log/content-events';
 import { NotificationService } from 'src/modules/platform/notification/notification.service';
+import { NOTIFICATION_TYPE } from 'src/modules/platform/notification/notification-types';
 import { StudioMailService } from 'src/modules/production/studio/studio-mail.service';
 import { ContractHandoffService } from './contract-handoff.service';
 import { queueContractMail, recordContractEvent, tellContractUpdate } from './contract-notice';
@@ -42,6 +43,18 @@ export class ContractCompletionService {
       `Hợp đồng với studio "${signed.studio.name}" đã đủ chữ ký hai bên (${vnd(signed.costVnd!)}); bản hợp đồng đủ hai chữ ký đã sẵn sàng, Studio bắt đầu sản xuất.`,
     );
     const title = signed.project.movie.title;
+    // Oversight: the Admins hear of every signed contract.
+    await this.notifications.notify(
+      await this.notifications.adminIds(tx),
+      {
+        type: NOTIFICATION_TYPE.CONTRACT_UPDATED,
+        title: `Đã ký hợp đồng phim "${title}"`,
+        body: `Studio "${signed.studio.name}", giá ${vnd(signed.costVnd!)}.`,
+        link: `/projects/${signed.projectId}/contract`,
+        payload: { projectId: signed.projectId, contractId: signed.id },
+      },
+      tx,
+    );
     mailIds.push(
       await queueContractMail(
         this.mails,

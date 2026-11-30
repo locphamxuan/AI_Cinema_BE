@@ -7,7 +7,7 @@ describe('assertMember', () => {
     expect(() => assertMember({ role: UserRole.MEMBER })).not.toThrow();
   });
 
-  it.each([UserRole.ADMIN, UserRole.STAFF, UserRole.STUDIO, UserRole.CONTENT_REVIEWER])(
+  it.each([UserRole.ADMIN, UserRole.STAFF, UserRole.STUDIO, UserRole.CONTENT_MANAGER])(
     'refuses a %s account with MEMBERS_ONLY so staff never move the ranking',
     (role) => {
       let error: unknown;

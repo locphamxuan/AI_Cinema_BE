@@ -18,33 +18,3 @@ model RevenueAllocation {
   @@index([movieId])
   @@map("revenue_allocations")
 }
-
-/// OPEN until the Admin acts: ACCOUNT_LOCKED (the member's account was locked from the flag) or DISMISSED.
-/// CONFIRMED is kept for flags reviewed before 26/11/2026, when the Admin could only mark a risk as real.
-enum TransactionFlagStatus {
-  OPEN
-  CONFIRMED
-  DISMISSED
-  ACCOUNT_LOCKED
-}
-
-/// A Coin ledger row a risk rule found suspicious; the Admin locks the member's account or dismisses it.
-model TransactionFlag {
-  id                String                @id @default(uuid()) @db.Uuid
-  coinTransactionId String                @map("coin_transaction_id") @db.Uuid
-  /// The rule that raised it (src/modules/platform/finance/risk-rules.ts).
-  ruleCode          String                @map("rule_code") @db.VarChar(40)
-  reason            String                @db.Text
-  status            TransactionFlagStatus @default(OPEN)
-  reviewNote        String?               @map("review_note") @db.Text
-  reviewedById      String?               @map("reviewed_by_id") @db.Uuid
-  reviewedAt        DateTime?             @map("reviewed_at") @db.Timestamptz(6)
-  createdAt         DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
-
-  coinTransaction CoinTransaction @relation(fields: [coinTransactionId], references: [id], onDelete: Cascade)
-  reviewedBy      User?           @relation("TransactionFlagReviewedBy", fields: [reviewedById], references: [id], onDelete: SetNull)
-
-  @@unique([ruleCode, coinTransactionId])
-  @@index([status, createdAt])
-  @@map("transaction_flags")
-}

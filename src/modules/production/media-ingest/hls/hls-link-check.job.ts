@@ -42,7 +42,7 @@ export class HlsLinkCheckJob implements OnModuleInit {
       include: {
         episode: {
           include: {
-            movie: { select: { id: true, title: true, project: { select: { reviewerId: true, studioId: true } } } },
+            movie: { select: { id: true, title: true, project: { select: { managerId: true, studioId: true } } } },
           },
         },
       },
@@ -67,7 +67,7 @@ export class HlsLinkCheckJob implements OnModuleInit {
         const studio = await this.notifications.studioAccountIds(movie.project?.studioId);
         // A live episode fails its viewers right now: the Admins hear of it too and may take it down.
         const admins = asset.episode.status === EpisodeStatus.PUBLISHED ? await this.notifications.adminIds() : [];
-        await this.notifications.notify([...studio, movie.project?.reviewerId, ...admins], {
+        await this.notifications.notify([...studio, movie.project?.managerId, ...admins], {
           type: NOTIFICATION_TYPE.HLS_LINK_DEAD,
           title: `Link video tập ${asset.episode.episodeNumber} của phim "${movie.title}" không còn hoạt động`,
           body: `${(error as Error).message}. Hãy nhờ studio sửa link hoặc giao lại tập.`,

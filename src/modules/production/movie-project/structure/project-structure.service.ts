@@ -38,7 +38,7 @@ export class ProjectStructureService {
   ) {}
 
   async addSeason(projectId: string, dto: NewSeasonDto, user: AuthenticatedUser) {
-    const project = await this.access.project(projectId, user, 'reviewer');
+    const project = await this.access.project(projectId, user, 'manager');
     assertProjectStatus(project.status, OPEN_PROJECT_STATUSES, 'add a season');
     const window = seasonWindow(dto);
     return this.prisma.$transaction(async (tx) => {
@@ -73,7 +73,7 @@ export class ProjectStructureService {
       include: { episodes: { select: { episodeNumber: true, expectedReleaseDate: true } } },
     });
     if (!season) throw new NotFoundException('Season not found');
-    const project = await this.access.project(season.movieId, user, 'reviewer');
+    const project = await this.access.project(season.movieId, user, 'manager');
     assertProjectStatus(project.status, OPEN_PROJECT_STATUSES, 'edit a season');
 
     const window: ReleaseWindow = {
@@ -100,7 +100,7 @@ export class ProjectStructureService {
   async addEpisode(seasonId: string, dto: NewEpisodeDto, user: AuthenticatedUser) {
     const season = await this.prisma.season.findUnique({ where: { id: seasonId } });
     if (!season) throw new NotFoundException('Season not found');
-    const project = await this.access.project(season.movieId, user, 'reviewer');
+    const project = await this.access.project(season.movieId, user, 'manager');
     assertProjectStatus(project.status, OPEN_PROJECT_STATUSES, 'add an episode');
     return this.prisma.$transaction(async (tx) => {
       await this.lockMovie(tx, project.id);
@@ -124,7 +124,7 @@ export class ProjectStructureService {
   }
 
   async updateEpisode(episodeId: string, dto: UpdateEpisodeRequestDto, user: AuthenticatedUser) {
-    const episode = await this.access.episode(episodeId, user, 'reviewer');
+    const episode = await this.access.episode(episodeId, user, 'manager');
     assertProjectStatus(episode.project.status, OPEN_PROJECT_STATUSES, 'edit an episode');
     if (dto.targetDurationSeconds !== undefined) {
       assertEpisodeStatus(episode.status, EPISODE_STATUSES_BEFORE_APPROVAL, 'change the target duration');

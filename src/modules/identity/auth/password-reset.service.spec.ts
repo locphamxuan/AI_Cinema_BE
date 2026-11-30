@@ -76,7 +76,7 @@ describe('PasswordResetService', () => {
       ['an unknown email', null],
       ['a Google-only account', { ...account, passwordHash: null }],
       ['a deactivated account', { ...account, isActive: false }],
-      ['a staff account', { ...account, role: UserRole.CONTENT_REVIEWER }],
+      ['a staff account', { ...account, role: UserRole.CONTENT_MANAGER }],
       ['a studio account', { ...account, role: UserRole.STUDIO }],
     ])('sends nothing for %s, answering the same way', async (_case, found) => {
       user.findUnique.mockResolvedValue(found);

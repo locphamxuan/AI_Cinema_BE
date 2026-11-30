@@ -250,16 +250,6 @@ describe('SupportAgentService (live)', () => {
     expect(reply.escalationReason).toBe(SupportEscalationReason.MEMBER_REQUEST);
   });
 
-  it('keeps mock mode offline', async () => {
-    const client = new FakeChatClient([]);
-    const { agent } = buildAgent(client, { overrides: { aiMode: 'mock' } });
-
-    const reply = await agent.reply(turn);
-
-    expect(reply.metadata.model).toBe('mock');
-    expect(client.calls).toHaveLength(0);
-  });
-
   it('never runs a tool the model hallucinates and feeds it UNAVAILABLE', async () => {
     const client = new FakeChatClient([
       toolCall('hack_the_planet', { memberId: 'member-1' }),

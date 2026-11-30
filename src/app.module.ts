@@ -28,13 +28,14 @@ import { PolicyModule } from 'src/modules/platform/policy/policy.module';
 import { ProjectAccessModule } from 'src/modules/production/project-access/project-access.module';
 import { StudioHandoffModule } from 'src/modules/production/studio-handoff/studio-handoff.module';
 import { StudioModule } from 'src/modules/production/studio/studio.module';
-import { CostRequestModule } from 'src/modules/production/cost-request/cost-request.module';
 import { ContractModule } from 'src/modules/production/contract/contract.module';
 import { ScriptModule } from 'src/modules/production/script/script.module';
 import { StudioPortalModule } from 'src/modules/production/studio-portal/studio-portal.module';
 import { PlatformSettingModule } from 'src/modules/platform/platform-setting/platform-setting.module';
 import { FinanceModule } from 'src/modules/platform/finance/finance.module';
 import { UserModule } from 'src/modules/identity/user/user.module';
+import { UserPreferenceModule } from 'src/modules/user-preference/user-preference.module';
+import { HomeFeedModule } from 'src/modules/home-feed/home-feed.module';
 import { AppController } from './app.controller';
 
 @Module({
@@ -66,7 +67,6 @@ import { AppController } from './app.controller';
     StudioHandoffModule,
     MediaIngestModule,
     StudioModule,
-    CostRequestModule,
     ContractModule,
     ScriptModule,
     StudioPortalModule,
@@ -76,6 +76,8 @@ import { AppController } from './app.controller';
     EpisodeAccessModule,
     PlaybackModule,
     SupportModule,
+    UserPreferenceModule,
+    HomeFeedModule,
   ],
   controllers: [AppController],
   providers: [

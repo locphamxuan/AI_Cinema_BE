@@ -34,7 +34,7 @@ describe('HandoffSummaryAiService (audit 2026-11-12)', () => {
   });
 
   it('falls back (null) when the model is off, fails or answers nothing', async () => {
-    await expect(setup('mock').service.summarize(HISTORY, 'x')).resolves.toBeNull();
+    await expect(setup('disabled').service.summarize(HISTORY, 'x')).resolves.toBeNull();
     await expect(setup('live', '  ').service.summarize(HISTORY, 'x')).resolves.toBeNull();
     const { service, chat } = setup();
     chat.mockRejectedValue(new Error('timeout'));

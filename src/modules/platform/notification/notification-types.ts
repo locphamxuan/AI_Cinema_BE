@@ -53,19 +53,19 @@ export const NOTIFICATION_TYPE = {
   SUPPORT_MEMBER_REPLIED: 'SUPPORT_MEMBER_REPLIED',
   SUPPORT_AGENT_REPLIED: 'SUPPORT_AGENT_REPLIED',
   SUPPORT_CASE_CLOSED: 'SUPPORT_CASE_CLOSED',
-  // MF-5 - the scheduled risk scan found new risky Coin transactions (Admins only)
-  RISK_FLAGS_FOUND: 'RISK_FLAGS_FOUND',
 } as const;
 
 export type NotificationType = (typeof NOTIFICATION_TYPE)[keyof typeof NOTIFICATION_TYPE];
 
 /**
- * MF-1 oversight (12/11/2026): every movie-project notification is also delivered to the Admins, so they can
- * follow each project without opening it. The Admin who caused it is left out.
+ * Oversight (2026-11-28): the project notifications the Admins also receive, so they can follow what matters without
+ * working on the projects: a release, a take-down, a late or dead delivery and a cancelled project. A signed contract
+ * is sent to them by the contract completion itself. The Admin who caused one is left out.
  */
-export const MF1_NOTIFICATION_TYPES: ReadonlySet<NotificationType> = new Set(
-  Object.values(NOTIFICATION_TYPE).slice(
-    Object.values(NOTIFICATION_TYPE).indexOf(NOTIFICATION_TYPE.PROJECT_ASSIGNED),
-    Object.values(NOTIFICATION_TYPE).indexOf(NOTIFICATION_TYPE.ROOM_INVITE),
-  ),
-);
+export const ADMIN_FOLLOWED_TYPES: ReadonlySet<NotificationType> = new Set<NotificationType>([
+  NOTIFICATION_TYPE.PROJECT_CANCELLED,
+  NOTIFICATION_TYPE.EPISODE_PUBLISHED,
+  NOTIFICATION_TYPE.EPISODE_UNPUBLISHED,
+  NOTIFICATION_TYPE.EPISODE_OVERDUE,
+  NOTIFICATION_TYPE.HLS_LINK_DEAD,
+]);

@@ -7,7 +7,6 @@ import { PlatformSettingService } from 'src/modules/platform/platform-setting/pl
 import { DeviceEligibilityPort } from '../playback-access/device-eligibility.port';
 import { PlaybackAccessService } from '../playback-access/playback-access.service';
 import { WatchProgressService } from '../watch-progress/watch-progress.service';
-import { AdBreakService } from '../ad-break/ad-break.service';
 import { PlaybackUrlService } from './playback-url.service';
 import { assertLiveSessionOf, type SessionCaller } from './session-owner';
 import { openSessionRow } from './session-opening';
@@ -39,7 +38,6 @@ export class StreamingSessionService {
     private readonly settings: PlatformSettingService,
     private readonly urls: PlaybackUrlService,
     private readonly progress: WatchProgressService,
-    private readonly ads: AdBreakService,
     private readonly audit: AuditLogService,
   ) {}
 
@@ -47,13 +45,9 @@ export class StreamingSessionService {
     assertCreateSessionInput(input);
     const { userId } = input;
 
-    // P4-5: one plan read for the whole request. The same snapshot answers access,
-    // the device limit and ad-free, so a paid session never reads the subscription
-    // three times. Guests have no plan and skip the read entirely.
     const runningPlan = userId ? await this.access.runningPlanOf(userId) : null;
     const verified = await this.access.verify(input.episodeId, userId, runningPlan);
-    // BR-34: a member without a running plan is on the Free plan, whose stream limit and ads
-    // the Admin configures like any other plan. Guests have no plan and no stream limit.
+
     const memberPlan = userId ? (runningPlan ?? (await this.access.freePlanOf())) : null;
     const deviceId = userId ? await this.devices.register(userId, input.device, memberPlan) : null;
 
@@ -71,19 +65,12 @@ export class StreamingSessionService {
     if (reused) {
       return sessionView(session, verified, masterUrl, {
         reused: true,
-        adSchedule: await this.ads.scheduleOf(session.id),
         idempotent,
       });
     }
     return sessionView(session, verified, masterUrl, {
       reused: false,
       resumePositionSeconds: await this.resumeOf(userId, verified.episodeId),
-      adSchedule: await this.ads.scheduleFor(session.id, {
-        episodeId: verified.episodeId,
-        // BR-04: a running plan never sees ads; a Guest and a member without one always do.
-        adFree: runningPlan !== null,
-        durationSeconds: verified.durationSeconds,
-      }),
       idempotent,
     });
   }
@@ -116,11 +103,7 @@ export class StreamingSessionService {
       endReason: null,
       persistProgress: progressWriteDue(session, new Date()),
     });
-    return sessionState(
-      saved.session,
-      saved.completed,
-      await this.ads.dueBreakOf(session.id, saved.session.lastPositionSeconds),
-    );
+    return sessionState(saved.session, saved.completed);
   }
 
   /** Step 19/21: the viewer stops; the position is saved and the slot is freed. */

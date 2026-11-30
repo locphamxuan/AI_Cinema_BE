@@ -2,7 +2,7 @@ import { Body, Controller, Get, Param, ParseUUIDPipe, Post } from '@nestjs/commo
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { AuthenticatedUser } from 'src/common/auth/authenticated-user';
 import { CurrentUser } from 'src/common/decorators/current-user.decorator';
-import { SendEpisodeNoteRequestDto } from '../episode-note/dto/episode-note.request.dto';
+import { SendProjectNoteRequestDto } from './dto/project-note.request.dto';
 import { ProjectNoteService } from './project-note.service';
 
 const ID = new ParseUUIDPipe({ version: '4' });
@@ -24,7 +24,7 @@ export class ProjectNoteController {
   @ApiOperation({ summary: 'Admin, lead Creator or Reviewer: write a note on the idea and direction' })
   send(
     @Param('projectId', ID) projectId: string,
-    @Body() dto: SendEpisodeNoteRequestDto,
+    @Body() dto: SendProjectNoteRequestDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.notes.send(projectId, dto.message, user);

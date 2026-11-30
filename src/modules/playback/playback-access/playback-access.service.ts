@@ -45,11 +45,6 @@ export class PlaybackAccessService {
     private readonly settings: PlatformSettingService,
   ) {}
 
-  /**
-   * P4-5: the one plan read behind a POST /sessions. The caller takes this snapshot and
-   * hands the same object to verify(), the device check and ad scheduling, so a paid
-   * session checks the subscription once instead of once per consumer.
-   */
   async runningPlanOf(userId: string): Promise<RunningPlanSnapshot | null> {
     const subscription = await this.prisma.subscription.findFirst({
       where: runningPlanWhere(userId),

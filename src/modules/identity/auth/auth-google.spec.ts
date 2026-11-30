@@ -129,7 +129,7 @@ describe('AuthService.googleLogin', () => {
   });
 
   it('turns away a staff account already linked to Google', async () => {
-    lookups({ ...member, role: UserRole.CONTENT_REVIEWER });
+    lookups({ ...member, role: UserRole.CONTENT_MANAGER });
 
     await expect(service.googleLogin({ idToken })).rejects.toMatchObject({
       status: 403,

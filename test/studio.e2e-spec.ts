@@ -29,11 +29,11 @@ describe('Studio catalog (e2e)', () => {
 
   afterAll(() => app.close());
 
-  it('is kept by the Admin and the Reviewer; Creators no longer deal with studios (BR-59, MF-1 08/11)', async () => {
+  it('is kept by the Admin and read by the Content Managers, who pick studios (BR-59, 2026-11-28)', async () => {
     await creator.post('/studios', { name: 'Studio X', email }, 403);
     await member.get('/studios', 403);
-    await creator.get('/studios', 403);
-    // Only the Admin manages the studio catalog (12/11/2026); the Reviewer still reads it.
+    await creator.get('/studios');
+    // Only the Admin manages the studio catalog (12/11/2026); a Content Manager reads it.
     await reviewer.post('/studios', { name: 'Studio Reviewer', email }, 403);
     await admin.post('/studios', { name: 'S', email }, 400);
     await admin.post('/studios', { name: 'Studio X', email: 'not-an-email' }, 400);
@@ -64,7 +64,7 @@ describe('Studio catalog (e2e)', () => {
     await admin.call('delete', `/studios/${unused.id}`, undefined, 204);
     await reviewer.get(`/studios/${unused.id}`, 404);
 
-    const project = await assignedProject(reviewer, creator, 1);
+    const project = await assignedProject(reviewer, 1);
     const usedBy = (await reviewer.get<{ studio: { id: string } }>(`/projects/${project.id}`)).studio.id;
     await admin.call('delete', `/studios/${usedBy}`, undefined, 409);
   });
