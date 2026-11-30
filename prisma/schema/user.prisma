@@ -27,74 +27,73 @@ model User {
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  studio                  Studio?                    @relation("StudioAccounts", fields: [studioId], references: [id], onDelete: Restrict)
+  studio                  Studio?                   @relation("StudioAccounts", fields: [studioId], references: [id], onDelete: Restrict)
   refreshTokens           RefreshToken[]
   auditLogs               AuditLog[]
   platformSettingsUpdated PlatformSetting[]
-  projectsManaged         MovieProject[]             @relation("ProjectManager")
+  projectsManaged         MovieProject[]            @relation("ProjectManager")
   ideaFilesUploaded       MovieIdeaFile[]
   studioHandoffs          StudioHandoff[]
   studiosCreated          Studio[]
-  handoffMaterials        StudioHandoffMaterial[]    @relation("HandoffMaterialUploadedBy")
-  milestoneChanges        StudioMilestoneEvent[]     @relation("MilestoneChangedBy")
-  changeRequestsMade      ProjectChangeRequest[]     @relation("ChangeRequestRequestedBy")
-  changeRequestsResolved  ProjectChangeRequest[]     @relation("ChangeRequestResolvedBy")
-  contractsCreated        Contract[]                 @relation("ContractCreatedBy")
-  contractsSignedAsAdmin  Contract[]                 @relation("ContractAdminSignedBy")
-  contractDocuments       ContractDocument[]         @relation("ContractDocumentUploadedBy")
-  contractSignatures      ContractSignature[]        @relation("ContractSignatureUploadedBy")
-  costRequestsMade        ProductionCostRequest[]    @relation("CostRequestRequestedBy")
-  costRequestsResolved    ProductionCostRequest[]    @relation("CostRequestResolvedBy")
+  handoffMaterials        StudioHandoffMaterial[]   @relation("HandoffMaterialUploadedBy")
+  milestoneChanges        StudioMilestoneEvent[]    @relation("MilestoneChangedBy")
+  changeRequestsMade      ProjectChangeRequest[]    @relation("ChangeRequestRequestedBy")
+  changeRequestsResolved  ProjectChangeRequest[]    @relation("ChangeRequestResolvedBy")
+  contractsCreated        Contract[]                @relation("ContractCreatedBy")
+  contractsSignedAsAdmin  Contract[]                @relation("ContractAdminSignedBy")
+  contractDocuments       ContractDocument[]        @relation("ContractDocumentUploadedBy")
+  contractSignatures      ContractSignature[]       @relation("ContractSignatureUploadedBy")
+  costRequestsMade        ProductionCostRequest[]   @relation("CostRequestRequestedBy")
+  costRequestsResolved    ProductionCostRequest[]   @relation("CostRequestResolvedBy")
   movieLikes              MovieLike[]
   savedMovies             SavedMovie[]
   episodeViews            EpisodeView[]
-  costEntries             ProductionCostEntry[]      @relation("CostEntryCreatedBy")
+  costEntries             ProductionCostEntry[]     @relation("CostEntryCreatedBy")
   mediaSubmitted          MediaAsset[]
   contentReviews          ContentReview[]
   labelsApplied           AiContentLabel[]
   complianceChecked       ComplianceCheck[]
-  publicationsPublished   Publication[]              @relation("PublicationPublishedBy")
-  publicationsUnpublished Publication[]              @relation("PublicationUnpublishedBy")
-  priceAlertsSet          PriceAlert[]               @relation("PriceAlertSetBy")
-  priceAlertsHandled      PriceAlert[]               @relation("PriceAlertHandledBy")
+  publicationsPublished   Publication[]             @relation("PublicationPublishedBy")
+  publicationsUnpublished Publication[]             @relation("PublicationUnpublishedBy")
+  priceAlertsSet          PriceAlert[]              @relation("PriceAlertSetBy")
+  priceAlertsHandled      PriceAlert[]              @relation("PriceAlertHandledBy")
   notifications           Notification[]
   coinWallet              CoinWallet?
-  coinEntriesWritten      CoinTransaction[]          @relation("CoinTransactionCreatedBy")
+  coinEntriesWritten      CoinTransaction[]         @relation("CoinTransactionCreatedBy")
   coinTopUps              CoinTopUp[]
   dailyCheckIns           DailyCheckIn[]
-  membershipPlansCreated  MembershipPlan[]           @relation("MembershipPlanCreatedBy")
-  planPricesSet           MembershipPlanPrice[]      @relation("MembershipPlanPriceSetBy")
-  rewardRulesCreated      RewardRule[]               @relation("RewardRuleCreatedBy")
+  membershipPlansCreated  MembershipPlan[]          @relation("MembershipPlanCreatedBy")
+  planPricesSet           MembershipPlanPrice[]     @relation("MembershipPlanPriceSetBy")
+  rewardRulesCreated      RewardRule[]              @relation("RewardRuleCreatedBy")
   subscriptions           Subscription[]
   episodeAccesses         EpisodeAccess[]
   rewardSpins             RewardSpin[]
-  rewardPrizesCreated     RewardPrize[]              @relation("RewardPrizeCreatedBy")
+  rewardPrizesCreated     RewardPrize[]             @relation("RewardPrizeCreatedBy")
   payments                Payment[]
   streamingSessions       StreamingSession[]
   devices                 UserDevice[]
   watchProgresses         WatchProgress[]
   genrePreferences        UserGenrePreference[]
-  episodeAdSlotsCreated   EpisodeAdSlot[]            @relation("EpisodeAdSlotCreatedBy")
-  scriptVersionsSubmitted ScriptVersion[]            @relation("ScriptVersionSubmittedBy")
-  scriptReviews           ScriptReview[]             @relation("ScriptReviewer")
+  episodeAdSlotsCreated   EpisodeAdSlot[]           @relation("EpisodeAdSlotCreatedBy")
+  scriptVersionsSubmitted ScriptVersion[]           @relation("ScriptVersionSubmittedBy")
+  scriptReviews           ScriptReview[]            @relation("ScriptReviewer")
   authorizationCodes      AuthorizationCode[]
-  episodesFinalConfirmed  Episode[]                  @relation("EpisodeFinalConfirmedBy")
-  supportConversations    SupportConversation[]      @relation("SupportConversationMember")
-  assignedSupportCases    SupportConversation[]      @relation("SupportConversationAgent")
-  supportKnowledgeCreated SupportKnowledgeArticle[]  @relation("SupportKnowledgeArticleCreatedBy")
-  supportKnowledgeUpdated SupportKnowledgeArticle[]  @relation("SupportKnowledgeArticleUpdatedBy")
-  supportAiFeedbacks      SupportMessage[]           @relation("SupportMessageAiFeedbackBy")
+  episodesFinalConfirmed  Episode[]                 @relation("EpisodeFinalConfirmedBy")
+  supportConversations    SupportConversation[]     @relation("SupportConversationMember")
+  assignedSupportCases    SupportConversation[]     @relation("SupportConversationAgent")
+  supportKnowledgeCreated SupportKnowledgeArticle[] @relation("SupportKnowledgeArticleCreatedBy")
+  supportKnowledgeUpdated SupportKnowledgeArticle[] @relation("SupportKnowledgeArticleUpdatedBy")
+  supportAiFeedbacks      SupportMessage[]          @relation("SupportMessageAiFeedbackBy")
 
   /// Group Watch (planned 2026-11-11): rooms this member hosts and the friendships touching this account.
-  watchRoomsHosted    WatchRoom[]       @relation("WatchRoomHost")
-  friendshipsSent     Friendship[]      @relation("FriendshipSender")
-  friendshipsReceived Friendship[]      @relation("FriendshipReceiver")
-  roomParticipations  RoomParticipant[] @relation("RoomParticipantUser")
+  watchRoomsHosted           WatchRoom[]                 @relation("WatchRoomHost")
+  friendshipsSent            Friendship[]                @relation("FriendshipSender")
+  friendshipsReceived        Friendship[]                @relation("FriendshipReceiver")
+  roomParticipations         RoomParticipant[]           @relation("RoomParticipantUser")
   notificationRealtimeEvents NotificationRealtimeEvent[]
 
   /// Forgot password: the latest e-mailed OTP is the only live one.
-  passwordResetOtps        PasswordResetOtp[]
-  reviewedTransactionFlags TransactionFlag[]  @relation("TransactionFlagReviewedBy")
+  passwordResetOtps PasswordResetOtp[]
 
   @@index([role])
   @@index([studioId])
