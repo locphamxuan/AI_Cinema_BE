@@ -1,4 +1,4 @@
-# Local stack: Postgres (pgvector) + Redis (AI job queue) + migrations/seed + API.
+# Local stack: Postgres (pgvector) + Redis (AI job queue) + migrations + API.
 #   docker compose up -d --build     → API on http://localhost:3001/api (Swagger on /api/docs)
 #   docker compose down               → stop (data stays in the pg-data volume)
 #   docker compose down -v            → stop and wipe the database

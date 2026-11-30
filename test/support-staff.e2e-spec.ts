@@ -1,5 +1,5 @@
-// The canned AI answers of AI_MODE=mock: no model call in CI.
-process.env.AI_MODE = 'mock';
+// The canned AI answers of offline AI (test-doubles.ts): no model call in CI.
+process.env.AI_MODE = 'live';
 import { INestApplication } from '@nestjs/common';
 import type { App } from 'supertest/types';
 import { bootApp, signIn, type Actor, type Row } from './support/api';
@@ -7,7 +7,7 @@ import { registerMember } from './support/members';
 
 type Conversation = Row & { status: string; aiSummary: string | null; escalationReason: string | null };
 
-/** Member asks for a human (button), Staff works the case with the AI draft, Member confirms (AI_MODE=mock). */
+/** Member asks for a human (button), Staff works the case with the AI draft, Member confirms (offline AI (test-doubles.ts)). */
 describe('AI Customer Support — Staff hand-off (e2e)', () => {
   let app: INestApplication<App>;
   let member: Actor;

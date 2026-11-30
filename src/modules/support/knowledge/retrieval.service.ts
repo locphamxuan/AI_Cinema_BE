@@ -63,8 +63,7 @@ export class RetrievalService {
     const topK = options.topK ?? this.config.support.ragTopK;
     // Hashed mock vectors share only exact tokens, so their cosine similarity is much lower than
     // a real embedding model's; the e2e threshold is relaxed instead of returning nothing.
-    const minScore =
-      options.minScore ?? (this.config.support.aiMode === 'mock' ? 0.05 : this.config.support.ragMinScore);
+    const minScore = options.minScore ?? this.config.support.ragMinScore;
     const maxPerArticle = options.maxPerArticle ?? 2;
     const locale = options.locale ?? 'vi';
     const audience = options.audience ?? SupportAudience.MEMBER;

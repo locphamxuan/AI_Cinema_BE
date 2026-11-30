@@ -27,9 +27,8 @@ process.env.DATABASE_URL = E2E_DATABASE_URL;
 // prisma.config.ts prefers it: a DIRECT_DATABASE_URL left in .env must never point the suite at a real database.
 process.env.DIRECT_DATABASE_URL = E2E_DATABASE_URL;
 process.env.JWT_SECRET ??= 'e2e-secret';
-// Jobs run inside the request and media is not really transcoded, so each step is done when it returns.
+// Jobs run inside the request and media is not really transcoded (test-doubles.ts), so each step is done when it returns.
 process.env.REDIS_URL = '';
-process.env.MEDIA_PIPELINE = 'mock';
 // The studio CDN of the media suite runs on 127.0.0.1.
 process.env.MEDIA_ALLOW_PRIVATE_URLS = 'true';
 process.env.SMTP_HOST = '';
@@ -49,8 +48,11 @@ process.env.STREAMING_SESSION_SWEEP_MS = '0';
 process.env.STREAMING_SESSION_RETENTION_SWEEP_MS = '0';
 process.env.SUPPORT_AUTO_CLOSE_SWEEP_MS = '0';
 // No real AI provider in e2e: the knowledge sweep and the assistant would call the internet with the .env keys,
-// and a dropped connection there (ECONNRESET) failed whichever suite was running. Suites may still pick a mode.
-process.env.AI_MODE = 'mock';
+// and a dropped connection there (ECONNRESET) failed whichever suite was running. test-doubles.ts answers offline;
+// a suite may still turn the assistant off with AI_MODE=disabled.
+process.env.AI_MODE = 'live';
+// The offline embeddings score lower than a real model.
+process.env.AI_RAG_MIN_SCORE = '0.05';
 process.env.AI_CHAT_BASE_URL = '';
 process.env.AI_CHAT_API_KEY = '';
 process.env.AI_EMBEDDING_BASE_URL = '';

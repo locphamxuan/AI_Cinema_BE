@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir } from 'node:fs/promises';
 import * as path from 'node:path';
 import { HLS_LADDER } from 'src/common/hls/quality-ladder';
 import type { SubtitleStream } from './subtitle-streams';
@@ -29,7 +29,7 @@ export interface TranscodedHls {
   qualities: string[];
 }
 
-/** Reads and transcodes delivered video files; FFmpeg in real use, a stand-in in tests (MEDIA_PIPELINE). */
+/** Reads and transcodes delivered video files with FFmpeg (the e2e suites swap in a stand-in). */
 export abstract class MediaProcessor {
   /** Duration, picture height and audio of a local video or an http(s) link; rejects one that holds no video. */
   abstract probe(inputPath: string): Promise<ProbedFile>;
@@ -219,28 +219,5 @@ export class FfmpegMediaProcessor extends MediaProcessor {
     await run(this.ffmpegPath, subtitleArguments(path.resolve(inputPath), position, path.resolve(outputPath)), {
       timeoutMs: 2 * 60_000,
     });
-  }
-}
-
-/** MEDIA_PIPELINE=mock: accepts any file as a 60-second 1080p video and writes a placeholder playlist. */
-export class MockMediaProcessor extends MediaProcessor {
-  probe(): Promise<ProbedFile> {
-    return Promise.resolve({ durationSeconds: 60, height: 1080, hasAudio: true });
-  }
-
-  async transcode(_inputPath: string, outputDir: string): Promise<TranscodedHls> {
-    await mkdir(outputDir, { recursive: true });
-    await writeFile(
-      path.join(outputDir, 'master.m3u8'),
-      HLS_LADDER.map((r) => `#EXT-X-STREAM-INF:BANDWIDTH=1,RESOLUTION=1x${r.height}\n${r.name}/index.m3u8`)
-        .reverse()
-        .join('\n')
-        .replace(/^/, '#EXTM3U\n'),
-    );
-    return { outputDir, qualities: [...HLS_LADDER].reverse().map((rung) => rung.name) };
-  }
-
-  async extractSubtitle(_inputPath: string, _position: number, outputPath: string): Promise<void> {
-    await writeFile(outputPath, 'WEBVTT\n\n00:00:00.000 --> 00:00:02.000\nPhụ đề mẫu\n');
   }
 }
