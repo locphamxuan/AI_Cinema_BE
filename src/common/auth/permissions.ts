@@ -42,8 +42,6 @@ export const PERMISSION = {
   ANALYTICS_CHURN_READ: 'analytics.churn.read',
   // MF-5 — Admin only: profit, BR-48 revenue sharing
   FINANCE_REPORT_READ: 'finance:report.read',
-  // MF-3 — mid-roll ads
-  AD_MANAGE: 'ad.manage',
   // AI Customer Support
   SUPPORT_CHAT: 'support:chat',
   WATCH_PARTY: 'watch-party:use',
@@ -141,7 +139,6 @@ export const PERMISSION_CATALOG: Record<PermissionKey, { area: string; descripti
     area: 'finance',
     description: 'Read profit and the Monthly-plan revenue shared per movie',
   },
-  'ad.manage': { area: 'advertising', description: 'Create ads and pause or resume them' },
   // AI Customer Support
   'support:chat': { area: 'support', description: 'Member mở chat hỗ trợ' },
   'watch-party:use': { area: 'playback', description: 'Member xem phim nhóm và kết bạn' },
@@ -208,7 +205,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<UserRole, PermissionKey[]> = {
     PERMISSION.SUPPORT_CASE_MANAGE,
   ],
   // 2026-11-28: the Admin oversees projects (reads them, reassigns their manager, cancels them), runs the platform
-  // settings, accounts, studios, plans, Coin, rewards, ads and finance, and reads the support desk.
+  // settings, accounts, studios, plans, Coin, rewards and finance, and reads the support desk.
   ADMIN: [
     PERMISSION.PROJECT_READ_ALL,
     PERMISSION.PROJECT_OVERSEE,
@@ -231,7 +228,6 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<UserRole, PermissionKey[]> = {
     PERMISSION.ANALYTICS_REVENUE_READ,
     PERMISSION.ANALYTICS_CHURN_READ,
     PERMISSION.FINANCE_REPORT_READ,
-    PERMISSION.AD_MANAGE,
     PERMISSION.SUPPORT_CASE_READ,
     PERMISSION.SUPPORT_KNOWLEDGE_MANAGE,
   ],
