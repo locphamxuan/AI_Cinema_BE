@@ -4,7 +4,7 @@ import { APP_CONFIG, type AppConfig } from 'src/config/app-config';
 import { HEARTBEAT_MS, ROOM_CHANNEL, ROOM_EVENT, SESSION_REPLACED_REASON, USER_CHANNEL } from './room-events';
 import { LiveRooms, PlaybackThrottle, type LivePlaybackState } from './room-live-state';
 import { RoomSeats } from './room-seats';
-import { RoomSharedScreen, type RoomAdState, type RoomChatMessage } from './room-shared-screen';
+import { RoomSharedScreen, type RoomChatMessage } from './room-shared-screen';
 
 /** A change to a room's in-memory state, mirrored to the other API instances. */
 export type RoomStateOp =
@@ -15,7 +15,6 @@ export type RoomStateOp =
   | { t: 'hostBack'; roomId: string }
   | { t: 'unseat'; roomId: string; userId: string; keepSocketId: string }
   | { t: 'chat'; roomId: string; message: RoomChatMessage }
-  | { t: 'ad'; roomId: string; ad: RoomAdState }
   | { t: 'quality'; roomId: string; quality: string };
 
 const STATE_EVENT = 'watch-room:state';
@@ -117,8 +116,6 @@ export class RoomCluster implements OnModuleDestroy {
         return this.unseatHere(op.roomId, op.userId, op.keepSocketId);
       case 'chat':
         return this.screen.remember(op.roomId, op.message);
-      case 'ad':
-        return void this.screen.setAd(op.roomId, op.ad);
       case 'quality':
         return void this.screen.setQuality(op.roomId, op.quality);
     }
