@@ -1,4 +1,4 @@
-﻿import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { RewardPrizeType } from '@prisma/client';
 import { IsBoolean, IsEnum, IsInt, IsOptional, IsString, Length, Max, Min, ValidateIf } from 'class-validator';
 import { Trim } from 'src/common/validation/trim';
@@ -12,13 +12,16 @@ export class CreateRewardPrizeRequestDto {
   @Length(3, 50)
   code: string;
 
-  @ApiProperty({ example: '50 Coin thÆ°á»Ÿng' })
+  @ApiProperty({ example: '50 Coin thưởng' })
   @Trim()
   @IsString()
   @Length(1, 255)
   name: string;
 
-  @ApiProperty({ enum: RewardPrizeType })
+  @ApiProperty({
+    enum: RewardPrizeType,
+    description: 'Only BONUS_COIN can be added: the wheel no longer gives plan days',
+  })
   @IsEnum(RewardPrizeType)
   type: RewardPrizeType;
 
@@ -28,13 +31,6 @@ export class CreateRewardPrizeRequestDto {
   @Min(1)
   @Max(MAX_REWARD_BONUS_COINS)
   bonusCoins?: number;
-
-  @ApiPropertyOptional({ example: 3, description: 'Required for PLAN_DAYS, ignored otherwise' })
-  @ValidateIf((dto: CreateRewardPrizeRequestDto) => dto.type === RewardPrizeType.PLAN_DAYS)
-  @IsInt()
-  @Min(1)
-  @Max(30)
-  planDays?: number;
 
   @ApiProperty({
     example: 2500,
