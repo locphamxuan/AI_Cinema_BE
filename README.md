@@ -61,8 +61,8 @@ npm run test:e2e:cov        # with coverage → coverage-e2e/lcov.info (floor: 6
 npm run test:e2e:db:down
 ```
 
-The e2e suite only connects to `E2E_DATABASE_URL` and refuses any non-local host. It runs the
-media pipeline as a mock, so FFmpeg is not needed for tests.
+The e2e suite only connects to `E2E_DATABASE_URL` and refuses any non-local host. It swaps FFmpeg
+and the AI model for offline stand-ins (`test/support/test-doubles.ts`), so neither is needed for tests.
 
 ## CI/CD
 

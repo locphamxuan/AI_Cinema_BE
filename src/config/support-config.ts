@@ -6,7 +6,7 @@ import type { EnvReader } from './env-reader';
  * to the Staff inbox instead of the API failing to boot.
  */
 export interface SupportConfig {
-  aiMode: 'live' | 'mock' | 'disabled';
+  aiMode: 'live' | 'disabled';
   aiChatBaseUrl?: string;
   aiChatApiKey?: string;
   aiChatModel: string;
@@ -32,7 +32,7 @@ export interface SupportConfig {
 
 export function supportConfig(read: EnvReader): SupportConfig {
   return {
-    aiMode: read.oneOf('AI_MODE', ['live', 'mock', 'disabled'] as const, 'live'),
+    aiMode: read.oneOf('AI_MODE', ['live', 'disabled'] as const, 'live'),
     aiChatBaseUrl: read.optional('AI_CHAT_BASE_URL'),
     aiChatApiKey: read.optional('AI_CHAT_API_KEY'),
     aiChatModel: read.string('AI_CHAT_MODEL', 'gemini-3.1-flash-lite'),

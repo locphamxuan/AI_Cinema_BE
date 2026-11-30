@@ -1,7 +1,7 @@
-import type { EmbeddingClient } from './llm-client';
+import type { EmbeddingClient } from 'src/infrastructure/ai/llm-client';
 
 /**
- * Deterministic offline embedding (feature hashing) for AI_MODE=mock, tests and seeded demos
+ * Deterministic offline embedding (feature hashing) for the e2e suites
  * without an API key. Exact words land in the same buckets, so a query still finds a chunk that
  * repeats them; it is not a substitute for a real model in production.
  */

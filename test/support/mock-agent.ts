@@ -1,9 +1,9 @@
 import { SupportEscalationReason } from '@prisma/client';
-import { SUPPORT_QUICK_REPLY } from '../shared/support-status';
-import type { IntentRouterService } from './intent-router';
-import type { SupportAgentReply, SupportAgentTurn } from './support-agent.service';
+import { SUPPORT_QUICK_REPLY } from 'src/modules/support/shared/support-status';
+import type { IntentRouterService } from 'src/modules/support/ai/intent-router';
+import type { SupportAgentReply, SupportAgentTurn } from 'src/modules/support/ai/support-agent.service';
 
-/** Canned answers for AI_MODE=mock: no provider call, same reply shape as the live agent. */
+/** Canned answers for the e2e suites: no provider call, same reply shape as the live agent. */
 export function mockReply(
   turn: SupportAgentTurn,
   intent: ReturnType<IntentRouterService['route']>,

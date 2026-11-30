@@ -42,7 +42,6 @@ export interface AppConfig {
   cdn: CdnConfig;
   mail: { host: string | null; port: number; secure: boolean; user?: string; password?: string; from: string };
   media: {
-    pipeline: 'ffmpeg' | 'mock';
     ffmpegPath: string;
     ffprobePath: string;
     maxUploadBytes: number;
@@ -213,7 +212,6 @@ export function loadConfig(env: Env = process.env): AppConfig {
       from: read.string('MAIL_FROM', 'AI Cinema <no-reply@aicinema.local>'),
     },
     media: {
-      pipeline: read.oneOf('MEDIA_PIPELINE', ['ffmpeg', 'mock'] as const, 'ffmpeg'),
       ffmpegPath: read.string('FFMPEG_PATH', 'ffmpeg'),
       ffprobePath: read.string('FFPROBE_PATH', 'ffprobe'),
       maxUploadBytes: read.int('MEDIA_MAX_UPLOAD_MB', 2048, 1) * MB,
@@ -274,7 +272,6 @@ export function loadConfig(env: Env = process.env): AppConfig {
 function productionRules(config: AppConfig): string[] {
   const rules: string[] = [];
   if (config.media.allowPrivateUrls) rules.push('MEDIA_ALLOW_PRIVATE_URLS must stay false in production');
-  if (config.media.pipeline === 'mock') rules.push('MEDIA_PIPELINE=mock is for tests; use ffmpeg in production');
   if (!config.redisUrl) rules.push('REDIS_URL is required in production (job queue, sweeps, watch room sockets)');
   if (config.storage.driver === 's3' && !config.playback.urlSecret) {
     rules.push('PLAYBACK_URL_SECRET is required in production with STORAGE_DRIVER=s3 (signed stream URLs)');
