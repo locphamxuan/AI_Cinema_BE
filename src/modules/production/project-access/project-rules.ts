@@ -1,8 +1,8 @@
 import { ConflictException } from '@nestjs/common';
 import { EpisodeStatus, ProjectStatus } from '@prisma/client';
 
-/** A project can still be planned and changed until it is completed or cancelled. */
-export const OPEN_PROJECT_STATUSES: ProjectStatus[] = [ProjectStatus.DRAFT, ProjectStatus.IN_PRODUCTION];
+/** A project can still be planned and changed until it is completed, stopped or cancelled. */
+export const OPEN_PROJECT_STATUSES: ProjectStatus[] = [ProjectStatus.DRAFT, ProjectStatus.IN_PRODUCTION, ProjectStatus.STOPPED];
 
 /**
  * The studio is working on the movie: deliveries, review, labels, compliance and releases happen

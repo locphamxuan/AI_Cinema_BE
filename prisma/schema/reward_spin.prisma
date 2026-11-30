@@ -1,4 +1,4 @@
-﻿/// What a reward spin can win (BR-09).
+/// What a reward spin can win (BR-09).
 enum RewardPrizeType {
   /// Bonus Coins.
   BONUS_COIN
@@ -73,4 +73,3 @@ model RewardSpin {
   @@index([userId, status])
   @@map("reward_spins")
 }
-

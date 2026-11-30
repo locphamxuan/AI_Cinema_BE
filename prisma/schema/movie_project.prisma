@@ -4,6 +4,8 @@ enum ProjectStatus {
   COMPLETED
   /// BR-56: a completed project with episodes taken down to be fixed
   UNDER_REVISION
+  /// Project stopped by Content Manager or Admin after contract signed; reason saved
+  STOPPED
   CANCELLED
 }
 
@@ -23,6 +25,10 @@ model MovieProject {
   handedOffAt     DateTime?     @map("handed_off_at") @db.Timestamptz(6)
   completedAt     DateTime?     @map("completed_at") @db.Timestamptz(6)
   cancelledAt     DateTime?     @map("cancelled_at") @db.Timestamptz(6)
+  /// Why the project was stopped (after contract signed); null if cancelled before contract.
+  stopReason      String?       @map("stop_reason") @db.Text
+  /// When the project was stopped (after contract signed).
+  stoppedAt       DateTime?     @map("stopped_at") @db.Timestamptz(6)
   /// The poster image the studio sent with its film (private object); the Reviewer downloads it and sets the movie poster.
   studioPosterKey        String?   @map("studio_poster_key") @db.VarChar(500)
   studioPosterFileName   String?   @map("studio_poster_file_name") @db.VarChar(255)

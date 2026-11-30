@@ -20,6 +20,7 @@ import {
   DELIVERY_PROJECT_STATUSES,
   OPEN_PROJECT_STATUSES,
 } from 'src/modules/production/project-access/project-rules';
+import { PublicationService } from 'src/modules/production/publishing/publication.service';
 
 const projectLink = (projectId: string) => `/projects/${projectId}`;
 
@@ -108,6 +109,78 @@ export class ProjectLifecycleService {
           projectId,
           actorId: user.id,
           payload: { managerId, previousManagerId: project.managerId, reason: reason.trim() },
+        },
+        tx,
+      );
+    });
+  }
+
+  /**
+   * Stop a project after contract signed.
+   * - If no signed contract: delegates to cancel (direct cancellation).
+   * - If signed contract: marks project as STOPPED with reason saved.
+   * - If completed: throws error (should unpublish movies instead).
+   */
+  async stop(projectId: string, reason: string, user: AuthenticatedUser): Promise<void> {
+    const role = (await this.access.oversees(user)) ? 'read' : 'manager';
+    const project = await this.access.project(projectId, user, role);
+
+    // Check if project is completed
+    if (project.status === ProjectStatus.COMPLETED || project.status === ProjectStatus.UNDER_REVISION) {
+      throw new ConflictException(
+        'Dự án đã hoàn thành. Không thể dùng chức năng dừng dự án; hãy gỡ phim khỏi nền tảng thay vào đó.',
+      );
+    }
+
+    // Check if there's a signed contract
+    const signedContract = await this.prisma.contract.findFirst({
+      where: { projectId, status: ContractStatus.SIGNED },
+      select: { id: true },
+    });
+
+    // If no signed contract, delegate to cancel (direct cancellation)
+    if (!signedContract) {
+      return this.cancel(projectId, reason, user);
+    }
+
+    // Project has signed contract: mark as STOPPED with reason
+    assertProjectStatus(project.status, OPEN_PROJECT_STATUSES, 'stop the project');
+
+    await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.movieProject.updateMany({
+        where: { id: projectId, status: { in: OPEN_PROJECT_STATUSES } },
+        data: {
+          status: ProjectStatus.STOPPED,
+          stopReason: reason.trim(),
+          stoppedAt: new Date(),
+        },
+      });
+      if (count === 0) throw changedMeanwhile('The project changed meanwhile; reload it');
+
+      // Withdraw scheduled releases
+      const withdrawn = await this.withdrawScheduledReleases(tx, projectId, reason, user.id);
+
+      // Notify studio and manager
+      const studio = await this.notifications.studioAccountIds(project.studioId, tx);
+      await this.notifications.notify(
+        [project.managerId, ...studio],
+        {
+          type: NOTIFICATION_TYPE.PROJECT_CANCELLED,
+          title: `Dự án phim "${project.movie.title}" đã bị dừng`,
+          body: reason,
+          link: projectLink(projectId),
+        },
+        tx,
+      );
+
+      await this.auditLog.record(
+        {
+          action: CONTENT_EVENT.PROJECT_CANCELLED,
+          entityType: 'MovieProject',
+          entityId: projectId,
+          projectId,
+          actorId: user.id,
+          payload: { reason, withdrawnReleases: withdrawn, stopped: true },
         },
         tx,
       );
