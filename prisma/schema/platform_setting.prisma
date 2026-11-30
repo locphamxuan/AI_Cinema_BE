@@ -3,6 +3,8 @@ model PlatformSetting {
   id                              String   @id @default("default") @db.VarChar(32)
   /// BR-03
   freeStarterEpisodeCount         Int      @default(2) @map("free_starter_episode_count")
+  /// Home of a Guest: "Phim tương tự" shows once they watched this many films (only Trending before).
+  guestSimilarAfterMovies         Int      @default(1) @map("guest_similar_after_movies")
   /// BR-45: VND value of one main Coin (revenue).
   coinRateVnd                     Int      @default(1000) @map("coin_rate_vnd")
   /// BR-47: valid Coin price of one episode; a price outside it alerts the Admin.
