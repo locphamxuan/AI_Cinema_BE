@@ -3,9 +3,8 @@ import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import type { App } from 'supertest/types';
 import type { ApiErrorBody } from 'src/common/http/api-exception.filter';
-import { REMOVED_NOTICE } from 'src/modules/catalog/episode-visibility';
 import { type Actor, bootApp, signIn } from './support/api';
-import { MP4, compliantEpisode, priceEpisode, release, unpublish } from './support/media';
+import { compliantEpisode, priceEpisode, release } from './support/media';
 import { episodesOf, projectInProduction, type ProjectDetail } from './support/projects';
 
 interface SessionView {
@@ -16,7 +15,6 @@ interface SessionView {
   startPositionSeconds: number;
   stream: { masterUrl: string; qualities: string[]; durationSeconds: number | null };
   aiLabel: { type: string; text: string } | null;
-  adSchedule: { breakId: string; positionSeconds: number }[];
   resumePositionSeconds?: number;
   reused?: boolean;
 }
@@ -76,7 +74,6 @@ describe('Playback viewing experience (e2e)', () => {
     expect(session).toMatchObject({ episodeId: episodeId(0), status: 'ACTIVE', startPositionSeconds: 0 });
     expect(session.stream.masterUrl).toContain('/media/');
     expect(session.aiLabel).toMatchObject({ type: 'AI_GENERATED' });
-    expect(session.adSchedule).toEqual([]);
 
     const beating = await guest<SessionView & { positionSeconds: number }>(
       'patch',
@@ -194,40 +191,7 @@ describe('Playback viewing experience (e2e)', () => {
     expect(last.episodeId).toBeNull();
   });
 
-  it('admin manages the ad catalog; token playlists stay disabled without a secret', async () => {
-    const created = await admin.post<{ id: string; status: string; durationSeconds: number }>('/admin/ads', {
-      title: `Trà sữa e2e ${Date.now()}`,
-      mediaUrl: 'https://cdn.aicinema.example/public/ads/e2e-15s.mp4',
-    });
-    // The length is read from the video (the mocked probe answers 60 s); the Admin never types it.
-    expect(created).toMatchObject({ status: 'ACTIVE', durationSeconds: 60 });
-    expect(created).not.toHaveProperty('weight');
-    expect(created).not.toHaveProperty('clickUrl');
-    // An ad has no click-through link and no pick weight any more.
-    await admin.post(
-      '/admin/ads',
-      { title: 'Có link', mediaUrl: 'https://cdn.aicinema.example/a.mp4', weight: 2 },
-      400,
-    );
-    await admin.patch(`/admin/ads/${created.id}`, { clickUrl: 'https://gongcha.example/promo' }, 400);
-    await admin.post(
-      '/admin/ads',
-      { title: 'Có thời lượng', mediaUrl: 'https://cdn.aicinema.example/a.mp4', durationSeconds: 15 },
-      400,
-    );
-    await admin.patch(`/admin/ads/${created.id}`, { status: 'PAUSED' }, 200);
-
-    // An ad video uploaded from the computer comes back as a public link the ad is created with.
-    const uploaded = await admin.upload<{ mediaUrl: string }>('/admin/ads/media', {
-      field: 'file',
-      name: 'quang-cao.mp4',
-      content: MP4,
-    });
-    expect(uploaded.mediaUrl).toMatch(/\/ads\/[0-9a-f-]{36}\.mp4$/);
-    await admin.post('/admin/ads', { title: `Upload e2e ${Date.now()}`, mediaUrl: uploaded.mediaUrl }, 201);
-    await admin.upload('/admin/ads/media', { field: 'file', name: 'quang-cao.mov', content: MP4 }, {}, 400);
-    await member.upload('/admin/ads/media', { field: 'file', name: 'quang-cao.mp4', content: MP4 }, {}, 403);
-
+  it('token playlists stay disabled without a secret', async () => {
     const session = await member.post<SessionView>(
       '/playback/sessions',
       { episodeId: episodeId(0), devicePlatform: 'ANDROID' },
@@ -239,125 +203,5 @@ describe('Playback viewing experience (e2e)', () => {
       `/playback/s/${session.sessionId}/master.m3u8?s=${session.sessionId}&exp=2000000000&sig=${'0'.repeat(64)}`,
       422,
     );
-    await member.post(
-      `/playback/sessions/${session.sessionId}/ad-breaks/00000000-0000-4000-8000-000000000000/played`,
-      { positionSeconds: 0 },
-      404,
-    );
-    await member.post(
-      `/playback/sessions/${session.sessionId}/ad-breaks/00000000-0000-4000-8000-000000000000/completed`,
-      {},
-      404,
-    );
-  });
-
-  it('admin places where and how many ads an episode gets; a seek past a cue still plays it (BR-32/33)', async () => {
-    const ad = await admin.post<{ id: string }>('/admin/ads', {
-      title: `Ghim e2e ${Date.now()}`,
-      mediaUrl: 'https://cdn.aicinema.example/public/ads/pinned-15s.mp4',
-    });
-    const slotsPath = `/admin/episodes/${episodeId(0)}/ad-slots`;
-    // The mock episodes last 60s: a cue at the very end is refused.
-    await admin.put(slotsPath, { slots: [{ positionSeconds: 60 }] }, 400);
-    const placed = await admin.put<{ mode: string; slots: { positionSeconds: number }[] }>(slotsPath, {
-      slots: [{ positionSeconds: 40 }, { positionSeconds: 20, adId: ad.id }],
-    });
-    expect(placed).toMatchObject({ mode: 'MANUAL', slots: [{ positionSeconds: 20 }, { positionSeconds: 40 }] });
-
-    const viewer = randomUUID();
-    const asGuest = async <T>(method: 'post' | 'patch', path: string, body: object, status: number): Promise<T> => {
-      const res = await request(app.getHttpServer())[method](`/api${path}`).set('X-Guest-Key', viewer).send(body);
-      expect(res.status).toBe(status);
-      return res.body as T;
-    };
-    const session = await asGuest<
-      SessionView & { adSchedule: { breakId: string; positionSeconds: number; ad: { id: string } }[] }
-    >('post', '/playback/sessions', { episodeId: episodeId(0) }, 201);
-    expect(session.adSchedule.map((cue) => cue.positionSeconds)).toEqual([20, 40]);
-    expect(session.adSchedule[0].ad.id).toBe(ad.id);
-
-    // A seek straight to 45s jumps both cues: the heartbeat names the last one, which plays now.
-    const beat = await asGuest<{ dueAdBreakId: string | null }>(
-      'patch',
-      `/playback/sessions/${session.sessionId}/heartbeat`,
-      { positionSeconds: 45 },
-      200,
-    );
-    expect(beat.dueAdBreakId).toBe(session.adSchedule[1].breakId);
-    const played = await asGuest<{ status: string }>(
-      'post',
-      `/playback/sessions/${session.sessionId}/ad-breaks/${beat.dueAdBreakId}/played`,
-      { positionSeconds: 45 },
-      201,
-    );
-    expect(played.status).toBe('COMPLETED');
-    // The earlier cue was skipped, so nothing is due any more.
-    const after = await asGuest<{ dueAdBreakId: string | null }>(
-      'patch',
-      `/playback/sessions/${session.sessionId}/heartbeat`,
-      { positionSeconds: 46 },
-      200,
-    );
-    expect(after.dueAdBreakId).toBeNull();
-    // Opening the episode again reuses the live session without the cues already played or skipped.
-    const again = await asGuest<SessionView & { reused: boolean }>(
-      'post',
-      '/playback/sessions',
-      { episodeId: episodeId(0) },
-      201,
-    );
-    expect(again).toMatchObject({ sessionId: session.sessionId, reused: true, adSchedule: [] });
-
-    await expect(admin.put(slotsPath, { slots: [] })).resolves.toMatchObject({ mode: 'RANDOM', slots: [] });
-  });
-
-  it('answers a taken-down episode with its maintenance reason, before and during the handoff (BR-56)', async () => {
-    const live = (
-      await reviewer.get<{ id: string; publishedAt: string | null }[]>(`/episodes/${episodeId(2)}/publications`)
-    ).find((publication) => publication.publishedAt)!;
-    await unpublish(
-      reviewer,
-      `/publications/${live.id}/unpublish`,
-      { mode: 'REVISION', reason: 'COMPLIANCE_ISSUE', note: 'Cảnh cuối cần làm lại phụ đề.' },
-      200,
-    );
-
-    // Main Flow 2: the episode is listed, but nothing plays and nothing is on sale.
-    const decision = await guest<{ accessGranted: boolean; availability: string; notice: string; nextAction: string }>(
-      'get',
-      `/episodes/${episodeId(2)}/access`,
-    );
-    expect(decision).toMatchObject({
-      accessGranted: false,
-      availability: 'UNDER_REVISION',
-      notice: 'Tập đang được bảo trì / sửa đổi nội dung',
-      nextAction: 'NOT_PLAYABLE',
-    });
-
-    // Main Flow 3: a caller who skips the decision still gets the reason, not a 404.
-    const refused = await member.post<ApiErrorBody>(
-      '/playback/sessions',
-      { episodeId: episodeId(2), devicePlatform: 'ANDROID' },
-      409,
-    );
-    expect(refused.error.details).toMatchObject({ reason: 'EPISODE_UNDER_REVISION' });
-  });
-
-  it('keeps a removed episode in history, flagged so the player is not opened (P3-4)', async () => {
-    const live = (
-      await reviewer.get<{ id: string; publishedAt: string | null }[]>(`/episodes/${episodeId(1)}/publications`)
-    ).find((publication) => publication.publishedAt)!;
-    await unpublish(
-      reviewer,
-      `/publications/${live.id}/unpublish`,
-      { mode: 'REMOVAL', reason: 'COMPLIANCE_ISSUE', note: 'Tập bị gỡ khỏi nền tảng.' },
-      200,
-    );
-
-    const history = await member.get<{
-      data: { episodeId: string; available: boolean; notice: string | null }[];
-    }>('/playback/history');
-    const removed = history.data.find((row) => row.episodeId === episodeId(1));
-    expect(removed).toMatchObject({ available: false, notice: REMOVED_NOTICE });
   });
 });

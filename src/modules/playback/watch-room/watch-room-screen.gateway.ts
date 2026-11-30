@@ -10,7 +10,7 @@ import { Namespace, Server, Socket } from 'socket.io';
 import { PrismaService } from 'src/infrastructure/prisma/prisma.service';
 import { RoomCluster } from './room-cluster';
 import { ROOM_CHANNEL, ROOM_EVENT } from './room-events';
-import { optionalUuid, roomIdOf } from './room-payload';
+import { roomIdOf } from './room-payload';
 import { isChatRejection, RoomSharedScreen } from './room-shared-screen';
 import { socketErrorOf } from './room-socket-utils';
 import { WatchRoomService } from './watch-room.service';
@@ -22,7 +22,6 @@ interface SocketData {
 /**
  * The shared screen of a watch room (BR-69, 13/11/2026), on the same `/watch` namespace as
  * WatchRoomGateway, which authenticates the socket and puts the member id in `client.data`.
- * - Ads: only the Host is served the mid-roll; the room sees the same ad and waits for the Host to skip it.
  * - Quality: the Host picks the rendition, every member's player follows.
  * - Chat: members still in the room talk beside the player (in memory, 50 latest lines).
  */
@@ -63,32 +62,6 @@ export class WatchRoomScreenGateway implements OnGatewayInit {
     if (isChatRejection(result)) return void client.emit(ROOM_EVENT.CHAT_REJECTED, { reason: result });
     this.cluster.publish({ t: 'chat', roomId: body.roomId, message: result });
     this.server.to(ROOM_CHANNEL(body.roomId)).emit(ROOM_EVENT.CHAT_MESSAGE, result);
-  }
-
-  /**
-   * The Host's ad started or ended. The ad comes from the Host's own streaming session (never from the
-   * client), so a Host cannot push an arbitrary video to the room.
-   */
-  @SubscribeMessage(ROOM_EVENT.AD_BREAK)
-  async onAdBreak(
-    @ConnectedSocket() client: Socket,
-    @MessageBody() body: { roomId: string; active: boolean; breakId?: string },
-  ): Promise<void> {
-    if (!(await this.isHost(client, body?.roomId))) return;
-    const userId = (client.data as SocketData).userId!;
-    let ad = { active: false } as Parameters<RoomSharedScreen['setAd']>[1];
-    if (!optionalUuid(body.breakId)) return void client.emit(ROOM_EVENT.ERROR, { reason: 'INVALID_PAYLOAD' });
-    if (body.active && body.breakId) {
-      const row = await this.prisma.sessionAdBreak.findFirst({
-        where: { id: body.breakId, session: { userId } },
-        select: { ad: { select: { title: true, mediaUrl: true, durationSeconds: true } } },
-      });
-      if (!row) return void client.emit(ROOM_EVENT.ERROR, { reason: 'AD_BREAK_NOT_FOUND' });
-      ad = { active: true, ...row.ad };
-    }
-    const state = this.screen.setAd(body.roomId, ad);
-    this.cluster.publish({ t: 'ad', roomId: body.roomId, ad: state });
-    this.server.to(ROOM_CHANNEL(body.roomId)).emit(ROOM_EVENT.AD_STATE, state);
   }
 
   @SubscribeMessage(ROOM_EVENT.QUALITY)

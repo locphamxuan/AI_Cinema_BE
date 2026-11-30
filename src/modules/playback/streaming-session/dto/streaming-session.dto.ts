@@ -1,5 +1,4 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { AdScheduleItemDto } from 'src/modules/playback/ad-break/dto/ad-schedule-item.dto';
 
 /** What starting (or reusing) a streaming session hands back to the player. */
 export class StreamingSessionViewDto {
@@ -52,13 +51,6 @@ export class StreamingSessionViewDto {
     description: 'Saved position for the resume-or-restart question (flow 3, step 9); absent when none',
   })
   resumePositionSeconds?: number;
-
-  @ApiProperty({
-    type: AdScheduleItemDto,
-    isArray: true,
-    description: 'Mid-roll cues (flow 3, step 13); empty for ad-free plans, short episodes or no valid ad',
-  })
-  adSchedule: AdScheduleItemDto[];
 
   @ApiPropertyOptional({ example: true, description: 'The same tap sent twice reused the live session' })
   reused?: boolean;

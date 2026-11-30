@@ -49,7 +49,7 @@ export async function openSessionRow(
   // F-2: the device count, the live-session lookup and the insert serialize on a
   // per-owner advisory lock. The lock releases with the transaction, so a second
   // concurrent tap always sees the first tap's row and reuses it instead of
-  // doubling the session (and its ad-break schedule).
+  // doubling the session.
   const ownerKey = userId ? `member:${userId}` : `guest:${guestKey}`;
   try {
     return await deps.prisma.$transaction(async (tx) => {

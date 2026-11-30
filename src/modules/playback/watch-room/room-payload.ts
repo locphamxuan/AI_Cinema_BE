@@ -44,8 +44,3 @@ export function inviteOf(body: unknown, userId: string): { roomId: string; frien
   if (!roomId || !uuid(friendId) || friendId === userId) return null;
   return { roomId, friendId };
 }
-
-/** An optional ad break id of AD_BREAK: absent, or a UUID. */
-export function optionalUuid(value: unknown): value is string | undefined {
-  return value === undefined || uuid(value);
-}
