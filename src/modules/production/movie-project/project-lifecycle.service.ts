@@ -20,7 +20,6 @@ import {
   DELIVERY_PROJECT_STATUSES,
   OPEN_PROJECT_STATUSES,
 } from 'src/modules/production/project-access/project-rules';
-import { PublicationService } from 'src/modules/production/publishing/publication.service';
 
 const projectLink = (projectId: string) => `/projects/${projectId}`;
 
@@ -143,7 +142,7 @@ export class ProjectLifecycleService {
       return this.cancel(projectId, reason, user);
     }
 
-    // Project has signed contract: mark as STOPPED with reason
+    // Project has a signed contract: mark it STOPPED with the reason (a stopped project is no longer open).
     assertProjectStatus(project.status, OPEN_PROJECT_STATUSES, 'stop the project');
 
     await this.prisma.$transaction(async (tx) => {
@@ -175,12 +174,12 @@ export class ProjectLifecycleService {
 
       await this.auditLog.record(
         {
-          action: CONTENT_EVENT.PROJECT_CANCELLED,
+          action: CONTENT_EVENT.PROJECT_STOPPED,
           entityType: 'MovieProject',
           entityId: projectId,
           projectId,
           actorId: user.id,
-          payload: { reason, withdrawnReleases: withdrawn, stopped: true },
+          payload: { reason, withdrawnReleases: withdrawn },
         },
         tx,
       );
