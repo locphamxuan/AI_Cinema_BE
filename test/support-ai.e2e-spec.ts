@@ -350,6 +350,6 @@ describe('permissions (§5.2 #12)', () => {
     expect(Array.isArray(queue.data)).toBe(true);
 
     const health = await admin.get<Row & { mode: string }>('/admin/support/ai/health');
-    expect(health.mode).toBe('mock');
+    expect(health.mode).toBe('live');
   });
 });
