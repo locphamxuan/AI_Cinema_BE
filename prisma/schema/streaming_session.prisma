@@ -61,11 +61,10 @@ model StreamingSession {
   /// Same key + same owner + same episode replays the first session instead of opening a new one.
   idempotencyKey       String?                @unique @map("idempotency_key") @db.VarChar(100)
 
-  user       User?            @relation(fields: [userId], references: [id], onDelete: Cascade)
-  device     UserDevice?      @relation(fields: [deviceId], references: [id], onDelete: SetNull)
-  episode    Episode          @relation(fields: [episodeId], references: [id], onDelete: Cascade)
-  mediaAsset MediaAsset       @relation(fields: [mediaAssetId], references: [id], onDelete: Restrict)
-  adBreaks   SessionAdBreak[]
+  user       User?       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  device     UserDevice? @relation(fields: [deviceId], references: [id], onDelete: SetNull)
+  episode    Episode     @relation(fields: [episodeId], references: [id], onDelete: Cascade)
+  mediaAsset MediaAsset  @relation(fields: [mediaAssetId], references: [id], onDelete: Restrict)
 
   @@index([userId, status])
   @@index([guestKey])
