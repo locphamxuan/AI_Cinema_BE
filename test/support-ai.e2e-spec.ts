@@ -1,10 +1,10 @@
-// Support E2E in AI_MODE=mock (TODO §5.2).
+// Support E2E in offline AI (test-doubles.ts) (TODO §5.2).
 //
 // Why a separate file from support-ai-disabled.e2e-spec.ts: the app config is read while the
 // Nest module is compiled, so each AI mode gets its own suite process.
 pressMockEnv();
 function pressMockEnv() {
-  process.env.AI_MODE = 'mock';
+  process.env.AI_MODE = 'live';
 }
 
 import { INestApplication } from '@nestjs/common';
@@ -85,7 +85,7 @@ afterAll(async () => {
 
 let caseId: string;
 
-describe('AI Customer Support E2E (AI_MODE=mock)', () => {
+describe('AI Customer Support E2E (offline AI (test-doubles.ts))', () => {
   it('member opens a case and a second start reuses the same open case (#1)', async () => {
     const first = await member.post<ConversationRow>('/support/conversations');
     expect(first.status).toBe(SupportStatus.AI_HANDLING);
@@ -350,6 +350,6 @@ describe('permissions (§5.2 #12)', () => {
     expect(Array.isArray(queue.data)).toBe(true);
 
     const health = await admin.get<Row & { mode: string }>('/admin/support/ai/health');
-    expect(health.mode).toBe('mock');
+    expect(health.mode).toBe('live');
   });
 });

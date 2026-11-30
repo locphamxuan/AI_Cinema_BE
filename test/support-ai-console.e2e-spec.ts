@@ -1,8 +1,8 @@
-// Admin AI console E2E (AI_MODE=mock, 2026-11-14): delete a KB article for good, test the chatbot in the
+// Admin AI console E2E (offline AI (test-doubles.ts), 2026-11-14): delete a KB article for good, test the chatbot in the
 // playground, and rate the answers it gave members.
 pressMockEnv();
 function pressMockEnv() {
-  process.env.AI_MODE = 'mock';
+  process.env.AI_MODE = 'live';
 }
 
 import { INestApplication } from '@nestjs/common';

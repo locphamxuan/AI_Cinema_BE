@@ -56,9 +56,9 @@ describe('loadConfig', () => {
     );
   });
 
-  it('refuses to start production without Redis, with the mock pipeline or with unsigned S3 streams', () => {
+  it('refuses to start production without Redis or with unsigned S3 streams', () => {
     const production = { ...base, NODE_ENV: 'production', JWT_SECRET: 'x'.repeat(48) };
-    expect(() => loadConfig({ ...production, MEDIA_PIPELINE: 'mock' })).toThrow(/MEDIA_PIPELINE=mock[\s\S]*REDIS_URL/);
+    expect(() => loadConfig(production)).toThrow(/REDIS_URL/);
     const s3 = {
       STORAGE_DRIVER: 's3',
       S3_BUCKET: 'b',
