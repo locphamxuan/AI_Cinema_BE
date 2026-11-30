@@ -2,7 +2,7 @@ import { Module } from '@nestjs/common';
 import { APP_CONFIG, type AppConfig } from 'src/config/app-config';
 import { FfmpegMediaProcessor, MediaProcessor, MockMediaProcessor } from './media-processor';
 
-/** FFmpeg (or its test stand-in): shared by episode ingest and by ad videos, whose length it reads. */
+/** FFmpeg (or its test stand-in): used by episode ingest. */
 @Module({
   providers: [
     {

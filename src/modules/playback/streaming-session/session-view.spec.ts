@@ -42,9 +42,7 @@ describe('session-view', () => {
       positionSeconds: 42,
       totalWatchedSeconds: 30,
       completed: false,
-      dueAdBreakId: null,
     });
-    expect(sessionState(row, true, 'b1').dueAdBreakId).toBe('b1');
   });
 
   it('only adds the reused, idempotent and resume flags when they apply', () => {
@@ -72,7 +70,6 @@ describe('session-view', () => {
       stream: { masterUrl: 'https://api/master.m3u8', qualities: ['720p'], durationSeconds: 600 },
       subtitles: [{ language: 'vi', url: 'https://x/vi.vtt', isDefault: true }],
       aiLabel: { text: 'AI' },
-      adSchedule: [],
     });
 
     const replay = sessionView(session, verified, 'u', { reused: true, idempotent: true, resumePositionSeconds: 90 });

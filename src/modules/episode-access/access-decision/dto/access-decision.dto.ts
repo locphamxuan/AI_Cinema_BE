@@ -71,15 +71,15 @@ export class AccessDecisionDto {
   required: AccessRequired;
 
   /**
-   * @deprecated The raw origin URL plays without Main Flow 3 — no ads, stream limit or progress.
-   * Players move to POST /playback/sessions (signed stream URL, ad schedule, heartbeat); this field
+   * @deprecated The raw origin URL plays without Main Flow 3 — no stream limit or progress.
+   * Players move to POST /playback/sessions (signed stream URL, heartbeat); this field
    * goes once the web and mobile clients have switched.
    */
   @ApiPropertyOptional({
     example: 'https://cdn.example.com/public/episodes/1/master.m3u8',
     deprecated: true,
     description:
-      'Deprecated: open POST /playback/sessions instead, which applies ads, the stream limit and progress. Only present when access is granted.',
+      'Deprecated: open POST /playback/sessions instead, which applies the stream limit and progress. Only present when access is granted.',
   })
   streamUrl?: string;
 

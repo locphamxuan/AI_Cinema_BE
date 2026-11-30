@@ -21,8 +21,7 @@ const ROLLUP_COLUMNS = {
  * The expiry sweep closes timed-out sessions but never deletes them, so without this job
  * streaming_sessions only grows — guest rows above all, and none of them serve anything
  * once viewing has moved on (resume history lives in watch_progress). Once a finished
- * session is `playback.sessionRetentionDays` old, its row is deleted; the session_ad_breaks
- * rows follow through ON DELETE CASCADE.
+ * session is `playback.sessionRetentionDays` old, its row is deleted.
  *
  * Revenue sharing and analytics read watch time, so each page is first added to
  * episode_watch_stats (per episode and Vietnam day the session started) in the same

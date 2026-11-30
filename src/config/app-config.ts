@@ -98,7 +98,7 @@ export interface AppConfig {
     urlTtlSeconds: number;
     /**
      * MF-3 retention: a session that ended more than this many days ago is deleted by the
-     * retention sweep, and its ad-break rows cascade with it. 0 keeps every row forever;
+     * retention sweep. 0 keeps every row forever;
      * keep the window longer than any report that reads session rows.
      */
     sessionRetentionDays: number;

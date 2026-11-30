@@ -10,9 +10,8 @@ export const ROOM_EVENT = {
   INVITE: 'ROOM_INVITE',
   LEAVE: 'ROOM_LEAVE',
   VOTE_HOST: 'ROOM_VOTE_HOST',
-  // Shared screen (13/11/2026): chat, the Host's ad, the Host's quality, and the catch-up snapshot.
+  // Shared screen (13/11/2026): chat, the Host's quality, and the catch-up snapshot.
   CHAT: 'ROOM_CHAT',
-  AD_BREAK: 'ROOM_AD_BREAK',
   QUALITY: 'ROOM_QUALITY',
   SCREEN_STATE: 'ROOM_SCREEN_STATE',
   // Server → clients
@@ -37,7 +36,6 @@ export const ROOM_EVENT = {
   LAST_ONE_LEFT: 'ROOM_LAST_ONE_LEFT',
   CHAT_MESSAGE: 'ROOM_CHAT_MESSAGE',
   CHAT_REJECTED: 'ROOM_CHAT_REJECTED',
-  AD_STATE: 'ROOM_AD_STATE',
   QUALITY_CHANGED: 'ROOM_QUALITY_CHANGED',
   SCREEN: 'ROOM_SCREEN',
   ERROR: 'ROOM_ERROR',

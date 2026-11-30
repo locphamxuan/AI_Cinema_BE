@@ -1,8 +1,7 @@
 /**
  * Shared-screen state of a watch room (BR-69, 13/11/2026): the room watches one screen, the Host's.
- * The Host's mid-roll ad is shown to everyone until the Host skips it, the Host picks the stream
- * quality for the whole room, and the members chat beside the player. Kept in memory: a room lives
- * for one viewing, so its chat and screen state go with it.
+ * The Host picks the stream quality for the whole room, and the members chat beside the player.
+ * Kept in memory: a room lives for one viewing, so its chat and screen state go with it.
  */
 
 export const CHAT_HISTORY_LIMIT = 50;
@@ -24,18 +23,8 @@ export interface RoomChatMessage {
   sentAt: number;
 }
 
-/** The ad the Host is watching, mirrored to every member (who cannot skip it). */
-export interface RoomAdState {
-  active: boolean;
-  title?: string;
-  mediaUrl?: string;
-  durationSeconds?: number;
-  startedAt?: number;
-}
-
 export interface RoomScreen {
   quality: string;
-  ad: RoomAdState;
   chat: RoomChatMessage[];
 }
 
@@ -50,12 +39,10 @@ export class RoomSharedScreen {
   private readonly rooms = new Map<string, RoomRecord>();
   private seq = 0;
 
-  /** What a member who just joined needs to catch up: quality, the running ad, the chat so far. */
+  /** What a member who just joined needs to catch up: quality and the chat so far. */
   snapshot(roomId: string): RoomScreen {
     const room = this.rooms.get(roomId);
-    return room
-      ? { quality: room.quality, ad: room.ad, chat: [...room.chat] }
-      : { quality: 'auto', ad: { active: false }, chat: [] };
+    return room ? { quality: room.quality, chat: [...room.chat] } : { quality: 'auto', chat: [] };
   }
 
   /** Validates and stores a chat line; answers the stored message or why it was refused. */
@@ -84,21 +71,6 @@ export class RoomSharedScreen {
     room.chat = [...room.chat, message].slice(-CHAT_HISTORY_LIMIT);
   }
 
-  /** The Host's ad started (with what everyone shows) or ended. */
-  setAd(roomId: string, ad: RoomAdState, now = Date.now()): RoomAdState {
-    const next: RoomAdState = ad.active
-      ? {
-          active: true,
-          title: ad.title?.slice(0, 200),
-          mediaUrl: ad.mediaUrl,
-          durationSeconds: ad.durationSeconds,
-          startedAt: now,
-        }
-      : { active: false };
-    this.touch(roomId, now).ad = next;
-    return next;
-  }
-
   /** The Host's quality choice; null when the value is not a known rendition name. */
   setQuality(roomId: string, quality: unknown, now = Date.now()): string | null {
     if (typeof quality !== 'string' || !QUALITY_PATTERN.test(quality)) return null;
@@ -114,7 +86,7 @@ export class RoomSharedScreen {
     for (const [id, room] of this.rooms) if (now - room.touchedAt > ROOM_STATE_TTL_MS) this.rooms.delete(id);
     let room = this.rooms.get(roomId);
     if (!room) {
-      room = { quality: 'auto', ad: { active: false }, chat: [], touchedAt: now, bursts: new Map() };
+      room = { quality: 'auto', chat: [], touchedAt: now, bursts: new Map() };
       this.rooms.set(roomId, room);
     }
     room.touchedAt = now;

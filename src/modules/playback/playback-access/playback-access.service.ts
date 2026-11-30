@@ -47,7 +47,7 @@ export class PlaybackAccessService {
 
   /**
    * P4-5: the one plan read behind a POST /sessions. The caller takes this snapshot and
-   * hands the same object to verify(), the device check and ad scheduling, so a paid
+   * hands the same object to verify() and the device check, so a paid
    * session checks the subscription once instead of once per consumer.
    */
   async runningPlanOf(userId: string): Promise<RunningPlanSnapshot | null> {

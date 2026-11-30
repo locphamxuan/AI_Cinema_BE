@@ -4,7 +4,7 @@ import { sessionHarness } from './streaming-session.test-harness';
 import { MAX_WATCH_CREDIT_SECONDS, PROGRESS_WRITE_INTERVAL_MS } from './watch-pacing';
 
 describe('StreamingSessionService.create', () => {
-  const { service, prisma, tx, access, devices, progress, ads, audit, runningPlan, reset } = sessionHarness();
+  const { service, prisma, tx, access, devices, progress, audit, runningPlan, reset } = sessionHarness();
   beforeEach(reset);
 
   it('opens a member session after access and device checks (step 11)', async () => {
@@ -50,7 +50,6 @@ describe('StreamingSessionService.create', () => {
     expect(access.verify).toHaveBeenCalledWith('ep-1', undefined, null);
     expect(devices.check).not.toHaveBeenCalled();
     expect(devices.register).not.toHaveBeenCalled();
-    expect(ads.scheduleFor).toHaveBeenCalledWith('sess-1', { episodeId: 'ep-1', adFree: false, durationSeconds: 600 });
     expect(view).toMatchObject({ sessionId: 'sess-1' });
   });
 
@@ -75,25 +74,14 @@ describe('StreamingSessionService.create', () => {
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
-  it('hands the same plan snapshot to access, devices and ads (P4-5)', async () => {
+  it('hands the same plan snapshot to access and devices (P4-5)', async () => {
     await service.create({ episodeId: 'ep-1', userId: 'u-1' });
     expect(access.runningPlanOf).toHaveBeenCalledTimes(1);
     expect(access.verify).toHaveBeenCalledWith('ep-1', 'u-1', runningPlan);
     expect(devices.check).toHaveBeenCalledWith('u-1', runningPlan, tx, 'dev-1');
-    expect(ads.scheduleFor).toHaveBeenCalledWith('sess-1', { episodeId: 'ep-1', adFree: true, durationSeconds: 600 });
   });
 
-  it('never shows ads on a running plan, whatever its features say (BR-04)', async () => {
-    access.runningPlanOf.mockResolvedValue({ code: 'MONTHLY', features: {} });
-    await service.create({ episodeId: 'ep-1', userId: 'u-1' });
-    expect(ads.scheduleFor).toHaveBeenLastCalledWith('sess-1', {
-      episodeId: 'ep-1',
-      adFree: true,
-      durationSeconds: 600,
-    });
-  });
-
-  it("applies the Free plan's limits and ads to a member with no running plan (BR-34)", async () => {
+  it("applies the Free plan's limits to a member with no running plan (BR-34)", async () => {
     const freePlan = { code: 'free', features: { maxConcurrentStreams: 1 } };
     access.runningPlanOf.mockResolvedValue(null);
     access.freePlanOf.mockResolvedValue(freePlan);
@@ -103,8 +91,6 @@ describe('StreamingSessionService.create', () => {
     // Access still sees "no plan"; only the limits come from the Free plan.
     expect(access.verify).toHaveBeenCalledWith('ep-1', 'u-1', null);
     expect(devices.check).toHaveBeenCalledWith('u-1', freePlan, tx, 'dev-1');
-    // No running plan means ads, even if the Free plan was set up as ad-free.
-    expect(ads.scheduleFor).toHaveBeenCalledWith('sess-1', { episodeId: 'ep-1', adFree: false, durationSeconds: 600 });
   });
 
   it('reuses the live session on a double tap instead of opening a second row', async () => {
@@ -236,13 +222,6 @@ describe('StreamingSessionService.create', () => {
         await service.stop('sess-1', { userId: 'u-1' }, { positionSeconds: 360 });
         expect(updateData()).toMatchObject({ totalWatchedSeconds: { increment: 10 } });
       });
-    });
-
-    it('heartbeat tells the player which passed ad break to play now (BR-33)', async () => {
-      ads.dueBreakOf.mockResolvedValueOnce('br-460');
-      const state = await service.heartbeat('sess-1', { userId: 'u-1' }, { positionSeconds: 500 });
-      expect(ads.dueBreakOf).toHaveBeenCalledWith('sess-1', 500);
-      expect(state).toMatchObject({ dueAdBreakId: 'br-460' });
     });
 
     it('heartbeat inside the write window only touches the session row', async () => {

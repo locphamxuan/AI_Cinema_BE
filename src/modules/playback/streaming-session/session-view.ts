@@ -1,7 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import type { StreamingSession, StreamingSessionStatus } from '@prisma/client';
 import type { SessionStateViewDto } from 'src/modules/playback/watch-progress/dto/session-state.view.dto';
-import type { AdScheduleItem } from '../ad-break/ad-break.service';
 import type { DeviceIdentity } from '../playback-access/device-eligibility.port';
 import type { VerifiedPlayback } from '../playback-access/playback-access.service';
 import type { StreamingSessionViewDto } from './dto/streaming-session.dto';
@@ -50,11 +49,7 @@ export function assertCreateSessionInput(input: Pick<CreateSessionInput, 'userId
 }
 
 /** The state a heartbeat, stop or complete call answers with. */
-export function sessionState(
-  session: StreamingSession,
-  completed: boolean,
-  dueAdBreakId: string | null = null,
-): SessionStateViewDto {
+export function sessionState(session: StreamingSession, completed: boolean): SessionStateViewDto {
   return {
     sessionId: session.id,
     episodeId: session.episodeId,
@@ -62,7 +57,6 @@ export function sessionState(
     positionSeconds: session.lastPositionSeconds,
     totalWatchedSeconds: session.totalWatchedSeconds,
     completed,
-    dueAdBreakId,
   };
 }
 
@@ -74,11 +68,10 @@ export function sessionView(
   extra: {
     reused: boolean;
     resumePositionSeconds?: number | null;
-    adSchedule?: AdScheduleItem[];
     idempotent?: boolean;
   },
 ): StreamingSessionViewDto {
-  const { reused, resumePositionSeconds = null, adSchedule = [], idempotent = false } = extra;
+  const { reused, resumePositionSeconds = null, idempotent = false } = extra;
   return {
     sessionId: session.id,
     episodeId: verified.episodeId,
@@ -98,7 +91,6 @@ export function sessionView(
       isDefault: subtitle.isDefault,
     })),
     aiLabel: verified.aiLabel,
-    adSchedule,
     ...(reused ? { reused: true } : {}),
     ...(idempotent ? { idempotent: true } : {}),
     ...(resumePositionSeconds !== null ? { resumePositionSeconds } : {}),
