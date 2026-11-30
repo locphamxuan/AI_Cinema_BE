@@ -1,10 +1,10 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+﻿import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { RewardPrizeType } from '@prisma/client';
 import { IsBoolean, IsEnum, IsInt, IsOptional, IsString, Length, Max, Min, ValidateIf } from 'class-validator';
 import { Trim } from 'src/common/validation/trim';
 import { MAX_REWARD_BONUS_COINS } from '../../daily-reward/reward-ladder';
 
-/** One slot of the reward wheel (BR-09): bonus Coins or days of the monthly plan, with its chance. */
+/** One slot of the reward wheel (BR-09): bonus Coins, with its chance. */
 export class CreateRewardPrizeRequestDto {
   @ApiProperty({ example: 'bonus_50', description: 'Short key of the prize, unique; the back office makes it up' })
   @Trim()
@@ -12,7 +12,7 @@ export class CreateRewardPrizeRequestDto {
   @Length(3, 50)
   code: string;
 
-  @ApiProperty({ example: '50 Coin thưởng' })
+  @ApiProperty({ example: '50 Coin thÆ°á»Ÿng' })
   @Trim()
   @IsString()
   @Length(1, 255)

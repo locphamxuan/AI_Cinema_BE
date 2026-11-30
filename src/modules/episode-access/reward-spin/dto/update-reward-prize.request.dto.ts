@@ -1,11 +1,11 @@
-import { ApiPropertyOptional } from '@nestjs/swagger';
+﻿import { ApiPropertyOptional } from '@nestjs/swagger';
 import { IsBoolean, IsInt, IsOptional, IsString, Length, Max, Min } from 'class-validator';
 import { Trim } from 'src/common/validation/trim';
 import { MAX_REWARD_BONUS_COINS } from '../../daily-reward/reward-ladder';
 
 /** Edits a prize; its type stays, so the amount edited must be the one that type uses. */
 export class UpdateRewardPrizeRequestDto {
-  @ApiPropertyOptional({ example: '80 Coin thưởng' })
+  @ApiPropertyOptional({ example: '80 Coin thÆ°á»Ÿng' })
   @Trim()
   @IsString()
   @Length(1, 255)

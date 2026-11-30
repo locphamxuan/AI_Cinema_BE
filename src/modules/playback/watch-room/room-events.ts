@@ -1,10 +1,10 @@
-/**
+﻿/**
  * Watch Party wire protocol (BR-69): every WebSocket event the room gateway sends or receives,
  * plus the limits the edge-case review of 2026-11-11 fixed. Keeping them here lets the service,
  * the gateway and the tests speak the same names.
  */
 export const ROOM_EVENT = {
-  // Client → server
+  // Client â†’ server
   JOIN: 'ROOM_JOIN',
   PLAYBACK: 'ROOM_PLAYBACK',
   INVITE: 'ROOM_INVITE',
@@ -14,7 +14,7 @@ export const ROOM_EVENT = {
   CHAT: 'ROOM_CHAT',
   QUALITY: 'ROOM_QUALITY',
   SCREEN_STATE: 'ROOM_SCREEN_STATE',
-  // Server → clients
+  // Server â†’ clients
   JOINED: 'ROOM_JOINED',
   PARTICIPANT_JOINED: 'ROOM_PARTICIPANT_JOINED',
   PARTICIPANT_LEFT: 'ROOM_PARTICIPANT_LEFT',
@@ -53,7 +53,7 @@ export const ROOM_TERMINATED_REASON = {
 export const SESSION_REPLACED_REASON = 'JOINED_FROM_ANOTHER_DEVICE';
 
 /** Room capacity: a student watch party of family and friends, never a broadcast (edge 4.2). */
-export const ROOM_CAPACITY = 8;
+export const ROOM_CAPACITY = 4;
 
 /** Join-by-code brute force (edge 4.1): 5 wrong codes in 10 minutes lock the caller out 15 minutes. */
 export const CODE_GUESS_LIMIT = 5;
