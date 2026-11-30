@@ -29,7 +29,7 @@ export class CreateMembershipPlanRequestDto {
   @Length(1, 255)
   name: string;
 
-  @ApiPropertyOptional({ example: 'Xem mọi tập, không quảng cáo' })
+  @ApiPropertyOptional({ example: 'Xem mọi tập, chất lượng 1080p' })
   @IsString()
   @MaxLength(1000)
   @IsOptional()
