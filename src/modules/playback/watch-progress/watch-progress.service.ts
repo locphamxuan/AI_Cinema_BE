@@ -102,9 +102,10 @@ export class WatchProgressService {
   }
 
   private async applyUpdate(
-    existing: { id: string; completed: boolean; completedAt: Date | null },
+    existing: { id: string; completed: boolean; completedAt: Date | null; rewatchCount: number },
     input: ProgressSaveInput,
   ): Promise<void> {
+    const rewatched = existing.completed && input.completed;
     await this.prisma.watchProgress.update({
       where: { id: existing.id },
       data: {
@@ -114,6 +115,7 @@ export class WatchProgressService {
         completed: existing.completed || input.completed,
         completedAt: existing.completedAt ?? (input.completed ? input.at : null),
         lastWatchedAt: input.at,
+        rewatchCount: rewatched ? { increment: 1 } : (existing.rewatchCount ?? 0),
       },
     });
   }

@@ -16,6 +16,9 @@ export class RecommendationResponseDto {
   @ApiProperty({ example: 0.87, description: 'Hybrid score, 0..1' })
   score: number;
 
+  @ApiPropertyOptional({ enum: ['FREE', 'PREMIUM'], description: 'Content access classification for Home Feed' })
+  accessType?: string;
+
   @ApiProperty({ enum: ['hybrid', 'trending', 'similar', 'after'] })
   source: string;
 
@@ -27,7 +30,7 @@ export class RecommendationResponseDto {
   }
 
   static from(
-    movie: { id: string; title: string; ageRating: string | null; posterUrl?: string | null },
+    movie: { id: string; title: string; ageRating: string | null; posterUrl?: string | null; accessType?: string },
     score: number,
     source: string,
     reason: string | null = null,
@@ -37,6 +40,7 @@ export class RecommendationResponseDto {
       title: movie.title,
       ageRating: movie.ageRating,
       posterUrl: movie.posterUrl ?? null,
+      accessType: movie.accessType,
       score: Math.round(score * 1000) / 1000,
       source,
       reason,

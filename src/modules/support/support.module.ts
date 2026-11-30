@@ -14,7 +14,7 @@ import { IntentRouterService } from './ai/intent-router';
 import { PromptBuilderService } from './ai/prompt-builder';
 import { SummaryService } from './ai/summary.service';
 import { ActivityTools } from './ai/tools/activity-tools';
-import { RecommendationModule } from 'src/modules/playback/recommendation/recommendation.module';
+import { RecommendationModule } from 'src/modules/recommendation/recommendation.module';
 import { DailyRewardModule } from 'src/modules/episode-access/daily-reward/daily-reward.module';
 import { HandoffSummaryAiService } from './ai/handoff-summary-ai.service';
 import { SupportTools } from './ai/tools/support-tools.service';

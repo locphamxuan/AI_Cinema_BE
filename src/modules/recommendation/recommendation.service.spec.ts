@@ -1,5 +1,5 @@
 import { RecommendationService } from './recommendation.service';
-import { RecommendationResponseDto } from './recommendation-response.dto';
+import { RecommendationResponseDto } from './dto/recommendation.response.dto';
 
 describe('RecommendationService', () => {
   const prisma = {
@@ -10,15 +10,22 @@ describe('RecommendationService', () => {
     movie: { findMany: jest.fn(), findFirst: jest.fn() },
     $queryRaw: jest.fn(),
   };
+  const viewingHistory = {
+    listForTaste: jest.fn(),
+    latestUpdatedAt: jest.fn(),
+  };
+  const userPreferences = {
+    getGenrePreferences: jest.fn(),
+  };
   /** A fresh service per test: results are cached 6 h per member. */
-  const newService = () => new RecommendationService(prisma as never);
+  const newService = () =>
+    new RecommendationService(prisma as never, viewingHistory as never, userPreferences as never);
 
   const movie = (overrides: Record<string, unknown> = {}) => ({
     id: 'm1',
     title: 'The Last Starlight',
     ageRating: 'P',
     posterUrl: null,
-    country: 'VN',
     releaseYear: 2025,
     genres: [{ genre: { name: 'Drama' } }],
     ...overrides,
@@ -29,9 +36,10 @@ describe('RecommendationService', () => {
     prisma.$queryRaw.mockResolvedValue([]);
     prisma.movieLike.groupBy.mockResolvedValue([]);
     prisma.movieLike.findMany.mockResolvedValue([]);
-    prisma.watchProgress.findMany.mockResolvedValue([]);
+    viewingHistory.listForTaste.mockResolvedValue([]);
     prisma.movieLike.count.mockResolvedValue(0);
-    prisma.watchProgress.findFirst.mockResolvedValue(null);
+    viewingHistory.latestUpdatedAt.mockResolvedValue(null);
+    userPreferences.getGenrePreferences.mockResolvedValue([]);
     prisma.savedMovie.findMany.mockResolvedValue([]);
     prisma.savedMovie.count.mockResolvedValue(0);
   });
@@ -80,20 +88,20 @@ describe('RecommendationService', () => {
   it('scores the genres and the country the member actually watches (BR-68)', async () => {
     prisma.user.findUnique.mockResolvedValue({ dateOfBirth: new Date('1990-01-01') });
     // The member watched a Vietnamese Drama; m-drama matches both, m-comedy neither.
-    prisma.watchProgress.findMany.mockResolvedValue([
+    viewingHistory.listForTaste.mockResolvedValue([
       {
         positionSeconds: 600,
         durationSeconds: 600,
         completed: true,
         episode: {
           targetDurationSeconds: 600,
-          movie: { id: 'seen', country: 'VN', genres: [{ genre: { name: 'Drama' } }] },
+          movie: { id: 'seen', genres: [{ genre: { name: 'Drama' } }] },
         },
       },
     ]);
     prisma.movie.findMany.mockResolvedValue([
-      movie({ id: 'm-drama', country: 'VN', genres: [{ genre: { name: 'Drama' } }] }),
-      movie({ id: 'm-comedy', country: 'KR', genres: [{ genre: { name: 'Comedy' } }] }),
+      movie({ id: 'm-drama', genres: [{ genre: { name: 'Drama' } }] }),
+      movie({ id: 'm-comedy', genres: [{ genre: { name: 'Comedy' } }] }),
     ]);
 
     const res = await newService().forYou('u1');
@@ -103,7 +111,7 @@ describe('RecommendationService', () => {
 
   it('never recommends what the member already watched or liked', async () => {
     prisma.user.findUnique.mockResolvedValue({ dateOfBirth: new Date('1990-01-01') });
-    prisma.movieLike.findMany.mockResolvedValue([{ movie: { id: 'm1', country: null, genres: [] } }]);
+    prisma.movieLike.findMany.mockResolvedValue([{ movie: { id: 'm1', genres: [] } }]);
     prisma.movie.findMany.mockResolvedValue([movie({ id: 'm1' }), movie({ id: 'm2' })]);
 
     const res = await newService().forYou('u1');
@@ -159,13 +167,11 @@ describe('RecommendationService', () => {
 
   it('reads saved movies as taste and never suggests them again', async () => {
     prisma.user.findUnique.mockResolvedValue({ dateOfBirth: new Date('1990-01-01') });
-    prisma.savedMovie.findMany.mockResolvedValue([
-      { movie: { id: 'saved', country: 'KR', genres: [{ genre: { name: 'Horror' } }] } },
-    ]);
+    prisma.savedMovie.findMany.mockResolvedValue([{ movie: { id: 'saved', genres: [{ genre: { name: 'Horror' } }] } }]);
     prisma.movie.findMany.mockResolvedValue([
-      movie({ id: 'saved', genres: [{ genre: { name: 'Horror' } }], country: 'KR' }),
-      movie({ id: 'horror', genres: [{ genre: { name: 'Horror' } }], country: 'US' }),
-      movie({ id: 'drama', genres: [{ genre: { name: 'Drama' } }], country: 'US' }),
+      movie({ id: 'saved', genres: [{ genre: { name: 'Horror' } }] }),
+      movie({ id: 'horror', genres: [{ genre: { name: 'Horror' } }] }),
+      movie({ id: 'drama', genres: [{ genre: { name: 'Drama' } }] }),
     ]);
     const res = await newService().forYou('u1');
     expect(res.map((r) => r.movieId)).toEqual(['horror', 'drama']);
@@ -198,24 +204,19 @@ describe('RecommendationService', () => {
     prisma.movie.findFirst.mockResolvedValue({
       id: 't',
       title: 'Phim A',
-      country: 'VN',
       genres: [{ genre: { name: 'Drama' } }],
     });
     prisma.movie.findMany.mockResolvedValue([
       movie({
         id: 'drama-action',
         genres: [{ genre: { name: 'Drama' } }, { genre: { name: 'Action' } }],
-        country: 'US',
       }),
       movie({
         id: 'drama-romance',
         genres: [{ genre: { name: 'Drama' } }, { genre: { name: 'Romance' } }],
-        country: 'US',
       }),
     ]);
-    const likes = (genre: string) => [
-      { movie: { id: `liked-${genre}`, country: null, genres: [{ genre: { name: genre } }] } },
-    ];
+    const likes = (genre: string) => [{ movie: { id: `liked-${genre}`, genres: [{ genre: { name: genre } }] } }];
     const service = newService();
     prisma.movieLike.findMany.mockResolvedValueOnce(likes('Action'));
     const actionFan = await service.after('t', 'u-action');
@@ -227,10 +228,8 @@ describe('RecommendationService', () => {
 
   it('explains a suggestion by the genre the member watches most', async () => {
     prisma.user.findUnique.mockResolvedValue({ dateOfBirth: new Date('1990-01-01') });
-    prisma.movieLike.findMany.mockResolvedValue([
-      { movie: { id: 'seen', country: 'KR', genres: [{ genre: { name: 'Drama' } }] } },
-    ]);
-    prisma.movie.findMany.mockResolvedValue([movie(), movie({ id: 'm2', genres: [], country: 'US' })]);
+    prisma.movieLike.findMany.mockResolvedValue([{ movie: { id: 'seen', genres: [{ genre: { name: 'Drama' } }] } }]);
+    prisma.movie.findMany.mockResolvedValue([movie(), movie({ id: 'm2', genres: [] })]);
     const [first, second] = await newService().forYou('u1');
     expect(first.reason).toBe('Hợp gu Drama bạn hay xem hết');
     expect(second.reason).toBe('Đang thịnh hành trên AI Cinema');
@@ -241,14 +240,13 @@ describe('RecommendationService', () => {
     prisma.movie.findFirst.mockResolvedValue({
       id: 't',
       title: 'Phim A',
-      country: 'VN',
       genres: [{ genre: { name: 'Drama' } }],
     });
-    prisma.movieLike.findMany.mockResolvedValue([{ movie: { id: 'liked', country: null, genres: [] } }]);
+    prisma.movieLike.findMany.mockResolvedValue([{ movie: { id: 'liked', genres: [] } }]);
     prisma.movie.findMany.mockResolvedValue([
       movie({ id: 't' }),
       movie({ id: 'liked' }),
-      movie({ id: 'x', country: 'US', genres: [{ genre: { name: 'Action' } }] }),
+      movie({ id: 'x', genres: [{ genre: { name: 'Action' } }] }),
       movie({ id: 'y' }),
     ]);
     const rows = await newService().after('t', 'u1');
@@ -259,21 +257,20 @@ describe('RecommendationService', () => {
   });
 
   describe('similar', () => {
-    const target = { id: 't', country: 'VN', genres: [{ genre: { name: 'Drama' } }, { genre: { name: 'Romance' } }] };
+    const target = { id: 't', genres: [{ genre: { name: 'Drama' } }, { genre: { name: 'Romance' } }] };
 
     it('ranks movies sharing genres or country, never the movie itself, T18 hidden from guests', async () => {
       prisma.movie.findFirst.mockResolvedValue(target);
       prisma.movie.findMany.mockResolvedValue([
         movie({ id: 't' }),
-        movie({ id: 'a', country: 'US' }),
-        movie({ id: 'b', genres: [], country: 'VN' }),
-        movie({ id: 'c', genres: [], country: 'US' }),
+        movie({ id: 'a' }),
+        movie({ id: 'b', genres: [] }),
+        movie({ id: 'c', genres: [] }),
         movie({ id: 'd', ageRating: 'T18' }),
       ]);
       const rows = await newService().similar('t');
-      expect(rows.map((r) => r.movieId)).toEqual(['a', 'b']);
+      expect(rows.map((r) => r.movieId)).toEqual(['a']);
       expect(rows[0]).toMatchObject({ source: 'similar', reason: 'Cùng thể loại Drama' });
-      expect(rows[1].reason).toBe('Cùng quốc gia VN');
     });
 
     it('shows T18 titles to an adult viewer and 404s an unknown movie', async () => {

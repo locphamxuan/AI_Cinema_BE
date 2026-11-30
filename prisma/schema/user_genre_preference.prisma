@@ -1,0 +1,13 @@
+model UserGenrePreference {
+  userId          String   @map("user_id") @db.Uuid
+  genreId         String   @map("genre_id") @db.Uuid
+  preferenceScore Float    @map("preference_score")
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  genre Genre @relation(fields: [genreId], references: [id], onDelete: Cascade)
+
+  @@id([userId, genreId])
+  @@index([userId])
+  @@map("user_genre_preferences")
+}
