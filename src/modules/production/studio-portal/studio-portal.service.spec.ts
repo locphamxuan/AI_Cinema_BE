@@ -130,6 +130,33 @@ describe('StudioPortalService', () => {
     });
   });
 
+  it('tells the studio why and when a project was stopped or cancelled', async () => {
+    const stoppedAt = new Date(7);
+    prisma.movieProject.findMany.mockResolvedValue([]);
+    prisma.movieProject.findUniqueOrThrow.mockResolvedValue({
+      ...projectRow(ScriptStatus.FINAL),
+      status: 'STOPPED',
+      stopReason: 'Hết ngân sách',
+      stoppedAt,
+      cancelReason: null,
+      cancelledAt: null,
+    });
+    prisma.episode.findMany.mockResolvedValue([]);
+    await expect(service.project('p1', STUDIO_USER)).resolves.toMatchObject({
+      status: 'STOPPED',
+      stopReason: 'Hết ngân sách',
+      stoppedAt,
+      cancelReason: null,
+      cancelledAt: null,
+    });
+    await service.projects(STUDIO_USER);
+    const closure = { stopReason: true, stoppedAt: true, cancelReason: true, cancelledAt: true };
+    for (const call of [prisma.movieProject.findUniqueOrThrow, prisma.movieProject.findMany]) {
+      const [{ select }] = call.mock.calls[0] as [{ select: Record<string, unknown> }];
+      expect(select).toMatchObject(closure);
+    }
+  });
+
   it('hides a script that is not Final yet, or missing', async () => {
     prisma.movieProject.findUniqueOrThrow.mockResolvedValue(projectRow(ScriptStatus.REVIEWER_APPROVED));
     await expect(service.project('p1', STUDIO_USER)).resolves.toMatchObject({ finalScript: null });
