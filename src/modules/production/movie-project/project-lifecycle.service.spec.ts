@@ -143,7 +143,11 @@ describe('ProjectLifecycleService', () => {
       expect.objectContaining({ where: { projectId: 'p1', milestoneStatus: 'BRIEF_SENT' } }),
     );
     expect(notifications.studioAccountIds).toHaveBeenCalledWith('s1', db);
-    expect(notifications.notify).toHaveBeenCalledWith(['manager', 'st1'], expect.anything(), db);
+    expect(notifications.notify).toHaveBeenCalledWith(
+      ['manager', 'st1'],
+      expect.objectContaining({ type: NOTIFICATION_TYPE.PROJECT_CANCELLED, payload: { projectId: 'p1' } }),
+      db,
+    );
   });
 
   it('refuses to cancel once an episode was published', async () => {
@@ -194,13 +198,62 @@ describe('ProjectLifecycleService', () => {
       });
       expect(notifications.notify).toHaveBeenCalledWith(
         ['manager', 'st1'],
-        expect.objectContaining({ title: expect.stringContaining('đã bị dừng') as unknown }),
+        expect.objectContaining({
+          type: NOTIFICATION_TYPE.PROJECT_STOPPED,
+          title: expect.stringContaining('đã bị dừng') as unknown,
+          body: 'Studio rút lui',
+          payload: { projectId: 'p1' },
+        }),
         tx,
       );
       expect(auditLog.record).toHaveBeenCalledWith(
         expect.objectContaining({ action: CONTENT_EVENT.PROJECT_STOPPED }),
         tx,
       );
+    });
+
+    it('withdraws the scheduled releases and closes the open contract rounds of a stopped project', async () => {
+      db.contract.findFirst.mockResolvedValue({ id: 'c1' });
+      db.publication.updateMany.mockResolvedValue({ count: 2 });
+      await service.stop('p1', 'Hết ngân sách', ADMIN);
+      expect(db.publication.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ unpublishNote: 'Project stopped: Hết ngân sách' }) as unknown,
+        }),
+      );
+      expect(db.episode.updateMany).toHaveBeenCalledWith({
+        where: { movieId: 'p1', status: EpisodeStatus.SCHEDULED },
+        data: { status: EpisodeStatus.COMPLIANCE_PASSED },
+      });
+      expect(db.contract.updateMany).toHaveBeenCalledWith({
+        where: { projectId: 'p1', status: { in: ['SENT', 'STUDIO_SIGNED', 'ADMIN_COUNTERED'] } },
+        data: { status: 'SUPERSEDED' },
+      });
+      expect(db.studioHandoff.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({ data: expect.objectContaining({ statusNote: 'Dự án đã bị dừng' }) as unknown }),
+      );
+      expect(auditLog.record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          payload: expect.objectContaining({ withdrawnReleases: 2, closedContracts: 1 }) as unknown,
+        }),
+        tx,
+      );
+    });
+
+    it('lets the Content Manager stop only an own project, the Admin any project', async () => {
+      access.oversees.mockResolvedValue(false);
+      db.contract.findFirst.mockResolvedValue({ id: 'c1' });
+      await service.stop('p1', 'x', { id: 'manager', role: UserRole.CONTENT_MANAGER });
+      expect(access.project).toHaveBeenCalledWith('p1', expect.anything(), 'manager');
+      access.oversees.mockResolvedValue(true);
+      await service.stop('p1', 'x', ADMIN);
+      expect(access.project).toHaveBeenLastCalledWith('p1', ADMIN, 'read');
+    });
+
+    it('refuses to stop a cancelled project', async () => {
+      access.project.mockResolvedValue({ ...PROJECT, status: ProjectStatus.CANCELLED });
+      await expect(service.stop('p1', 'x', ADMIN)).rejects.toBeInstanceOf(ConflictException);
+      expect(db.movieProject.updateMany).not.toHaveBeenCalled();
     });
 
     it('refuses a completed project, which is taken off the platform instead', async () => {

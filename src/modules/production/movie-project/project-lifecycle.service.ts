@@ -115,63 +115,45 @@ export class ProjectLifecycleService {
   }
 
   /**
-   * Stop a project after contract signed.
-   * - If no signed contract: delegates to cancel (direct cancellation).
-   * - If signed contract: marks project as STOPPED with reason saved.
-   * - If completed: throws error (should unpublish movies instead).
+   * BR-102: stop an open project. Without a SIGNED contract it is simply cancelled (BR-39); once signed it becomes
+   * STOPPED with its reason: scheduled releases and open contract rounds are withdrawn, released episodes stay out.
+   * A completed project is taken off the platform instead (BR-52).
    */
   async stop(projectId: string, reason: string, user: AuthenticatedUser): Promise<void> {
     const role = (await this.access.oversees(user)) ? 'read' : 'manager';
     const project = await this.access.project(projectId, user, role);
-
-    // Check if project is completed
     if (project.status === ProjectStatus.COMPLETED || project.status === ProjectStatus.UNDER_REVISION) {
       throw new ConflictException(
         'Dự án đã hoàn thành. Không thể dùng chức năng dừng dự án; hãy gỡ phim khỏi nền tảng thay vào đó.',
       );
     }
-
-    // Check if there's a signed contract
     const signedContract = await this.prisma.contract.findFirst({
       where: { projectId, status: ContractStatus.SIGNED },
       select: { id: true },
     });
-
-    // If no signed contract, delegate to cancel (direct cancellation)
-    if (!signedContract) {
-      return this.cancel(projectId, reason, user);
-    }
-
-    // Project has a signed contract: mark it STOPPED with the reason (a stopped project is no longer open).
+    if (!signedContract) return this.cancel(projectId, reason, user);
     assertProjectStatus(project.status, OPEN_PROJECT_STATUSES, 'stop the project');
 
     await this.prisma.$transaction(async (tx) => {
       const { count } = await tx.movieProject.updateMany({
         where: { id: projectId, status: { in: OPEN_PROJECT_STATUSES } },
-        data: {
-          status: ProjectStatus.STOPPED,
-          stopReason: reason.trim(),
-          stoppedAt: new Date(),
-        },
+        data: { status: ProjectStatus.STOPPED, stopReason: reason.trim(), stoppedAt: new Date() },
       });
       if (count === 0) throw changedMeanwhile('The project changed meanwhile; reload it');
-
-      // Withdraw scheduled releases
-      const withdrawn = await this.withdrawScheduledReleases(tx, projectId, reason, user.id);
-
-      // Notify studio and manager
+      const withdrawn = await this.withdrawScheduledReleases(tx, projectId, reason, user.id, 'stopped');
+      const closedDeals = await this.closeOpenDeals(tx, projectId, 'Dự án đã bị dừng');
       const studio = await this.notifications.studioAccountIds(project.studioId, tx);
       await this.notifications.notify(
         [project.managerId, ...studio],
         {
-          type: NOTIFICATION_TYPE.PROJECT_CANCELLED,
+          type: NOTIFICATION_TYPE.PROJECT_STOPPED,
           title: `Dự án phim "${project.movie.title}" đã bị dừng`,
-          body: reason,
+          body: reason.trim(),
           link: projectLink(projectId),
+          payload: { projectId },
         },
         tx,
       );
-
       await this.auditLog.record(
         {
           action: CONTENT_EVENT.PROJECT_STOPPED,
@@ -179,7 +161,7 @@ export class ProjectLifecycleService {
           entityId: projectId,
           projectId,
           actorId: user.id,
-          payload: { reason, withdrawnReleases: withdrawn },
+          payload: { reason: reason.trim(), withdrawnReleases: withdrawn, ...closedDeals },
         },
         tx,
       );
@@ -206,16 +188,17 @@ export class ProjectLifecycleService {
         data: { status: ProjectStatus.CANCELLED, cancelReason: reason.trim(), cancelledAt: new Date() },
       });
       if (count === 0) throw changedMeanwhile('The project changed meanwhile; reload it');
-      const withdrawn = await this.withdrawScheduledReleases(tx, projectId, reason, user.id);
-      const closedDeals = await this.closeOpenDeals(tx, projectId);
+      const withdrawn = await this.withdrawScheduledReleases(tx, projectId, reason, user.id, 'cancelled');
+      const closedDeals = await this.closeOpenDeals(tx, projectId, 'Dự án đã bị huỷ');
       const studio = await this.notifications.studioAccountIds(project.studioId, tx);
       await this.notifications.notify(
         [project.managerId, ...studio],
         {
           type: NOTIFICATION_TYPE.PROJECT_CANCELLED,
           title: `Dự án phim "${project.movie.title}" đã bị huỷ`,
-          body: reason,
+          body: reason.trim(),
           link: projectLink(projectId),
+          payload: { projectId },
         },
         tx,
       );
@@ -234,7 +217,7 @@ export class ProjectLifecycleService {
   }
 
   /** The rounds still negotiated and the hand-offs not yet signed end with the project: nobody can sign them later. */
-  private async closeOpenDeals(tx: PrismaTx, projectId: string) {
+  private async closeOpenDeals(tx: PrismaTx, projectId: string, statusNote: string) {
     const contracts = await tx.contract.updateMany({
       where: {
         projectId,
@@ -244,19 +227,25 @@ export class ProjectLifecycleService {
     });
     const handoffs = await tx.studioHandoff.updateMany({
       where: { projectId, milestoneStatus: StudioMilestoneStatus.BRIEF_SENT },
-      data: { milestoneStatus: StudioMilestoneStatus.SUPERSEDED, statusNote: 'Dự án đã bị huỷ' },
+      data: { milestoneStatus: StudioMilestoneStatus.SUPERSEDED, statusNote },
     });
     return { closedContracts: contracts.count, closedHandoffs: handoffs.count };
   }
 
-  /** Withdraws the scheduled releases of a cancelled project; returns how many there were. */
-  private async withdrawScheduledReleases(tx: PrismaTx, projectId: string, reason: string, actorId: string) {
+  /** Withdraws the scheduled releases of a cancelled or stopped project; returns how many there were. */
+  private async withdrawScheduledReleases(
+    tx: PrismaTx,
+    projectId: string,
+    reason: string,
+    actorId: string,
+    outcome: 'cancelled' | 'stopped',
+  ) {
     const { count } = await tx.publication.updateMany({
       where: { episode: { movieId: projectId }, publishedAt: null, unpublishedAt: null },
       data: {
         unpublishedAt: new Date(),
         unpublishReason: UnpublishReason.MANUAL,
-        unpublishNote: `Project cancelled: ${reason.trim()}`,
+        unpublishNote: `Project ${outcome}: ${reason.trim()}`,
         unpublishedById: actorId,
       },
     });
