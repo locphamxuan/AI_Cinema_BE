@@ -1,10 +1,10 @@
-﻿/**
+/**
  * Watch Party wire protocol (BR-69): every WebSocket event the room gateway sends or receives,
  * plus the limits the edge-case review of 2026-11-11 fixed. Keeping them here lets the service,
  * the gateway and the tests speak the same names.
  */
 export const ROOM_EVENT = {
-  // Client â†’ server
+  // Client → server
   JOIN: 'ROOM_JOIN',
   PLAYBACK: 'ROOM_PLAYBACK',
   INVITE: 'ROOM_INVITE',
@@ -14,7 +14,7 @@ export const ROOM_EVENT = {
   CHAT: 'ROOM_CHAT',
   QUALITY: 'ROOM_QUALITY',
   SCREEN_STATE: 'ROOM_SCREEN_STATE',
-  // Server â†’ clients
+  // Server → clients
   JOINED: 'ROOM_JOINED',
   PARTICIPANT_JOINED: 'ROOM_PARTICIPANT_JOINED',
   PARTICIPANT_LEFT: 'ROOM_PARTICIPANT_LEFT',
