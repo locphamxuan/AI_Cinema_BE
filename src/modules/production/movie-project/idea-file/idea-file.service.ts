@@ -4,13 +4,17 @@ import { BadRequestException, Injectable, NotFoundException, StreamableFile } fr
 import type { IdeaFilePurpose } from '@prisma/client';
 import type { AuthenticatedUser } from 'src/common/auth/authenticated-user';
 import { detectKind, FILE_KINDS, safeFileName } from 'src/common/validation/uploaded-file';
-import { PrismaService } from 'src/infrastructure/prisma/prisma.service';
+import { PrismaService, type PrismaTx } from 'src/infrastructure/prisma/prisma.service';
 import { ObjectStorage } from 'src/infrastructure/storage/object-storage';
 import { removeQuietly } from 'src/infrastructure/storage/remove-quietly';
 import { AuditLogService } from 'src/modules/platform/audit-log/audit-log.service';
 import { CONTENT_EVENT } from 'src/modules/platform/audit-log/content-events';
 import { ProjectAccessService } from 'src/modules/production/project-access/project-access.service';
-import { assertProjectStatus, OPEN_PROJECT_STATUSES } from 'src/modules/production/project-access/project-rules';
+import {
+  assertProjectStatus,
+  assertScriptEditable,
+  OPEN_PROJECT_STATUSES,
+} from 'src/modules/production/project-access/project-rules';
 import { streamIdeaFile } from './idea-file.stream';
 
 /** BR-12: documents, UTF-8 TXT, images or video, at most 100 MB each. */
@@ -74,6 +78,7 @@ export class IdeaFileService {
     }
     const project = await this.access.project(projectId, user, 'manager');
     assertProjectStatus(project.status, OPEN_PROJECT_STATUSES, 'add idea files');
+    if (purpose === 'SCRIPT') assertScriptEditable(project.scriptCompletedAt);
     if (episodeId && !(await this.prisma.episode.count({ where: { id: episodeId, movieId: projectId } }))) {
       throw new NotFoundException('Episode not found in this project');
     }
@@ -88,6 +93,7 @@ export class IdeaFileService {
 
     const saved = this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM movie_projects WHERE id = ${projectId}::uuid FOR UPDATE`;
+      if (purpose === 'SCRIPT') await this.assertScriptEditable(tx, projectId);
       const last = await tx.movieIdeaFile.aggregate({ where: { projectId, fileName }, _max: { version: true } });
       const created = await tx.movieIdeaFile.create({
         data: {
@@ -137,6 +143,10 @@ export class IdeaFileService {
     const file = await this.prisma.movieIdeaFile.findFirst({ where: { id: fileId, projectId } });
     if (!file) throw new NotFoundException('Idea file not found');
     await this.prisma.$transaction(async (tx) => {
+      if (file.purpose === 'SCRIPT') {
+        await tx.$queryRaw`SELECT id FROM movie_projects WHERE id = ${projectId}::uuid FOR UPDATE`;
+        await this.assertScriptEditable(tx, projectId);
+      }
       await tx.movieIdeaFile.delete({ where: { id: file.id } });
       await this.auditLog.record(
         {
@@ -156,5 +166,14 @@ export class IdeaFileService {
   async download(projectId: string, fileId: string, user: AuthenticatedUser): Promise<StreamableFile> {
     await this.access.project(projectId, user, 'read');
     return streamIdeaFile(this.prisma, this.storage, projectId, fileId);
+  }
+
+  private async assertScriptEditable(tx: PrismaTx, projectId: string) {
+    const project = await tx.movieProject.findUniqueOrThrow({
+      where: { id: projectId },
+      select: { status: true, scriptCompletedAt: true },
+    });
+    assertProjectStatus(project.status, OPEN_PROJECT_STATUSES, 'add script files');
+    assertScriptEditable(project.scriptCompletedAt);
   }
 }

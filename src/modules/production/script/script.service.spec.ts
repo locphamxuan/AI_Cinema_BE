@@ -19,8 +19,18 @@ const episode = (episodeNumber: number, script: string | null, files = 0) => ({
 
 function setup(episodes = [episode(1, 'Cảnh 1…'), episode(2, null, 1)], project = PROJECT, updated = 1) {
   const db = {
+    $queryRaw: jest.fn(),
     episode: { findMany: jest.fn().mockResolvedValue(episodes) },
-    movieProject: { updateMany: jest.fn().mockResolvedValue({ count: updated }) },
+    movieProject: {
+      findUniqueOrThrow: jest.fn().mockResolvedValue({
+        scriptCompletedAt: updated ? null : new Date(),
+        status: 'DRAFT',
+        studioId: project.studioId,
+        managerId: 'cm',
+        movie: { title: 'Phim' },
+      }),
+      updateMany: jest.fn().mockResolvedValue({ count: updated }),
+    },
   };
   const prisma = { ...db, $transaction: jest.fn((work: (tx: unknown) => Promise<unknown>) => work(db)) };
   const access = { project: jest.fn().mockResolvedValue(project) };
@@ -47,7 +57,7 @@ const CM = { id: 'cm', role: 'CONTENT_MANAGER' } as never;
 
 describe('ScriptService.complete (scripts per episode, 2026-12-01)', () => {
   it('sends the studio its contract once every episode has a script text or file', async () => {
-    const { service, contracts, mails, lifecycle, notifications } = setup();
+    const { service, contracts, mails, lifecycle, notifications, db } = setup();
     const result = await service.complete('p1', { terms: 'Điều khoản' }, CM);
     expect(contracts.sendTemplate).toHaveBeenCalledWith(expect.anything(), 'p1', 'cm', 'Điều khoản');
     expect(mails.dispatch).toHaveBeenCalledWith('m1');
@@ -58,6 +68,7 @@ describe('ScriptService.complete (scripts per episode, 2026-12-01)', () => {
       expect.anything(),
     );
     expect(result).toMatchObject({ projectId: 'p1', studioId: 's1' });
+    expect(db.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(db.episode.findMany.mock.invocationCallOrder[0]);
   });
 
   it('names the episodes that still have no script', async () => {
@@ -65,6 +76,22 @@ describe('ScriptService.complete (scripts per episode, 2026-12-01)', () => {
     await expect(service.complete('p1', {}, CM)).rejects.toMatchObject({
       response: { details: { reason: SCRIPT_REASON.EPISODES_WITHOUT_SCRIPT, episodeNumbers: [2, 3] } },
     });
+    expect(contracts.sendTemplate).not.toHaveBeenCalled();
+  });
+
+  it('rechecks project status after obtaining the project lock', async () => {
+    const { service, contracts, db } = setup();
+    db.movieProject.findUniqueOrThrow.mockResolvedValue({
+      scriptCompletedAt: null,
+      status: 'CANCELLED',
+      studioId: 's1',
+      managerId: 'cm',
+      movie: { title: 'Phim' },
+    });
+    await expect(service.complete('p1', {}, CM)).rejects.toMatchObject({
+      response: { details: { reason: SCRIPT_REASON.PROJECT_STATUS } },
+    });
+    expect(db.episode.findMany).not.toHaveBeenCalled();
     expect(contracts.sendTemplate).not.toHaveBeenCalled();
   });
 

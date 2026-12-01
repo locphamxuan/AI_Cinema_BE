@@ -17,6 +17,7 @@ const PDF = upload('Y-tuong.PDF', Buffer.from('%PDF-1.4\n'));
 describe('IdeaFileService', () => {
   const db = {
     $queryRaw: jest.fn(),
+    movieProject: { findUniqueOrThrow: jest.fn().mockResolvedValue({ status: 'DRAFT', scriptCompletedAt: null }) },
     episode: { count: jest.fn() },
     movieIdeaFile: {
       aggregate: jest.fn(),
@@ -97,6 +98,23 @@ describe('IdeaFileService', () => {
       await expect(service.upload('p1', PDF, REVIEWER, 'SCRIPT', 'e9')).rejects.toBeInstanceOf(NotFoundException);
     });
 
+    it('refuses script-file changes once the contract scope is finalized, including a concurrent completion', async () => {
+      db.episode.count.mockResolvedValue(1);
+      access.project.mockResolvedValue({ ...PROJECT, scriptCompletedAt: new Date() });
+      await expect(service.upload('p1', PDF, REVIEWER, 'SCRIPT', 'e1')).rejects.toMatchObject({
+        response: { details: { reason: 'SCRIPT_ALREADY_COMPLETED' } },
+      });
+      expect(storage.putBuffer).not.toHaveBeenCalled();
+
+      access.project.mockResolvedValue(PROJECT);
+      db.movieProject.findUniqueOrThrow.mockResolvedValueOnce({ status: 'DRAFT', scriptCompletedAt: new Date() });
+      await expect(service.upload('p1', PDF, REVIEWER, 'SCRIPT', 'e1')).rejects.toMatchObject({
+        response: { details: { reason: 'SCRIPT_ALREADY_COMPLETED' } },
+      });
+      const [key] = storage.putBuffer.mock.calls[0] as [string];
+      expect(storage.remove).toHaveBeenCalledWith(key, 'private');
+    });
+
     it('accepts UTF-8 text and refuses other encodings', async () => {
       await expect(service.upload('p1', upload('note.txt', Buffer.from('Xin chào')), REVIEWER)).resolves.toMatchObject({
         mimeType: 'text/plain',
@@ -156,6 +174,22 @@ describe('IdeaFileService', () => {
       db.movieIdeaFile.findFirst.mockResolvedValue({ id: 'f1', storageKey: 'k1' });
       storage.remove.mockRejectedValue(new Error('storage down'));
       await expect(service.remove('p1', 'f1', REVIEWER)).resolves.toBeUndefined();
+    });
+
+    it('does not remove an episode script after the contract scope is finalized', async () => {
+      db.movieIdeaFile.findFirst.mockResolvedValue({
+        id: 'f1',
+        storageKey: 'k1',
+        fileName: 'script.pdf',
+        purpose: 'SCRIPT',
+        version: 1,
+      });
+      db.movieProject.findUniqueOrThrow.mockResolvedValue({ status: 'DRAFT', scriptCompletedAt: new Date() });
+      await expect(service.remove('p1', 'f1', REVIEWER)).rejects.toMatchObject({
+        response: { details: { reason: 'SCRIPT_ALREADY_COMPLETED' } },
+      });
+      expect(db.movieIdeaFile.delete).not.toHaveBeenCalled();
+      expect(storage.remove).not.toHaveBeenCalled();
     });
 
     it('answers 404 for a file of another project and refuses a closed project', async () => {

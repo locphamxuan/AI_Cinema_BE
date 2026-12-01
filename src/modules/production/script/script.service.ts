@@ -1,11 +1,12 @@
 import { ConflictException, Injectable } from '@nestjs/common';
 import { IdeaFilePurpose, ProjectStatus } from '@prisma/client';
 import type { AuthenticatedUser } from 'src/common/auth/authenticated-user';
-import { PrismaService } from 'src/infrastructure/prisma/prisma.service';
+import { PrismaService, type PrismaTx } from 'src/infrastructure/prisma/prisma.service';
 import { AuditLogService } from 'src/modules/platform/audit-log/audit-log.service';
 import { CONTENT_EVENT } from 'src/modules/platform/audit-log/content-events';
 import { NOTIFICATION_TYPE } from 'src/modules/platform/notification/notification-types';
 import { NotificationService } from 'src/modules/platform/notification/notification.service';
+import { assertScriptEditable, STATUS_REASON } from 'src/modules/production/project-access/project-rules';
 import { ContractService } from 'src/modules/production/contract/contract.service';
 import { ProjectLifecycleService } from 'src/modules/production/movie-project/project-lifecycle.service';
 import { ProjectAccessService, type TitledProject } from 'src/modules/production/project-access/project-access.service';
@@ -18,7 +19,7 @@ export const SCRIPT_REASON = {
   /** Scripts are completed while the project is DRAFT, before the studio is contracted. */
   PROJECT_STATUS: 'PROJECT_STATUS_NOT_ALLOWED',
   /** The scripts were already completed and the contract sent. */
-  ALREADY_COMPLETED: 'SCRIPT_ALREADY_COMPLETED',
+  ALREADY_COMPLETED: STATUS_REASON.SCRIPT_ALREADY_COMPLETED,
   /** Some episodes have neither script text nor a script file. */
   EPISODES_WITHOUT_SCRIPT: 'EPISODES_WITHOUT_SCRIPT',
 } as const;
@@ -43,16 +44,24 @@ export class ScriptService {
 
   async complete(projectId: string, dto: CompleteScriptRequestDto, user: AuthenticatedUser) {
     const project = await this.access.project(projectId, user, 'manager');
-    if (project.status !== ProjectStatus.DRAFT) {
-      throw new ConflictException({
-        message: `Scripts are completed while the project is DRAFT, not ${project.status}`,
-        details: { reason: SCRIPT_REASON.PROJECT_STATUS, status: project.status, allowed: [ProjectStatus.DRAFT] },
-      });
-    }
-    const studio = await this.assertReady(project, dto.studioId);
+    this.assertDraft(project.status);
     const completedAt = new Date();
     let mailId: string | null = null;
-    await this.prisma.$transaction(async (tx) => {
+    const { studio } = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM movie_projects WHERE id = ${projectId}::uuid FOR UPDATE`;
+      const current = await tx.movieProject.findUniqueOrThrow({
+        where: { id: projectId },
+        select: {
+          scriptCompletedAt: true,
+          status: true,
+          studioId: true,
+          managerId: true,
+          movie: { select: { title: true } },
+        },
+      });
+      this.assertDraft(current.status);
+      assertScriptEditable(current.scriptCompletedAt);
+      const studio = await this.assertReady({ ...project, studioId: current.studioId }, dto.studioId, tx);
       // Only the first press goes through: a double click cannot send the contract twice.
       const done = await tx.movieProject.updateMany({
         where: { id: projectId, scriptCompletedAt: null },
@@ -64,7 +73,7 @@ export class ScriptService {
           details: { reason: SCRIPT_REASON.ALREADY_COMPLETED },
         });
       }
-      if (studio.id !== project.studioId) await this.lifecycle.announceStudio(projectId, studio, tx);
+      if (studio.id !== current.studioId) await this.lifecycle.announceStudio(projectId, studio, tx);
       await this.auditLog.record(
         {
           action: CONTENT_EVENT.SCRIPT_FINALIZED,
@@ -77,10 +86,10 @@ export class ScriptService {
         tx,
       );
       await this.notifications.notify(
-        [project.managerId],
+        [current.managerId],
         {
           type: NOTIFICATION_TYPE.SCRIPT_UPDATED,
-          title: `Kịch bản phim "${project.movie.title}" đã hoàn tất`,
+          title: `Kịch bản phim "${current.movie.title}" đã hoàn tất`,
           body: `Hệ thống đã gửi hợp đồng mẫu cho hãng phim "${studio.name}".`,
           link: `/projects/${projectId}`,
           payload: { projectId },
@@ -88,17 +97,31 @@ export class ScriptService {
         tx,
       );
       ({ mailId } = await this.contracts.sendTemplate(tx, projectId, user.id, dto.terms));
+      return { studio };
     });
     await this.mails.dispatch(mailId);
     return { projectId, scriptCompletedAt: completedAt.toISOString(), studioId: studio.id };
   }
 
+  private assertDraft(status: ProjectStatus): void {
+    if (status !== ProjectStatus.DRAFT) {
+      throw new ConflictException({
+        message: `Scripts are completed while the project is DRAFT, not ${status}`,
+        details: { reason: SCRIPT_REASON.PROJECT_STATUS, status, allowed: [ProjectStatus.DRAFT] },
+      });
+    }
+  }
+
   /** The studio must be chosen (and active), and every episode needs a deadline and a script; returns the studio. */
-  private async assertReady(project: TitledProject, studioId?: string): Promise<{ id: string; name: string }> {
+  private async assertReady(
+    project: TitledProject,
+    studioId: string | undefined,
+    tx: PrismaTx,
+  ): Promise<{ id: string; name: string }> {
     const chosen = studioId ?? project.studioId;
     if (!chosen) throw new ConflictException('Pick the studio to send the contract to (studioId)');
     const studio = await this.studios.assertUsable(chosen);
-    const episodes = await this.prisma.episode.findMany({
+    const episodes = await tx.episode.findMany({
       where: { movieId: project.id },
       select: {
         episodeNumber: true,
