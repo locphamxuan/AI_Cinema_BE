@@ -15,7 +15,8 @@ export type RoomStateOp =
   | { t: 'hostBack'; roomId: string }
   | { t: 'unseat'; roomId: string; userId: string; keepSocketId: string }
   | { t: 'chat'; roomId: string; message: RoomChatMessage }
-  | { t: 'quality'; roomId: string; quality: string };
+  | { t: 'quality'; roomId: string; quality: string }
+  | { t: 'rate'; roomId: string; rate: number };
 
 const STATE_EVENT = 'watch-room:state';
 
@@ -118,6 +119,8 @@ export class RoomCluster implements OnModuleDestroy {
         return this.screen.remember(op.roomId, op.message);
       case 'quality':
         return void this.screen.setQuality(op.roomId, op.quality);
+      case 'rate':
+        return void this.screen.setRate(op.roomId, op.rate);
     }
   }
 

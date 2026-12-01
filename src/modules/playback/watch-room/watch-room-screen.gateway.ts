@@ -22,7 +22,7 @@ interface SocketData {
 /**
  * The shared screen of a watch room (BR-69, 13/11/2026), on the same `/watch` namespace as
  * WatchRoomGateway, which authenticates the socket and puts the member id in `client.data`.
- * - Quality: the Host picks the rendition, every member's player follows.
+ * - Quality and speed: the Host picks them, every member's player follows.
  * - Chat: members still in the room talk beside the player (in memory, 50 latest lines).
  */
 @WebSocketGateway({ namespace: 'watch', cors: { origin: '*', credentials: true }, transports: ['websocket'] })
@@ -74,6 +74,19 @@ export class WatchRoomScreenGateway implements OnGatewayInit {
     if (!quality) return void client.emit(ROOM_EVENT.ERROR, { reason: 'INVALID_QUALITY' });
     this.cluster.publish({ t: 'quality', roomId: body.roomId, quality });
     this.server.to(ROOM_CHANNEL(body.roomId)).emit(ROOM_EVENT.QUALITY_CHANGED, { quality });
+  }
+
+  /** The Host seat sets the speed of the room; a member who takes the seat over may change it too. */
+  @SubscribeMessage(ROOM_EVENT.RATE)
+  async onRate(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() body: { roomId: string; rate: number },
+  ): Promise<void> {
+    if (!(await this.isHost(client, body?.roomId))) return;
+    const rate = this.screen.setRate(body.roomId, body.rate);
+    if (rate === null) return void client.emit(ROOM_EVENT.ERROR, { reason: 'INVALID_RATE' });
+    this.cluster.publish({ t: 'rate', roomId: body.roomId, rate });
+    this.server.to(ROOM_CHANNEL(body.roomId)).emit(ROOM_EVENT.RATE_CHANGED, { rate });
   }
 
   /** The caller is still a participant of an open room; answers the chat author. */
