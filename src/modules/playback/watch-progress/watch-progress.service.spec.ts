@@ -144,7 +144,7 @@ describe('WatchProgressService', () => {
                 movieId: true,
                 status: true,
                 revisionStartedAt: true,
-                movie: { select: { title: true } },
+                movie: { select: { title: true, posterUrl: true } },
               },
             },
           },
@@ -167,7 +167,7 @@ describe('WatchProgressService', () => {
         movieId: 'm-1',
         status: overrides.status ?? EpisodeStatus.PUBLISHED,
         revisionStartedAt: overrides.revisionStartedAt ?? null,
-        movie: { title: 'Phim' },
+        movie: { title: 'Phim', posterUrl: null },
       },
     });
 

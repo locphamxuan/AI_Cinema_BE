@@ -14,6 +14,13 @@ export class HistoryItemDto {
   @ApiProperty({ example: null, nullable: true })
   thumbnailUrl: string | null;
 
+  @ApiProperty({
+    example: '/uploads/movies/poster.jpg',
+    nullable: true,
+    description: 'Poster of the movie; clients fall back to it when the episode has no thumbnail.',
+  })
+  posterUrl: string | null;
+
   @ApiProperty({ example: '3a71f0d4-9c22-4c6b-8f31-1a2b3c4d5e6f' })
   movieId: string;
 
