@@ -62,7 +62,7 @@ export class UnpublishRequestDto {
   reason: UnpublishReason;
 
   @ApiProperty({
-    example: 'Studio báo nhạc nền tập này chưa xử lý xong bản quyền.',
+    example: 'Hãng phim báo nhạc nền tập này chưa xử lý xong bản quyền.',
     description: 'With REVISION it is the feedback the Creator forwards to the studio',
   })
   @Trim()

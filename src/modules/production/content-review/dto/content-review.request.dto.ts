@@ -36,7 +36,7 @@ export class ReviewMediaRequestDto {
   decision: ContentReviewDecision;
 
   @ApiPropertyOptional({
-    example: 'Phút 03:10 nhân vật chính bị méo mặt, nhờ studio render lại cảnh này.',
+    example: 'Phút 03:10 nhân vật chính bị méo mặt, nhờ hãng phim render lại cảnh này.',
     description: 'Required when changes are requested; the Creator forwards it to the studio (BR-18)',
   })
   @Trim()

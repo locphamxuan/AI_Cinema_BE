@@ -75,8 +75,8 @@ export class TopUpSettlementService {
           [topUp.userId],
           {
             type: NOTIFICATION_TYPE.COIN_TOPUP_FAILED,
-            title: 'Nạp Coin chưa thành công: số tiền thanh toán không khớp',
-            body: `Cổng thanh toán báo ${input.amountVnd.toLocaleString('vi-VN')} VND thay vì ${payment.amountVnd.toLocaleString('vi-VN')} VND. Chưa cộng Coin; liên hệ hỗ trợ để được xử lý.`,
+            title: 'Nạp Xu chưa thành công: số tiền thanh toán không khớp',
+            body: `Cổng thanh toán báo ${input.amountVnd.toLocaleString('vi-VN')} VND thay vì ${payment.amountVnd.toLocaleString('vi-VN')} VND. Chưa cộng Xu; liên hệ hỗ trợ để được xử lý.`,
             link: '/wallet',
             payload: { topUpId: topUp.id },
           },
@@ -121,7 +121,7 @@ export class TopUpSettlementService {
         [topUp.userId],
         {
           type: NOTIFICATION_TYPE.COIN_TOPUP_SUCCESS,
-          title: `Đã nạp ${topUp.coinsGranted} Coin`,
+          title: `Đã nạp ${topUp.coinsGranted} Xu`,
           body: `Thanh toán ${topUp.amountVnd.toLocaleString('vi-VN')} VND qua ${payment.provider} đã thành công.`,
           link: '/wallet',
           payload: { topUpId: topUp.id, coinsGranted: topUp.coinsGranted },
@@ -167,8 +167,8 @@ export class TopUpSettlementService {
           [payment.coinTopUp.userId],
           {
             type: NOTIFICATION_TYPE.COIN_TOPUP_FAILED,
-            title: status === PaymentStatus.FAILED ? 'Nạp Coin thất bại' : 'Bạn đã huỷ giao dịch nạp Coin',
-            body: `Giao dịch ${payment.amountVnd.toLocaleString('vi-VN')} VND không được cộng Coin.`,
+            title: status === PaymentStatus.FAILED ? 'Nạp Xu thất bại' : 'Bạn đã huỷ giao dịch nạp Xu',
+            body: `Giao dịch ${payment.amountVnd.toLocaleString('vi-VN')} VND không được cộng Xu.`,
             link: '/wallet',
             payload: { topUpId: payment.coinTopUpId },
           },

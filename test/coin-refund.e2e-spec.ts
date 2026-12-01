@@ -53,7 +53,7 @@ describe('Refunding a Coin payment (e2e)', () => {
     await release(reviewer, `/episodes/${episodeId()}/publications`, {});
     const plan = await admin.post(
       '/admin/membership-plans',
-      { code: `e2e_refund_monthly_${stamp}`, name: 'Gói Tháng hoàn Coin e2e', period: 'MONTHLY', durationDays: 30 },
+      { code: `e2e_refund_monthly_${stamp}`, name: 'Gói Tháng hoàn Xu e2e', period: 'MONTHLY', durationDays: 30 },
       201,
     );
     await admin.post(`/admin/membership-plans/${plan.id}/prices`, { priceCoins: PLAN_PRICE }, 201);

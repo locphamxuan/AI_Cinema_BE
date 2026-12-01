@@ -65,7 +65,7 @@ describe('Episode taken down to be fixed (BR-56)', () => {
       {
         mode: 'REVISION',
         reason: 'COMPLIANCE_ISSUE',
-        note: 'Nhân vật phụ giống một ca sĩ có thật, nhờ studio đổi mặt.',
+        note: 'Nhân vật phụ giống một ca sĩ có thật, nhờ hãng phim đổi mặt.',
       },
       200,
     );

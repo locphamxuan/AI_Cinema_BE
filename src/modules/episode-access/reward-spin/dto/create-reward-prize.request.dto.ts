@@ -12,7 +12,7 @@ export class CreateRewardPrizeRequestDto {
   @Length(3, 50)
   code: string;
 
-  @ApiProperty({ example: '50 Coin thưởng' })
+  @ApiProperty({ example: '50 Xu thưởng' })
   @Trim()
   @IsString()
   @Length(1, 255)

@@ -242,7 +242,7 @@ describe('CoinRefundService', () => {
       );
       expect(notifications.notify).toHaveBeenCalledWith(
         ['u1'],
-        expect.objectContaining({ title: 'Đã hoàn 25 Coin', link: '/wallet' }),
+        expect.objectContaining({ title: 'Đã hoàn 25 Xu', link: '/wallet' }),
         tx,
       );
     });

@@ -92,7 +92,7 @@ describe('Media ingest (e2e)', () => {
     // MF-1 (08/11/2026): the Creators and the Reviewer no longer deliver; another studio sees nothing.
     await creator.post(path, hlsLink(), 403);
     await reviewer.post(path, hlsLink(), 403);
-    await (await studioAccount(reviewer, (await newStudio(reviewer, 'Studio khác')).id)).post(path, hlsLink(), 404);
+    await (await studioAccount(reviewer, (await newStudio(reviewer, 'Hãng phim khác')).id)).post(path, hlsLink(), 404);
     await creator.post(`/episodes/${episode(0).id}/media`, hlsLink(), 404);
     await studio.post(path, { ...hlsLink(), aiDisclosure: { ...DISCLOSURE, noCopyrightedMaterial: false } }, 400);
     await studio.post(path, { ...hlsLink(), aiDisclosure: { ...DISCLOSURE, aiGeneratedParts: [] } }, 400);

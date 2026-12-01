@@ -170,7 +170,7 @@ describe('MediaPipelineService upload of an encoded delivery', () => {
 
 describe('readableReason', () => {
   it('quotes a Vietnamese reason and points to the version history for an English one', () => {
-    expect(readableReason('Studio đã gỡ file')).toBe('Studio đã gỡ file. ');
+    expect(readableReason('Hãng phim đã gỡ file')).toBe('Hãng phim đã gỡ file. ');
     expect(readableReason('The file holds no video stream')).toBe('Xem lý do trong lịch sử bản phim của tập. ');
   });
 });

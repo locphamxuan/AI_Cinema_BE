@@ -219,7 +219,7 @@ export class RewardSpinService {
   private async record(tx: PrismaTx, userId: string, spin: RewardSpin, prize: RewardPrize) {
     const won =
       prize.type === RewardPrizeType.BONUS_COIN
-        ? `${spin.bonusCoins} Coin thưởng đã vào ví.`
+        ? `${spin.bonusCoins} Xu thưởng đã vào ví.`
         : `${spin.planDays} ngày gói Tháng đã được cộng.`;
     await this.notifications.notify(
       [userId],

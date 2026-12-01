@@ -103,7 +103,7 @@ export class StudioContractService {
         this.notifications,
         tx,
         proposed,
-        `Studio "${proposed.studio.name}" báo giá ${vnd(costVnd)} và đã ký hợp đồng, chờ bạn ký hoặc đề xuất giá khác.`,
+        `Hãng phim "${proposed.studio.name}" báo giá ${vnd(costVnd)} và đã ký hợp đồng, chờ bạn ký hoặc đề xuất giá khác.`,
         `Bạn đã báo giá ${vnd(costVnd)} và ký hợp đồng, chờ AI Cinema ký xác nhận.`,
       );
       return proposed;
@@ -159,7 +159,7 @@ export class StudioContractService {
         this.notifications,
         tx,
         next,
-        `Studio "${next.studio.name}" đề xuất giá khác ${vnd(costVnd)} và đã ký hợp đồng, chờ bạn ký hoặc đề xuất giá khác.`,
+        `Hãng phim "${next.studio.name}" đề xuất giá khác ${vnd(costVnd)} và đã ký hợp đồng, chờ bạn ký hoặc đề xuất giá khác.`,
         `Bạn đã đề xuất giá ${vnd(costVnd)} và ký hợp đồng, chờ AI Cinema ký xác nhận.`,
       );
       return next;

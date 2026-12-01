@@ -216,9 +216,9 @@ describe('Movie projects (e2e)', () => {
 
   it('cancels a project with a reason, once (BR-39)', async () => {
     const admin = await reviewer.signInAs('admin@aicinema.com');
-    await creator.post(`/projects/${projectId}/cancel`, { reason: 'Studio không nhận dự án.' }, 404);
+    await creator.post(`/projects/${projectId}/cancel`, { reason: 'Hãng phim không nhận dự án.' }, 404);
     await admin.post(`/projects/${projectId}/cancel`, { reason: '' }, 400);
-    await admin.post(`/projects/${projectId}/cancel`, { reason: 'Studio không nhận dự án.' }, 204);
+    await admin.post(`/projects/${projectId}/cancel`, { reason: 'Hãng phim không nhận dự án.' }, 204);
     await admin.post(`/projects/${projectId}/cancel`, { reason: 'Again please.' }, 409);
     expect((await reviewer.get<Project>(`/projects/${projectId}`)).status).toBe('CANCELLED');
   });

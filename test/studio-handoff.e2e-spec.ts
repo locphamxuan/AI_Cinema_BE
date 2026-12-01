@@ -91,7 +91,7 @@ describe('Studio contract and hand-off (e2e)', () => {
   });
 
   it('shows the studio only its own projects, with each episode script', async () => {
-    const stranger = await studioAccount(manager, (await newStudio(manager, 'Studio lạ')).id);
+    const stranger = await studioAccount(manager, (await newStudio(manager, 'Hãng phim lạ')).id);
     expect(await stranger.get<Row[]>('/studio-portal/contracts')).toEqual([]);
     await stranger.get(`/studio-portal/projects/${project.id}`, 404);
     await creator.get('/studio-portal/contracts', 403);
@@ -192,7 +192,7 @@ describe('Studio contract and hand-off (e2e)', () => {
     await admin.patch(`/studios/${inactive.id}`, { isActive: false });
     const path = `/projects/${project.id}/studio-change`;
 
-    const reason = 'Studio đầu tiên trễ hạn hai lần.';
+    const reason = 'Hãng phim đầu tiên trễ hạn hai lần.';
     const swap = { studioId: next.id, reason, offeredFeeVnd: 70_000_000 };
     // Only the Content Manager of the project changes its studio.
     await creator.post(path, swap, 404);

@@ -23,15 +23,15 @@ describe('StaffAiAssistService', () => {
     agent as unknown as SupportAgentService,
     settings as unknown as PlatformSettingService,
   );
-  const ARTICLE = { articleId: 'a1', title: 'Coin', chunkIndex: 0, heading: 'Số dư', content: '...', score: 0.9 };
+  const ARTICLE = { articleId: 'a1', title: 'Xu', chunkIndex: 0, heading: 'Số dư', content: '...', score: 0.9 };
   const reply = (toolResult: unknown = { ok: true }) => ({
-    reply: 'Ví thành viên còn 100 Coin chính; giao dịch hôm qua là mở khoá tập 3.',
+    reply: 'Ví thành viên còn 100 Xu chính; giao dịch hôm qua là mở khoá tập 3.',
     resolution: 'ANSWERED',
     confidence: 0.8,
     quickReplies: [],
     metadata: {
       model: 'm',
-      sources: [{ articleId: 'a1', title: 'Coin', heading: 'Số dư' }],
+      sources: [{ articleId: 'a1', title: 'Xu', heading: 'Số dư' }],
       toolCalls: [{ name: 'get_member_wallet', arguments: {}, result: toolResult }],
     },
   });
@@ -40,7 +40,7 @@ describe('StaffAiAssistService', () => {
     jest.clearAllMocks();
     prisma.supportConversation.findUnique.mockResolvedValue({ id: 'c1', memberId: 'member-1' });
     messages.recentForAi.mockResolvedValue([
-      { senderType: SupportSenderType.MEMBER, content: 'Sao tôi bị trừ Coin?' },
+      { senderType: SupportSenderType.MEMBER, content: 'Sao tôi bị trừ Xu?' },
       { senderType: SupportSenderType.AI_CHATBOT, content: 'Mình chuyển nhân viên.' },
     ]);
     retrieval.retrieve.mockResolvedValue([ARTICLE]);
@@ -56,7 +56,7 @@ describe('StaffAiAssistService', () => {
     const res = await service.suggest('c1');
     expect(retrieval.retrieve).toHaveBeenCalledWith(expect.any(String), { audience: SupportAudience.STAFF });
     expect(agent.reply).toHaveBeenCalledWith(
-      expect.objectContaining({ memberId: 'member-1', message: 'Sao tôi bị trừ Coin?', audience: 'STAFF' }),
+      expect.objectContaining({ memberId: 'member-1', message: 'Sao tôi bị trừ Xu?', audience: 'STAFF' }),
     );
     expect(res).toMatchObject({ conversationId: 'c1', grounded: true, toolsUsed: ['get_member_wallet'] });
   });

@@ -68,7 +68,7 @@ describe('Coin purchases and the monthly plan (e2e)', () => {
     const server = app.getHttpServer();
     await request(server)
       .post('/api/auth/register')
-      .send({ email, password, fullName: 'Thành viên Coin e2e', dateOfBirth: '2000-01-01', acceptedTerms: true })
+      .send({ email, password, fullName: 'Thành viên Xu e2e', dateOfBirth: '2000-01-01', acceptedTerms: true })
       .expect(201);
     const login = await request(server).post('/api/auth/login').send({ email, password }).expect(200);
     const body = login.body as { accessToken: string; user: { id: string } };
@@ -117,7 +117,7 @@ describe('Coin purchases and the monthly plan (e2e)', () => {
     }
     const plan = await admin.post(
       '/admin/membership-plans',
-      { code: `e2e_coin_monthly_${stamp}`, name: 'Gói Tháng Coin e2e', period: 'MONTHLY', durationDays: 30 },
+      { code: `e2e_coin_monthly_${stamp}`, name: 'Gói Tháng Xu e2e', period: 'MONTHLY', durationDays: 30 },
       201,
     );
     await admin.post(`/admin/membership-plans/${plan.id}/prices`, { priceCoins: PLAN_PRICE }, 201);

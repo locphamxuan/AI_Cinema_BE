@@ -75,7 +75,7 @@ describe('SupportChatService.send — idempotency', () => {
     messages.findAiReply.mockResolvedValue(messageRow({ id: 'ai-message', replyToMessageId: existing.id }));
 
     const result = await service.send(MEMBER_ID, CONVERSATION_ID, {
-      content: 'Số dư Coin của tôi?',
+      content: 'Số dư Xu của tôi?',
       clientMessageId: 'msg-42',
     });
 
@@ -94,7 +94,7 @@ describe('SupportChatService.send — idempotency', () => {
     messages.countMemberMessagesSince.mockResolvedValue(200);
 
     await expect(
-      service.send(MEMBER_ID, CONVERSATION_ID, { content: 'Số dư Coin của tôi?', clientMessageId: 'msg-42' }),
+      service.send(MEMBER_ID, CONVERSATION_ID, { content: 'Số dư Xu của tôi?', clientMessageId: 'msg-42' }),
     ).rejects.toBeInstanceOf(HttpException);
     expect(messages.findByClientMessageId).not.toHaveBeenCalled();
     expect(messages.create).not.toHaveBeenCalled();
@@ -107,7 +107,7 @@ describe('SupportChatService.send — idempotency', () => {
     );
 
     await expect(
-      service.send(MEMBER_ID, CONVERSATION_ID, { content: 'Số dư Coin của tôi?', clientMessageId: 'msg-42' }),
+      service.send(MEMBER_ID, CONVERSATION_ID, { content: 'Số dư Xu của tôi?', clientMessageId: 'msg-42' }),
     ).rejects.toBeInstanceOf(Prisma.PrismaClientKnownRequestError);
     expect(agent.reply).not.toHaveBeenCalled();
     expect(turnLock.claim).not.toHaveBeenCalled();
@@ -120,7 +120,7 @@ describe('SupportChatService.send — daily quota', () => {
     messages.countMemberMessagesSince.mockResolvedValue(200);
 
     const error = await service
-      .send(MEMBER_ID, CONVERSATION_ID, { content: 'Số dư Coin của tôi?' })
+      .send(MEMBER_ID, CONVERSATION_ID, { content: 'Số dư Xu của tôi?' })
       .catch((e: unknown) => e);
 
     expect(error).toBeInstanceOf(HttpException);
@@ -135,7 +135,7 @@ describe('SupportChatService.send — daily quota', () => {
     const { service, messages } = buildChatService();
     messages.countMemberMessagesSince.mockResolvedValue(199);
 
-    const result = await service.send(MEMBER_ID, CONVERSATION_ID, { content: 'Số dư Coin của tôi?' });
+    const result = await service.send(MEMBER_ID, CONVERSATION_ID, { content: 'Số dư Xu của tôi?' });
 
     expect(result.aiMessage?.id).toBe('ai-message');
   });
@@ -145,7 +145,7 @@ describe('SupportChatService.send — turn lock', () => {
   it('hands the room to Staff and keeps the message when the lock is busy', async () => {
     const { service, turnLock, agent, escalation, messages } = buildChatService();
     turnLock.claim.mockResolvedValue(false);
-    const result = await service.send(MEMBER_ID, CONVERSATION_ID, { content: 'Số dư Coin của tôi?' });
+    const result = await service.send(MEMBER_ID, CONVERSATION_ID, { content: 'Số dư Xu của tôi?' });
 
     expect(messages.create).toHaveBeenCalledTimes(1);
     expect(turnLock.claim).toHaveBeenCalledWith(CONVERSATION_ID);
@@ -159,7 +159,7 @@ describe('SupportChatService.send — turn lock', () => {
 
   it('releases the lock after the AI turn (success and failure)', async () => {
     const { service, turnLock, agent } = buildChatService();
-    await service.send(MEMBER_ID, CONVERSATION_ID, { content: 'Số dư Coin của tôi?' });
+    await service.send(MEMBER_ID, CONVERSATION_ID, { content: 'Số dư Xu của tôi?' });
     expect(turnLock.release).toHaveBeenCalledWith(CONVERSATION_ID);
 
     agent.reply.mockRejectedValue(new SupportAiUnavailableError('DISABLED', 'AI off'));
@@ -173,7 +173,7 @@ describe('SupportChatService.send — happy path', () => {
   it('passes the signed-in member and grounded turn to the agent and persists the star metadata', async () => {
     const { service, messages, agent, conversations, escalation } = buildChatService();
 
-    const result = await service.send(MEMBER_ID, CONVERSATION_ID, { content: 'Số dư Coin của tôi?' });
+    const result = await service.send(MEMBER_ID, CONVERSATION_ID, { content: 'Số dư Xu của tôi?' });
 
     expect(agent.reply).toHaveBeenCalledTimes(1);
     const agentCall = agent.reply.mock.calls[0] as [Record<string, unknown>] | undefined;
@@ -181,7 +181,7 @@ describe('SupportChatService.send — happy path', () => {
     const turn = agentCall[0];
     expect(turn.memberId).toBe(MEMBER_ID);
     expect(turn.conversationId).toBe(CONVERSATION_ID);
-    expect(turn.message).toBe('Số dư Coin của tôi?');
+    expect(turn.message).toBe('Số dư Xu của tôi?');
     expect((turn.platformFacts as Record<string, unknown>).coinRateVnd).toBe(1000);
     expect(Array.isArray(turn.retrieved)).toBe(true);
 
@@ -220,17 +220,17 @@ describe('SupportChatService.send — escalate rules', () => {
       ...ANSWERED_REPLY,
       resolution: 'NEEDS_HUMAN',
       escalationReason: 'INSUFFICIENT_INFO',
-      handoffSummary: 'Member hỏi giao dịch Coin chưa thấy trong KB.',
+      handoffSummary: 'Thành viên hỏi giao dịch Xu chưa thấy trong KB.',
       quickReplies: ['REQUEST_STAFF'],
     });
 
-    const result = await service.send(MEMBER_ID, CONVERSATION_ID, { content: 'Giao dịch Coin của tôi đâu?' });
+    const result = await service.send(MEMBER_ID, CONVERSATION_ID, { content: 'Giao dịch Xu của tôi đâu?' });
 
     expect(escalation.escalate).toHaveBeenCalledWith({
       conversationId: CONVERSATION_ID,
       reason: 'INSUFFICIENT_INFO',
-      note: 'Member hỏi giao dịch Coin chưa thấy trong KB.',
-      summary: 'Member hỏi giao dịch Coin chưa thấy trong KB.',
+      note: 'Thành viên hỏi giao dịch Xu chưa thấy trong KB.',
+      summary: 'Thành viên hỏi giao dịch Xu chưa thấy trong KB.',
       actorId: null,
     });
     expect(result.conversation.status).toBe(SupportStatus.WAITING_FOR_STAFF);
@@ -315,11 +315,11 @@ describe('SupportChatService.send — escalate rules', () => {
 
   it('hands Staff the summary the AI wrote when the member asks for a human (audit 2026-11-12)', async () => {
     const { service, escalation, handoffAi } = buildChatService();
-    handoffAi.summarize.mockResolvedValue('- Tập 3 không phát dù đã trả Coin.');
+    handoffAi.summarize.mockResolvedValue('- Tập 3 không phát dù đã trả Xu.');
     await service.requestStaff(MEMBER_ID, CONVERSATION_ID);
     expect(handoffAi.summarize).toHaveBeenCalledWith(expect.any(Array), 'Thành viên yêu cầu được nhân viên hỗ trợ.');
     expect(escalation.escalate).toHaveBeenCalledWith(
-      expect.objectContaining({ summary: '- Tập 3 không phát dù đã trả Coin.' }),
+      expect.objectContaining({ summary: '- Tập 3 không phát dù đã trả Xu.' }),
     );
   });
 });

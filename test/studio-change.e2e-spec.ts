@@ -45,7 +45,7 @@ describe('Studio change with a new contract (e2e)', () => {
   const change = (studioId: string, offeredFeeVnd: number) =>
     manager.post<Handoff[]>(`/projects/${project.id}/studio-change`, {
       studioId,
-      reason: 'Studio cũ không kịp tiến độ.',
+      reason: 'Hãng phim cũ không kịp tiến độ.',
       offeredFeeVnd,
     });
 

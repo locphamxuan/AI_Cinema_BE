@@ -105,7 +105,7 @@ describe('Daily check-in and the reward wheel (e2e)', () => {
   it('grants a spin on the milestone day and pays a bonus-Coin prize once', async () => {
     await onlyPrize({
       code: `e2e_bonus_${stamp}`,
-      name: '40 Coin thưởng',
+      name: '40 Xu thưởng',
       type: 'BONUS_COIN',
       bonusCoins: 40,
       weight: 10_000,

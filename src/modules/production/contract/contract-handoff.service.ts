@@ -85,7 +85,7 @@ export class ContractHandoffService {
         studioId: round.studioId,
         offeredFeeVnd: BigInt(fee),
         milestoneStatus: StudioMilestoneStatus.IN_PROGRESS,
-        statusNote: 'Hợp đồng đã đủ chữ ký Admin và Studio',
+        statusNote: 'Hợp đồng đã đủ chữ ký Quản trị viên và Hãng phim',
         respondedAt: new Date(),
         createdById: actorId,
       },
@@ -94,7 +94,7 @@ export class ContractHandoffService {
       data: {
         handoffId: handoff.id,
         toStatus: StudioMilestoneStatus.IN_PROGRESS,
-        note: 'Hợp đồng đã đủ chữ ký, Studio bắt đầu sản xuất',
+        note: 'Hợp đồng đã đủ chữ ký, Hãng phim bắt đầu sản xuất',
         changedById: actorId,
       },
     });
@@ -126,7 +126,7 @@ export class ContractHandoffService {
       data: {
         offeredFeeVnd: BigInt(fee),
         milestoneStatus: StudioMilestoneStatus.IN_PROGRESS,
-        statusNote: 'Hợp đồng đã đủ chữ ký Admin và Studio',
+        statusNote: 'Hợp đồng đã đủ chữ ký Quản trị viên và Hãng phim',
         respondedAt: new Date(),
       },
     });
@@ -136,7 +136,7 @@ export class ContractHandoffService {
         handoffId,
         fromStatus: StudioMilestoneStatus.BRIEF_SENT,
         toStatus: StudioMilestoneStatus.IN_PROGRESS,
-        note: 'Hợp đồng đã đủ chữ ký, Studio bắt đầu sản xuất',
+        note: 'Hợp đồng đã đủ chữ ký, Hãng phim bắt đầu sản xuất',
         changedById: actorId,
       },
     });

@@ -12,7 +12,7 @@ async function refused<T extends object>(cls: new () => T, body: object) {
 describe('movie-project requests', () => {
   it('refuses a blank reason (cancel, Final Film rejection)', async () => {
     expect(await refused(ReasonRequestDto, { reason: '      ' })).toEqual(['reason']);
-    expect(await refused(ReasonRequestDto, { reason: '  Studio đóng cửa  ' })).toEqual([]);
+    expect(await refused(ReasonRequestDto, { reason: '  Hãng phim đóng cửa  ' })).toEqual([]);
   });
 
   it('takes calendar days only for deadlines and release dates (BR-38, BR-60)', async () => {

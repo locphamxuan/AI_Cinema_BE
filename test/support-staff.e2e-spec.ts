@@ -28,11 +28,7 @@ describe('AI Customer Support — Staff hand-off (e2e)', () => {
   it('member chats with the AI, then asks for a human with the button', async () => {
     const started = await member.post<Conversation>('/support/conversations');
     caseId = started.id;
-    await member.post(
-      `/support/conversations/${caseId}/messages`,
-      { content: 'Số dư Coin của tôi là bao nhiêu?' },
-      200,
-    );
+    await member.post(`/support/conversations/${caseId}/messages`, { content: 'Số dư Xu của tôi là bao nhiêu?' }, 200);
 
     const escalated = await member.post<{ conversation: Conversation }>(
       `/support/conversations/${caseId}/request-staff`,
@@ -67,7 +63,7 @@ describe('AI Customer Support — Staff hand-off (e2e)', () => {
     expect(typeof draft.draft).toBe('string');
     await staff.post(
       `/admin/support/conversations/${caseId}/ai-suggestion`,
-      { question: 'Chính sách hoàn Coin khi tập bị gỡ?' },
+      { question: 'Chính sách hoàn Xu khi tập bị gỡ?' },
       200,
     );
   });
@@ -94,7 +90,7 @@ describe('AI Customer Support — Staff hand-off (e2e)', () => {
     expect(reopened.conversation.status).toBe('WAITING_FOR_STAFF');
     await staff.post(`/admin/support/conversations/${caseId}/close`, {}, 404);
     await staff.post(`/admin/support/conversations/${caseId}/claim`, {}, 200);
-    await staff.post(`/admin/support/conversations/${caseId}/resolve`, { note: 'Đã hoàn Coin' }, 200);
+    await staff.post(`/admin/support/conversations/${caseId}/resolve`, { note: 'Đã hoàn Xu' }, 200);
     // The member confirms the work and the case closes.
     await member.post(`/support/conversations/${caseId}/confirm-resolved`, { rating: 5 }, 200);
     await member.post(`/support/conversations/${caseId}/request-staff`, {}, 409);

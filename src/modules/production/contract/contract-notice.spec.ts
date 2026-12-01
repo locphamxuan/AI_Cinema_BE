@@ -20,12 +20,12 @@ describe('tellContractUpdate', () => {
       notifications as unknown as NotificationService,
       tx,
       contract,
-      'Studio báo giá, chờ bạn ký.',
+      'Hãng phim báo giá, chờ bạn ký.',
       'Bạn đã báo giá, chờ AI Cinema ký xác nhận.',
     );
     expect(notifications.notify).toHaveBeenCalledWith(
       ['cm1'],
-      expect.objectContaining({ type: NOTIFICATION_TYPE.CONTRACT_UPDATED, body: 'Studio báo giá, chờ bạn ký.' }),
+      expect.objectContaining({ type: NOTIFICATION_TYPE.CONTRACT_UPDATED, body: 'Hãng phim báo giá, chờ bạn ký.' }),
       tx,
     );
     expect(notifications.notify).toHaveBeenCalledWith(

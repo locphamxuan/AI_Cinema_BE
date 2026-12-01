@@ -40,7 +40,7 @@ export function mockReply(
   if (intent === 'tool') {
     return {
       reply:
-        'Đây là môi trường mock: câu trả lời dựa trên dữ liệu mẫu. Khi AI được bật, mình sẽ kiểm tra số dư Coin, gói và quyền xem từ hệ thống trước khi trả lời.',
+        'Đây là môi trường mock: câu trả lời dựa trên dữ liệu mẫu. Khi AI được bật, mình sẽ kiểm tra số dư Xu, gói và quyền xem từ hệ thống trước khi trả lời.',
       resolution: 'ANSWERED',
       confidence: 0.6,
       quickReplies: [SUPPORT_QUICK_REPLY.REQUEST_STAFF],
@@ -49,7 +49,7 @@ export function mockReply(
   }
   return {
     reply:
-      'Mình là Trợ lý AI của AI Cinema (mock). Bạn có thể hỏi về gói dịch vụ, Coin, thanh toán, quyền xem nội dung hoặc thiết bị.',
+      'Mình là Trợ lý AI của AI Cinema (mock). Bạn có thể hỏi về gói dịch vụ, Xu, thanh toán, quyền xem nội dung hoặc thiết bị.',
     resolution: 'ANSWERED',
     confidence: 0.7,
     quickReplies: [SUPPORT_QUICK_REPLY.CONFIRM_RESOLVED, SUPPORT_QUICK_REPLY.REQUEST_STAFF],

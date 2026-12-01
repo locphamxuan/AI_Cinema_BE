@@ -140,7 +140,7 @@ export class ContentReviewService {
     return this.mailStudio(tx, asset, `Yêu cầu sửa tập ${episode.episodeNumber} của phim "${episode.movie.title}"`, [
       `AI Cinema yêu cầu sửa tập ${episode.episodeNumber} (bản ${asset.version}) của phim "${episode.movie.title}":`,
       comments,
-      'Sau khi sửa, vui lòng nộp lại bản mới trên Studio Web.',
+      'Sau khi sửa, vui lòng nộp lại bản mới trên Cổng hãng phim.',
     ]);
   }
 
