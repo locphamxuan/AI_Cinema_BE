@@ -4,9 +4,18 @@ const valueAfter = (args: string[], flag: string) => args[args.indexOf(flag) + 1
 
 describe('FFmpeg HLS ladder (LI-02)', () => {
   it('never upscales, but keeps at least 360p', () => {
-    expect(ladderFor(2160).map((r) => r.name)).toEqual(['1080p', '720p', '360p']);
-    expect(ladderFor(720).map((r) => r.name)).toEqual(['720p', '360p']);
-    expect(ladderFor(240).map((r) => r.name)).toEqual(['360p']);
+    expect(ladderFor({ height: 2160 }).map((r) => r.name)).toEqual(['1080p', '720p', '360p']);
+    expect(ladderFor({ height: 720 }).map((r) => r.name)).toEqual(['720p', '360p']);
+    expect(ladderFor({ height: 240 }).map((r) => r.name)).toEqual(['360p']);
+  });
+
+  it('puts a cinema-wide film in the 1080p rung by its long side and keeps its shape', () => {
+    expect(ladderFor({ width: 1920, height: 800 }).map((r) => r.name)).toEqual(['1080p', '720p', '360p']);
+    expect(ladderFor({ width: 1440, height: 1080 }).map((r) => r.name)).toEqual(['1080p', '720p', '360p']);
+    expect(ladderFor({ width: 1280, height: 534 }).map((r) => r.name)).toEqual(['720p', '360p']);
+    const args = hlsArguments('/tmp/in.mp4', { durationSeconds: 60, width: 1920, height: 800, hasAudio: false });
+    expect(args.join(' ')).toContain('scale=1280:720:force_original_aspect_ratio=decrease:force_divisible_by=2');
+    expect(args.join(' ')).toContain('name:1080p');
   });
 
   it('encodes one rendition per rung with audio when the source has some', () => {
@@ -32,9 +41,15 @@ describe('ffprobe output', () => {
   it('reads the duration, the picture height and whether there is sound', () => {
     const json = JSON.stringify({
       format: { duration: '612.48' },
-      streams: [{ codec_type: 'video', height: 1080 }, { codec_type: 'audio' }],
+      streams: [{ codec_type: 'video', width: 1920, height: 1080 }, { codec_type: 'audio' }],
     });
-    expect(parseFfprobe(json)).toMatchObject({ durationSeconds: 612, height: 1080, hasAudio: true, rotated: false });
+    expect(parseFfprobe(json)).toMatchObject({
+      durationSeconds: 612,
+      width: 1920,
+      height: 1080,
+      hasAudio: true,
+      rotated: false,
+    });
   });
 
   it('refuses a file without a video stream', () => {
@@ -59,6 +74,9 @@ describe('stream copy of the top rung', () => {
     expect(copiesTopRung({ ...h264, videoCodec: 'hevc' })).toBe(false);
     expect(copiesTopRung({ ...h264, pixelFormat: 'yuv420p10le' })).toBe(false);
     expect(copiesTopRung({ ...h264, height: 1088 })).toBe(false);
+    // A wide film already 1920 px across is the 1080p rung as it is; a 1600 px one would need scaling.
+    expect(copiesTopRung({ ...h264, width: 1920, height: 800 })).toBe(true);
+    expect(copiesTopRung({ ...h264, width: 1600, height: 900 })).toBe(false);
     expect(copiesTopRung({ ...h264, videoBitrate: 20_000_000 })).toBe(false);
     expect(copiesTopRung({ ...h264, videoBitrate: undefined })).toBe(false);
     expect(copiesTopRung({ ...h264, rotated: true })).toBe(false);
@@ -67,7 +85,11 @@ describe('stream copy of the top rung', () => {
   it('copies video and AAC sound of the top rung and encodes only the lower ones', () => {
     const args = hlsArguments('/tmp/in.mp4', h264);
 
-    expect(valueAfter(args, '-filter_complex')).toBe('[0:v]split=2[s1][s2];[s1]scale=-2:720[o1];[s2]scale=-2:360[o2]');
+    expect(valueAfter(args, '-filter_complex')).toBe(
+      '[0:v]split=2[s1][s2];' +
+        '[s1]scale=1280:720:force_original_aspect_ratio=decrease:force_divisible_by=2[o1];' +
+        '[s2]scale=640:360:force_original_aspect_ratio=decrease:force_divisible_by=2[o2]',
+    );
     expect(valueAfter(args, '-c:v:0')).toBe('copy');
     expect(valueAfter(args, '-c:v:1')).toBe('libx264');
     expect(args).not.toContain('-preset:v:0');

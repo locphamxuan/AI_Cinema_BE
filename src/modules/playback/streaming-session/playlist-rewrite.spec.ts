@@ -26,6 +26,18 @@ describe('playlist-rewrite', () => {
     expect(variants[0].tag).toBe('#EXT-X-STREAM-INF:BANDWIDTH=2800000,RESOLUTION=1280x720');
   });
 
+  it('treats a wide film by its rung, not its pixel height', () => {
+    const wide = [
+      '#EXTM3U',
+      '#EXT-X-STREAM-INF:BANDWIDTH=5000000,RESOLUTION=1920x700',
+      '1080p/index.m3u8',
+      '#EXT-X-STREAM-INF:BANDWIDTH=2800000,RESOLUTION=1280x466',
+      '720p/index.m3u8',
+    ].join('\n');
+    expect(selectVariants(wide, STREAM_URL, 720).map((variant) => variant.folder)).toEqual(['720p']);
+    expect(selectVariants(wide, STREAM_URL, 1080).map((variant) => variant.folder)).toEqual(['1080p', '720p']);
+  });
+
   it('skips a stream tag with no URI line after it', () => {
     const raw = '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\n#EXT-X-ENDLIST';
     expect(selectVariants(raw, STREAM_URL, 1080)).toEqual([]);
