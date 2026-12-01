@@ -74,8 +74,6 @@ model User {
   devices                 UserDevice[]
   watchProgresses         WatchProgress[]
   genrePreferences        UserGenrePreference[]
-  scriptVersionsSubmitted ScriptVersion[]           @relation("ScriptVersionSubmittedBy")
-  scriptReviews           ScriptReview[]            @relation("ScriptReviewer")
   authorizationCodes      AuthorizationCode[]
   episodesFinalConfirmed  Episode[]                 @relation("EpisodeFinalConfirmedBy")
   supportConversations    SupportConversation[]     @relation("SupportConversationMember")

@@ -20,7 +20,8 @@ model Episode {
     /// Numbered across the whole movie, used by Free Starter Episodes (BR-03).
     episodeNumber         Int           @map("episode_number")
     title                 String        @db.VarChar(255)
-    synopsis              String?       @db.Text
+    /// The episode's script, written by the Content Manager for the studio only (2026-12-01); a file may go with it.
+    script                String?       @db.Text
     thumbnailUrl          String?       @map("thumbnail_url") @db.VarChar(500)
     status                EpisodeStatus @default(DRAFT)
     /// BR-31: set by the Reviewer, no platform limit.
@@ -58,6 +59,7 @@ model Episode {
     publications       Publication[]
     priceAlerts        PriceAlert[]
     changeRequests     ProjectChangeRequest[]
+    scriptFiles        MovieIdeaFile[]
     accesses           EpisodeAccess[]
     streamingSessions  StreamingSession[]
     watchProgresses    WatchProgress[]

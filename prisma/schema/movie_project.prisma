@@ -33,6 +33,8 @@ model MovieProject {
   stopReason      String?       @map("stop_reason") @db.Text
   /// When the project was stopped (after contract signed).
   stoppedAt       DateTime?     @map("stopped_at") @db.Timestamptz(6)
+  /// When the Content Manager pressed "Hoàn tất kịch bản" (every episode had its script); the contract went out then.
+  scriptCompletedAt DateTime?   @map("script_completed_at") @db.Timestamptz(6)
   /// The poster image the studio sent with its film (private object); the Reviewer downloads it and sets the movie poster.
   studioPosterKey        String?   @map("studio_poster_key") @db.VarChar(500)
   studioPosterFileName   String?   @map("studio_poster_file_name") @db.VarChar(255)
@@ -50,7 +52,6 @@ model MovieProject {
   changeRequests     ProjectChangeRequest[]
   costRequests       ProductionCostRequest[]
   contracts          Contract[]
-  script             ProjectScript?
   auditLogs          AuditLog[]
 
   @@index([status])
