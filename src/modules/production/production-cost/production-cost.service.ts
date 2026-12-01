@@ -77,7 +77,7 @@ export class ProductionCostService {
     return { ...(await this.summary(projectId)), entries };
   }
 
-  /** The Admin sets the budget once, then corrects it with a reason; it never drops below what is committed. */
+  /** The Content Manager sets the budget once, then corrects it with a reason; it never drops below what is committed. */
   async addEntry(projectId: string, dto: AddCostEntryRequestDto, user: AuthenticatedUser) {
     await this.prisma.$transaction(async (tx) => {
       await this.lock(tx, projectId);
@@ -99,12 +99,16 @@ export class ProductionCostService {
         actorId: user.id,
         payload: { amountVnd: dto.amountVnd, reason },
       });
-      await this.notifyReviewer(tx, project, {
-        title: isBudget
-          ? `Admin đặt ngân sách sản xuất ${vnd(dto.amountVnd)} cho phim "${project.movie.title}"`
-          : `Admin điều chỉnh ngân sách sản xuất phim "${project.movie.title}" ${dto.amountVnd > 0 ? '+' : ''}${vnd(dto.amountVnd)}`,
-        body: reason ?? undefined,
-      });
+      // The Content Manager who changed the budget is not told about it; anyone else acting on the project is named
+      // by what happened, never as "Admin" (owner, 2026-12-01).
+      if (user.id !== project.managerId) {
+        await this.notifyReviewer(tx, project, {
+          title: isBudget
+            ? `Ngân sách sản xuất phim "${project.movie.title}" được đặt ${vnd(dto.amountVnd)}`
+            : `Ngân sách sản xuất phim "${project.movie.title}" được điều chỉnh ${dto.amountVnd > 0 ? '+' : ''}${vnd(dto.amountVnd)}`,
+          body: reason ?? undefined,
+        });
+      }
     });
     return this.ledger(projectId, user);
   }

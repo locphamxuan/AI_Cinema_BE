@@ -202,7 +202,7 @@ export class StudioHandoffService {
       [project.managerId],
       {
         type: NOTIFICATION_TYPE.STUDIO_HANDOFF_SENT,
-        title: `Admin đổi Studio của phim "${project.movie.title}" sang ${studio.name}`,
+        title: `Phim "${project.movie.title}" đã đổi Studio sang ${studio.name}`,
         body: `Lý do: ${reason}. Chi phí mất do đổi Studio: ${formatVnd(forfeitedVnd)}. Brief mới đề xuất ${formatVnd(brief.offeredFeeVnd)}.`,
         link: `/projects/${project.id}/studio`,
         payload: { projectId: project.id, handoffId: created.id, studioId: studio.id, seasonId },

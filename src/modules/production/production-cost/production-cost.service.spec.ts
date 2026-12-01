@@ -51,12 +51,24 @@ describe('ProductionCostService', () => {
     expect(db.productionCostEntry.create).toHaveBeenCalledWith({
       data: expect.objectContaining({ entryType: 'BUDGET', amountVnd: 150_000_000n, createdById: 'admin' }) as unknown,
     });
-    expect(notifications.notify).toHaveBeenCalledWith(['reviewer'], expect.anything(), db);
+    expect(notifications.notify).toHaveBeenCalledWith(
+      ['reviewer'],
+      expect.objectContaining({ title: 'Ngân sách sản xuất phim "Phim" được đặt 150.000.000 VND' }),
+      db,
+    );
 
     state(150_000_000);
     await expect(
       service.addEntry('p1', { entryType: ProductionCostEntryType.BUDGET, amountVnd: 1000 }, ADMIN),
     ).rejects.toThrow(ConflictException);
+  });
+
+  it('does not tell the Content Manager about a budget they set themselves', async () => {
+    state(0);
+    const manager = { ...ADMIN, id: 'reviewer' };
+    await service.addEntry('p1', { entryType: ProductionCostEntryType.BUDGET, amountVnd: 150_000_000 }, manager);
+    expect(db.productionCostEntry.create).toHaveBeenCalled();
+    expect(notifications.notify).not.toHaveBeenCalled();
   });
 
   it('needs a budget and a reason before a correction', async () => {

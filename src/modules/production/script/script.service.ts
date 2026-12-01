@@ -134,7 +134,7 @@ export class ScriptService {
         tx,
         [project.managerId],
         project,
-        `Admin đã duyệt Kịch bản Final (bản ${version}); hệ thống gửi hợp đồng mẫu cho Studio "${chosen.name}".`,
+        `Kịch bản bản cuối (bản ${version}) đã chốt; hệ thống gửi hợp đồng mẫu cho Studio "${chosen.name}".`,
       );
       ({ mailId } = await this.contracts.sendTemplate(tx, projectId, admin.id, dto.terms));
       return this.find(projectId, tx);
