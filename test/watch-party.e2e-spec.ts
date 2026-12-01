@@ -132,13 +132,16 @@ describe('Watch party and recommendations (e2e)', () => {
     await chosen.post(leave, { action: 'DISBAND' }, 200);
   });
 
-  it('recommends to a member and shows trending titles to a guest (BR-68)', async () => {
+  it('recommends to a member and shows trending titles (BR-68)', async () => {
     const forYou = await member.get<{ movieId: string; source: string }[]>('/recommendations/for-you');
     expect(Array.isArray(forYou)).toBe(true);
     expect(forYou.every((r) => r.source === 'hybrid')).toBe(true);
 
-    const trending = await request(app.getHttpServer()).get('/api/recommendations/trending').expect(200);
-    const rows = trending.body as { movieId: string; ageRating: string | null; source: string; score: number }[];
+    await request(app.getHttpServer()).get('/api/recommendations/trending').expect(401);
+    const rows =
+      await member.get<{ movieId: string; ageRating: string | null; source: string; score: number }[]>(
+        '/recommendations/trending',
+      );
     // Other suites publish movies too: assert the ranking, not where this project lands in it.
     expect(rows.length).toBeGreaterThan(0);
     expect(rows.every((r, i) => i === 0 || rows[i - 1].score >= r.score)).toBe(true);
@@ -172,13 +175,12 @@ describe('Watch party and recommendations (e2e)', () => {
     await member.get('/recommendations/after/not-a-uuid', 400);
   });
 
-  it('shows similar movies on a movie page to guests, never the movie itself', async () => {
-    const res = await request(app.getHttpServer()).get(`/api/recommendations/similar/${project.id}`).expect(200);
-    const rows = res.body as { movieId: string; source: string; ageRating: string | null }[];
+  it('shows similar movies on a movie page, never the movie itself', async () => {
+    const rows = await member.get<{ movieId: string; source: string; ageRating: string | null }[]>(
+      `/recommendations/similar/${project.id}`,
+    );
     expect(rows.every((r) => r.movieId !== project.id && r.source === 'similar' && r.ageRating !== 'T18')).toBe(true);
-    await request(app.getHttpServer())
-      .get('/api/recommendations/similar/00000000-0000-4000-8000-000000000000')
-      .expect(404);
+    await member.get('/recommendations/similar/00000000-0000-4000-8000-000000000000', 404);
   });
 
   it('adds, accepts, lists, blocks and unblocks a friend (BR-69 invites)', async () => {

@@ -2,7 +2,6 @@ import { Body, Controller, Get, Post } from '@nestjs/common';
 import { PERMISSION } from 'src/common/auth/permissions';
 import { RequirePermission } from 'src/common/decorators/require-permission.decorator';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { Public } from 'src/common/decorators/public.decorator';
 import { ApiPaginatedResponse, Paginate, type PaginateQuery } from '@nestarc/pagination';
 import { GenreDto } from './dto/genre.dto';
 import { CreateGenreRequestDto } from './dto/create-genre.request.dto';
@@ -14,7 +13,7 @@ export class GenreController {
   constructor(private readonly genreService: GenreService) {}
 
   @Get()
-  @Public()
+  @ApiBearerAuth()
   @ApiPaginatedResponse(GenreDto)
   async findAll(@Paginate() query: PaginateQuery) {
     return this.genreService.findAll(query);

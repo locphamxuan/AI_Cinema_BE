@@ -1,13 +1,12 @@
 import { Controller, Get, Param, ParseIntPipe, ParseUUIDPipe, Query } from '@nestjs/common';
-import { ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { Paginate, type PaginateQuery } from '@nestarc/pagination';
-import { Public } from 'src/common/decorators/public.decorator';
 import { CatalogService } from './catalog.service';
 
 const ID = new ParseUUIDPipe({ version: '4' });
 
 @ApiTags('catalog')
-@Public()
+@ApiBearerAuth()
 @Controller()
 export class CatalogController {
   constructor(private readonly catalog: CatalogService) {}
