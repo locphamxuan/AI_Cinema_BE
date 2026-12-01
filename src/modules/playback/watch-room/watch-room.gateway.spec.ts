@@ -17,8 +17,9 @@ function setup() {
   const invites = { invite: jest.fn() };
   const cluster = new RoomCluster({ redisUrl: null } as unknown as AppConfig);
   jest.spyOn(cluster, 'isOnline').mockResolvedValue(false);
+  const prisma = { roomParticipant: { count: jest.fn().mockResolvedValue(1), updateMany: jest.fn() } };
   const gateway = new WatchRoomGateway(
-    { roomParticipant: { count: jest.fn() } } as unknown as PrismaService,
+    prisma as unknown as PrismaService,
     rooms as unknown as WatchRoomService,
     invites as unknown as RoomInviteService,
     {} as RoomTerminationService,
@@ -33,7 +34,7 @@ function setup() {
   const leave = jest.fn();
   const client = { id: 's1', data: { userId: 'u1' }, emit, join: jest.fn(), leave } as unknown as Socket;
   const server = gateway.server;
-  return { gateway, rooms, invites, cluster, client, emit, roomEmit, server, leave };
+  return { gateway, rooms, invites, cluster, client, emit, roomEmit, server, leave, prisma };
 }
 
 describe('WatchRoomGateway payload and seat checks', () => {
@@ -105,6 +106,26 @@ describe('WatchRoomGateway payload and seat checks', () => {
     expect(leaveOldSocket).toHaveBeenCalledWith(`room:${ROOM}`);
     expect(cluster.seats.isSeated(ROOM, 'u1')).toBe(false);
     expect(roomEmit).toHaveBeenCalledWith(ROOM_EVENT.HOST_CHANGED, { newHostUserId: 'u2', reason: 'HOST_LEFT' });
+    // Every screen gets the count still in the room with the leaver, so nobody shows a stale x/4.
+    expect(roomEmit).toHaveBeenCalledWith(ROOM_EVENT.PARTICIPANT_LEFT, { userId: 'u1', count: 1 });
+  });
+
+  it('takes a member whose app dropped out of the room at once and tells the room the new count', async () => {
+    const { gateway, cluster, client, roomEmit, server, prisma } = setup();
+    (server as unknown as { in: jest.Mock }).in = jest.fn(() => ({ fetchSockets: jest.fn().mockResolvedValue([]) }));
+    cluster.live.seed(ROOM, 'host', 'PLAYING', 0);
+    cluster.seats.connect('u1', client);
+    cluster.seats.take(ROOM, 'u1', client);
+    (client.data as { roomId?: string }).roomId = ROOM;
+
+    gateway.handleDisconnect(client);
+    await new Promise((resolve) => setImmediate(resolve));
+
+    expect(prisma.roomParticipant.updateMany).toHaveBeenCalledWith({
+      where: { roomId: ROOM, userId: 'u1', leftAt: null },
+      data: { leftAt: expect.any(Date) as unknown },
+    });
+    expect(roomEmit).toHaveBeenCalledWith(ROOM_EVENT.PARTICIPANT_LEFT, { userId: 'u1', count: 1 });
   });
 
   it('keeps the socket seated when the leave transaction fails', async () => {
