@@ -25,10 +25,10 @@ const NEW_PROJECT = {
 describe('MovieProjectService', () => {
   const paginateMock = paginate as jest.MockedFunction<typeof paginate>;
   const db = {
-    movie: { create: jest.fn(), update: jest.fn() },
+    movie: { create: jest.fn(), update: jest.fn(), delete: jest.fn() },
     movieProject: { update: jest.fn(), findUniqueOrThrow: jest.fn() },
     season: { create: jest.fn() },
-    episode: { createMany: jest.fn() },
+    episode: { createMany: jest.fn(), count: jest.fn() },
     genre: { count: jest.fn() },
     movieGenre: { deleteMany: jest.fn(), createMany: jest.fn() },
     auditLog: { groupBy: jest.fn() },
@@ -69,6 +69,14 @@ describe('MovieProjectService', () => {
     db.movieProject.findUniqueOrThrow.mockResolvedValue(detailRow);
     db.auditLog.groupBy.mockResolvedValue([]);
     costs.summary.mockResolvedValue({ remainingVnd: 5 });
+    db.episode.count.mockResolvedValue(0);
+    db.movie.delete.mockResolvedValue({});
+    access.project.mockResolvedValue({
+      id: 'p1',
+      status: ProjectStatus.DRAFT,
+      studioId: null,
+      movie: { title: 'Phim' },
+    });
   });
 
   describe('create', () => {
@@ -242,5 +250,31 @@ describe('MovieProjectService', () => {
     auditLog.findForProject.mockResolvedValue([{ id: 'a1' }]);
     await expect(service.events('p1', ADMIN)).resolves.toEqual([{ id: 'a1' }]);
     expect(access.project).toHaveBeenCalledWith('p1', ADMIN, 'read');
+  });
+
+  describe('remove', () => {
+    it('permanently deletes the movie and audits it when nothing was published', async () => {
+      await expect(service.remove('p1', ADMIN)).resolves.toBeUndefined();
+      expect(db.movie.delete).toHaveBeenCalledWith({ where: { id: 'p1' } });
+      expect(auditLog.record).toHaveBeenCalledWith(
+        expect.objectContaining({ action: CONTENT_EVENT.PROJECT_DELETED, entityId: 'p1', actorId: 'admin' }),
+        db,
+      );
+    });
+
+    it('refuses a movie that still has a published episode', async () => {
+      db.episode.count.mockResolvedValue(2);
+      await expect(service.remove('p1', ADMIN)).rejects.toMatchObject({
+        response: { details: { reason: 'PROJECT_HAS_PUBLISHED_EPISODE' } },
+      });
+      expect(db.movie.delete).not.toHaveBeenCalled();
+    });
+
+    it('refuses a movie held back by production or financial records (Restrict foreign key)', async () => {
+      db.movie.delete.mockRejectedValueOnce({ code: 'P2003' });
+      await expect(service.remove('p1', ADMIN)).rejects.toMatchObject({
+        response: { details: { reason: 'PROJECT_HAS_RECORDS' } },
+      });
+    });
   });
 });

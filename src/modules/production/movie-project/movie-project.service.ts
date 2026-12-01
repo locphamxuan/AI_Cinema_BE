@@ -1,5 +1,5 @@
-import { ForbiddenException, Injectable } from '@nestjs/common';
-import { ProductionCostEntryType, ProjectStatus, Prisma } from '@prisma/client';
+import { ConflictException, ForbiddenException, Injectable } from '@nestjs/common';
+import { EpisodeStatus, ProductionCostEntryType, ProjectStatus, Prisma } from '@prisma/client';
 import { paginate, type PaginateQuery } from '@nestarc/pagination';
 import type { AuthenticatedUser } from 'src/common/auth/authenticated-user';
 import { PrismaService, type PrismaTx } from 'src/infrastructure/prisma/prisma.service';
@@ -239,6 +239,51 @@ export class MovieProjectService {
   async events(projectId: string, user: AuthenticatedUser) {
     await this.access.project(projectId, user, 'read');
     return this.auditLog.findForProject(projectId);
+  }
+
+  /**
+   * Admin (sensitive): permanently delete a movie project and its catalog movie. A movie that reached the
+   * audience (a PUBLISHED episode) is refused — unpublish it first. A movie that still holds production or
+   * financial records (cost entries, media, publications, Coin purchases) is refused too, so the Coin ledger
+   * and audit trail stay intact (BR-19, BR-52); cancel it and refund its payments first.
+   */
+  async remove(projectId: string, user: AuthenticatedUser) {
+    const project = await this.access.project(projectId, user, 'read');
+    const published = await this.prisma.episode.count({
+      where: { movieId: projectId, status: EpisodeStatus.PUBLISHED },
+    });
+    if (published) {
+      throw new ConflictException({
+        message: 'A movie with a published episode cannot be deleted; unpublish it first',
+        details: { reason: 'PROJECT_HAS_PUBLISHED_EPISODE' },
+      });
+    }
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        // Deleting the catalog movie cascades to the project, seasons, episodes and their children; a
+        // Restrict foreign key (cost entries, media, publications, Coin purchases) aborts the whole delete.
+        await tx.movie.delete({ where: { id: projectId } });
+        await this.auditLog.record(
+          {
+            action: CONTENT_EVENT.PROJECT_DELETED,
+            entityType: 'MovieProject',
+            entityId: projectId,
+            projectId: null,
+            actorId: user.id,
+            payload: { title: project.movie.title },
+          },
+          tx,
+        );
+      });
+    } catch (error) {
+      if ((error as { code?: string }).code === 'P2003') {
+        throw new ConflictException({
+          message: 'The movie has production or financial records; cancel it and refund its payments first',
+          details: { reason: 'PROJECT_HAS_RECORDS' },
+        });
+      }
+      throw error;
+    }
   }
 
   private async replaceGenres(tx: PrismaTx, movieId: string, genreIds: string[]) {

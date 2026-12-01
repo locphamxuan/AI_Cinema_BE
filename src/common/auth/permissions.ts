@@ -12,6 +12,7 @@ export const PERMISSION = {
   PROJECT_MANAGE: 'project:manage',
   PROJECT_READ_ALL: 'project:read.all',
   PROJECT_OVERSEE: 'project:oversee',
+  MOVIE_DELETE: 'movie:delete',
   COST_ADJUST: 'cost:adjust',
   CONTRACT_MANAGE: 'contract:manage',
   CONTRACT_DOCUMENT_READ: 'contract:document.read',
@@ -74,6 +75,11 @@ export const PERMISSION_CATALOG: Record<PermissionKey, { area: string; descripti
   'project:oversee': {
     area: 'movie-project',
     description: 'Reassign the Content Manager of a project, cancel or stop a project, as oversight',
+  },
+  'movie:delete': {
+    area: 'movie-project',
+    description:
+      'Permanently delete a movie project and its catalog movie (Admin, sensitive); refused while a published episode or financial records remain',
   },
   'cost:adjust': { area: 'movie-project', description: 'Set the production budget (VND) of a project and correct it' },
   'contract:manage': {
@@ -210,6 +216,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<UserRole, PermissionKey[]> = {
   ADMIN: [
     PERMISSION.PROJECT_READ_ALL,
     PERMISSION.PROJECT_OVERSEE,
+    PERMISSION.MOVIE_DELETE,
     PERMISSION.STUDIO_MANAGE,
     PERMISSION.CONTRACT_DOCUMENT_READ,
     PERMISSION.USER_READ,
