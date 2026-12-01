@@ -2,8 +2,8 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
-import { BadRequestException, NotFoundException, StreamableFile } from '@nestjs/common';
-import { UserRole } from '@prisma/client';
+import { BadRequestException, ConflictException, NotFoundException, StreamableFile } from '@nestjs/common';
+import { ProjectStatus, UserRole } from '@prisma/client';
 import type { PrismaService } from 'src/infrastructure/prisma/prisma.service';
 import type { ObjectStorage } from 'src/infrastructure/storage/object-storage';
 import type { AuditLogService } from 'src/modules/platform/audit-log/audit-log.service';
@@ -45,7 +45,7 @@ describe('StudioPosterService', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     accounts.studioOf.mockResolvedValue('s1');
-    access.studioProject.mockResolvedValue({ id: 'p1' });
+    access.studioProject.mockResolvedValue({ id: 'p1', status: ProjectStatus.IN_PRODUCTION });
     prisma.movieProject.findUniqueOrThrow.mockResolvedValue({ studioPosterKey: null });
     tx.movieProject.update.mockResolvedValue({
       studioPosterFileName: 'Poster phim.png',
@@ -116,6 +116,20 @@ describe('StudioPosterService', () => {
       access.studioProject.mockRejectedValue(new NotFoundException());
       await expect(service.upload('p9', image(), STUDIO_USER)).rejects.toBeInstanceOf(NotFoundException);
       expect(storage.putBuffer).not.toHaveBeenCalled();
+    });
+
+    it.each([ProjectStatus.STOPPED, ProjectStatus.CANCELLED, ProjectStatus.DRAFT, ProjectStatus.COMPLETED])(
+      'refuses a poster while the project is %s, as a film delivery',
+      async (status) => {
+        access.studioProject.mockResolvedValue({ id: 'p1', status });
+        await expect(service.upload('p1', image(), STUDIO_USER)).rejects.toBeInstanceOf(ConflictException);
+        expect(storage.putBuffer).not.toHaveBeenCalled();
+      },
+    );
+
+    it('takes a poster while a completed movie is being fixed', async () => {
+      access.studioProject.mockResolvedValue({ id: 'p1', status: ProjectStatus.UNDER_REVISION });
+      await expect(service.upload('p1', image(), STUDIO_USER)).resolves.toBeDefined();
     });
   });
 

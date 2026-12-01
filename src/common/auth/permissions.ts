@@ -68,12 +68,12 @@ export const PERMISSION_CATALOG: Record<PermissionKey, { area: string; descripti
   },
   'project:manage': {
     area: 'movie-project',
-    description: 'Edit the seasons, episodes and idea files of an own project, cancel it',
+    description: 'Edit the seasons, episodes and idea files of an own project, cancel or stop it',
   },
   'project:read.all': { area: 'movie-project', description: "Read every movie project, not only one's own" },
   'project:oversee': {
     area: 'movie-project',
-    description: 'Reassign the Content Manager of a project or cancel a project, as oversight',
+    description: 'Reassign the Content Manager of a project, cancel or stop a project, as oversight',
   },
   'cost:adjust': { area: 'movie-project', description: 'Set the production budget (VND) of a project and correct it' },
   'contract:manage': {

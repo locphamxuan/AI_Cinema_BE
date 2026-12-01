@@ -90,6 +90,21 @@ export class MovieProjectController {
     return this.lifecycle.cancel(projectId, dto.reason, user);
   }
 
+  @Post(':projectId/stop')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @RequirePermission(PERMISSION.PROJECT_MANAGE, PERMISSION.PROJECT_OVERSEE)
+  @ApiOperation({
+    summary:
+      'Stop a project: if no signed contract, cancels directly; if signed contract, marks STOPPED with reason; if completed, use unpublish instead',
+  })
+  stop(
+    @Param('projectId', ID) projectId: string,
+    @Body() dto: ReasonRequestDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.lifecycle.stop(projectId, dto.reason, user);
+  }
+
   @Get(':projectId/events')
   @ApiOperation({ summary: 'Content events of the project (§4.1.6), newest first' })
   events(@Param('projectId', ID) projectId: string, @CurrentUser() user: AuthenticatedUser) {

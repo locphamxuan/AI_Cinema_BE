@@ -4,7 +4,7 @@ import { IsBoolean, IsEnum, IsInt, IsOptional, IsString, Length, Max, Min, Valid
 import { Trim } from 'src/common/validation/trim';
 import { MAX_REWARD_BONUS_COINS } from '../../daily-reward/reward-ladder';
 
-/** One slot of the reward wheel (BR-09): bonus Coins or days of the monthly plan, with its chance. */
+/** One slot of the reward wheel (BR-09): bonus Coins, with its chance. */
 export class CreateRewardPrizeRequestDto {
   @ApiProperty({ example: 'bonus_50', description: 'Short key of the prize, unique; the back office makes it up' })
   @Trim()
@@ -18,7 +18,10 @@ export class CreateRewardPrizeRequestDto {
   @Length(1, 255)
   name: string;
 
-  @ApiProperty({ enum: RewardPrizeType })
+  @ApiProperty({
+    enum: RewardPrizeType,
+    description: 'Only BONUS_COIN can be added: the wheel no longer gives plan days',
+  })
   @IsEnum(RewardPrizeType)
   type: RewardPrizeType;
 
@@ -28,13 +31,6 @@ export class CreateRewardPrizeRequestDto {
   @Min(1)
   @Max(MAX_REWARD_BONUS_COINS)
   bonusCoins?: number;
-
-  @ApiPropertyOptional({ example: 3, description: 'Required for PLAN_DAYS, ignored otherwise' })
-  @ValidateIf((dto: CreateRewardPrizeRequestDto) => dto.type === RewardPrizeType.PLAN_DAYS)
-  @IsInt()
-  @Min(1)
-  @Max(30)
-  planDays?: number;
 
   @ApiProperty({
     example: 2500,

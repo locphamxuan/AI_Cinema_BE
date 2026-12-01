@@ -125,6 +125,8 @@ export class PublicationService {
       );
     }
     const mode = live ? dto.mode! : null;
+    // BR-102: a stopped project gets no new delivery, so its episodes can only be taken down for good.
+    if (mode === UnpublishMode.REVISION) assertProjectStatus(episode.project.status, RELEASING_PROJECT, 'send back');
     let mailId: string | null = null;
     await this.prisma.$transaction(async (tx) => {
       const { count } = await tx.publication.updateMany({
