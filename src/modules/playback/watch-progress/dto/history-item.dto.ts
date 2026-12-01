@@ -43,6 +43,12 @@ export class HistoryItemDto {
   available: boolean;
 
   @ApiProperty({
+    example: false,
+    description: 'The episode was taken down for good: kept in the history, left out of "Đang xem dở".',
+  })
+  removed: boolean;
+
+  @ApiProperty({
     example: null,
     nullable: true,
     description: 'Why the row cannot be opened when available is false (under revision or removed).',

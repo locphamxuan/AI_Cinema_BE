@@ -182,6 +182,7 @@ export function historyItem(row: HistoryRow): HistoryItemDto {
     completed: row.completed,
     lastWatchedAt: row.lastWatchedAt,
     available,
+    removed: !available && row.episode.revisionStartedAt === null,
     notice,
   };
 }

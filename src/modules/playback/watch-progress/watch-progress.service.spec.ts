@@ -172,12 +172,13 @@ describe('WatchProgressService', () => {
     });
 
     it('leaves a published episode openable', () => {
-      expect(historyItem(row())).toMatchObject({ available: true, notice: null });
+      expect(historyItem(row())).toMatchObject({ available: true, removed: false, notice: null });
     });
 
     it('flags an episode under revision with the maintenance notice', () => {
       expect(historyItem(row({ revisionStartedAt: new Date() }))).toMatchObject({
         available: false,
+        removed: false,
         notice: REVISION_NOTICE,
       });
     });
@@ -185,6 +186,7 @@ describe('WatchProgressService', () => {
     it('flags an episode taken down for good as removed', () => {
       expect(historyItem(row({ status: EpisodeStatus.UNPUBLISHED }))).toMatchObject({
         available: false,
+        removed: true,
         notice: REMOVED_NOTICE,
       });
     });
