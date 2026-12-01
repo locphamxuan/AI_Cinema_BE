@@ -56,7 +56,7 @@ describe('ProjectPipelineService', () => {
       expect.objectContaining({
         where: { AND: [{ managerId: 'rev' }, {}] },
         sortableColumns: ['status', 'createdAt', 'updatedAt'],
-        filterableColumns: { status: ['$eq', '$in'], managerId: ['$eq'] },
+        filterableColumns: { status: ['$eq', '$in'], managerId: ['$eq'], projectType: ['$eq', '$in'] },
       }),
     );
     expect(page.meta).toEqual({ totalItems: 3 });
