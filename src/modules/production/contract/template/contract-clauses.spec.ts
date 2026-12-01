@@ -11,10 +11,11 @@ describe('contract clauses', () => {
     expect(all[12][1][1]).toContain('Thành phố Hồ Chí Minh');
   });
 
-  it('prices the contract the studio receives at the budget ceiling and says so', () => {
+  it('prices the contract the studio receives at the offered value and says another price may be proposed', () => {
     const lines = article3(DRAFT);
-    expect(lines[0]).toContain(`${money(200_000_000)}, bằng ngân sách trần`);
-    expect(lines[1]).toContain(`Ngân sách trần Bên A dành cho Hợp đồng này là ${money(200_000_000)}`);
+    expect(lines[0]).toContain(`${money(200_000_000)}, bằng giá trị Bên A đề nghị`);
+    expect(lines[1]).toContain(`Giá trị Bên A đề nghị khi gửi Hợp đồng là ${money(200_000_000)}`);
+    expect(lines[1]).toContain('đề xuất mức giá khác');
     expect(lines.filter((line) => line.includes('Đợt'))).toEqual([
       expect.stringContaining(`Đợt 1: 30% giá trị Hợp đồng, tương đương ${money(60_000_000)}`),
       expect.stringContaining(`Đợt 2: 40% giá trị Hợp đồng, tương đương ${money(80_000_000)}`),
@@ -22,9 +23,9 @@ describe('contract clauses', () => {
     ]);
   });
 
-  it('states a lower agreed cost with its words, without calling it the ceiling', () => {
+  it('states another agreed cost with its words, without calling it the offered value', () => {
     const lines = article3({ ...DRAFT, costVnd: 170_000_000, costInWords: 'Một trăm bảy mươi triệu đồng' });
     expect(lines[0]).toContain(`${money(170_000_000)} (Bằng chữ: Một trăm bảy mươi triệu đồng), là chi phí`);
-    expect(lines[0]).not.toContain('bằng ngân sách trần');
+    expect(lines[0]).not.toContain('bằng giá trị Bên A đề nghị');
   });
 });

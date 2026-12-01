@@ -39,9 +39,6 @@ export class ContractHandoffService {
    * Throws unless the cost fits the budget left; call inside the signing transaction. The fee a waiting
    * hand-off already holds counts as available, since the signed cost replaces it.
    */
-  async assertAffordable(tx: PrismaTx, projectId: string, costVnd: number, handoffId?: string | null): Promise<void> {
-    return this.costs.assertAffordable(tx, projectId, costVnd - (await this.held(tx, handoffId)));
-  }
 
   /**
    * The budget ceiling of a contract: the most its cost may be, i.e. the budget left plus the fee its waiting
@@ -75,8 +72,8 @@ export class ContractHandoffService {
   async open(tx: PrismaTx, round: SignedRound): Promise<string> {
     if (round.handoffId) return this.start(tx, round, round.handoffId);
     const fee = Number(round.costVnd);
-    await this.costs.assertAffordable(tx, round.projectId, fee);
     const actorId = round.adminSignedById ?? round.createdById;
+    await this.costs.coverSignedFee(tx, round.projectId, fee, actorId);
     const { count } = await tx.movieProject.updateMany({
       where: { id: round.projectId, status: ProjectStatus.DRAFT },
       data: { status: ProjectStatus.IN_PRODUCTION, studioId: round.studioId, handedOffAt: new Date() },
@@ -121,8 +118,9 @@ export class ContractHandoffService {
    */
   private async start(tx: PrismaTx, round: SignedRound, handoffId: string): Promise<string> {
     const fee = Number(round.costVnd);
-    await this.assertAffordable(tx, round.projectId, fee, handoffId);
     const actorId = round.adminSignedById ?? round.createdById;
+    // What the waiting hand-off already holds is part of the budget committed to this studio.
+    await this.costs.coverSignedFee(tx, round.projectId, fee - (await this.held(tx, handoffId)), actorId);
     const { count } = await tx.studioHandoff.updateMany({
       where: { id: handoffId, milestoneStatus: StudioMilestoneStatus.BRIEF_SENT },
       data: {

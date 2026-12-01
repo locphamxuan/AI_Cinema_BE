@@ -84,7 +84,7 @@ describe('ContractService', () => {
   };
   const prisma = { ...db, $transaction: jest.fn((work: (tx: unknown) => Promise<unknown>) => work(db)) };
   const access = { project: jest.fn() };
-  const handoffs = { open: jest.fn(), assertAffordable: jest.fn(), ceiling: jest.fn() };
+  const handoffs = { open: jest.fn(), ceiling: jest.fn() };
   const signatures = { prepare: jest.fn(), attach: jest.fn(), discard: jest.fn(), assertCounterpartSigned: jest.fn() };
   const completion = { complete: jest.fn() };
   const notifications = { notify: jest.fn(), adminIds: jest.fn(), studioAccountIds: jest.fn() };
@@ -124,7 +124,7 @@ describe('ContractService', () => {
     expect(mails.queue).toHaveBeenCalledWith(
       db,
       expect.objectContaining({
-        lines: expect.arrayContaining([expect.stringContaining('Ngân sách trần cho hợp đồng: 200.000.000')]),
+        lines: expect.arrayContaining([expect.stringContaining('Giá trị hợp đồng đề nghị: 200.000.000')]),
       }),
     );
     expect(db.contract.create).toHaveBeenCalledWith(
@@ -280,7 +280,6 @@ describe('ContractService', () => {
     const next = await service.counter('c1', 160_000_000, ADMIN, file);
 
     expect(signatures.prepare).toHaveBeenCalledWith('p1', ContractDocumentSide.ADMIN, file);
-    expect(handoffs.assertAffordable).toHaveBeenCalledWith(db, 'p1', 160_000_000, null);
     expect(db.contract.update).toHaveBeenCalledWith({
       where: { id: 'c1' },
       data: { status: ContractStatus.SUPERSEDED },
@@ -305,9 +304,6 @@ describe('ContractService', () => {
     await service.counter('c1', 160_000_000, ADMIN, file);
 
     expect(handoffs.ceiling).toHaveBeenCalledWith(db, 'p1', null);
-    expect(handoffs.ceiling.mock.invocationCallOrder[0]).toBeGreaterThan(
-      handoffs.assertAffordable.mock.invocationCallOrder[0],
-    );
     expect(db.contract.create).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ costVnd: 160_000_000n, ceilingVnd: 210_000_000n }) }),
     );

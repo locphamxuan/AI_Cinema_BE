@@ -61,12 +61,12 @@ export const PAYMENTS: [number, string][] = [
 
 function value(c: ContractDraft): string[] {
   const words = c.costInWords ? ` (Bằng chữ: ${c.costInWords})` : '';
-  const atCeiling = c.costVnd === c.budgetVnd ? ', bằng ngân sách trần Bên A dành cho Hợp đồng này' : '';
+  const atCeiling = c.costVnd === c.budgetVnd ? ', bằng giá trị Bên A đề nghị khi gửi Hợp đồng' : '';
   return [
     `3.1. Giá trị Hợp đồng là ${money(c.costVnd)}${words}${atCeiling}, là chi phí sản xuất trọn gói, đã bao gồm thuế giá trị ` +
       'gia tăng và mọi chi phí để Bên B hoàn thành công việc.',
-    `3.2. Ngân sách trần Bên A dành cho Hợp đồng này là ${money(c.budgetVnd)}. Bên B được đề xuất giá trị thấp hơn trên ` +
-      'Hệ thống AI Cinema; hệ thống từ chối mọi đề xuất vượt ngân sách trần.',
+    `3.2. Giá trị Bên A đề nghị khi gửi Hợp đồng là ${money(c.budgetVnd)}. Bên B được ký ở mức này hoặc đề xuất mức giá ` +
+      'khác trên Hệ thống AI Cinema; giá trị Hợp đồng là mức giá cả hai bên cùng ký.',
     '3.3. Bên A thanh toán cho Bên B thành ba đợt:',
     ...PAYMENTS.map(
       ([share, when], i) =>

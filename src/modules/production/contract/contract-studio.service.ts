@@ -61,7 +61,8 @@ export class StudioContractService {
 
   /**
    * Studio: signs the contract it was sent with its signature image. Without a cost it signs at the value printed
-   * on it, the budget ceiling; with one it proposes a lower cost. Either way the Admin countersigns next.
+   * on it, the project budget; with one it proposes another price, higher or lower (owner, 2026-12-01). Either way the
+   * Content Manager countersigns next, and a higher signed price raises the budget.
    */
   async propose(
     contractId: string,
@@ -85,7 +86,6 @@ export class StudioContractService {
           details: { reason: 'NO_BUDGET_LEFT' },
         });
       }
-      await this.handoffs.assertAffordable(tx, contract.projectId, costVnd, contract.handoffId);
       await tx.contract.update({
         where: { id: contractId },
         data: {
@@ -144,7 +144,6 @@ export class StudioContractService {
       const contract = await lockedContract(tx, contractId, actor.studioId);
       assertContractStatus(contract, ContractStatus.ADMIN_COUNTERED, 'answer with another price');
       assertNewCost(contract, costVnd);
-      await this.handoffs.assertAffordable(tx, contract.projectId, costVnd, contract.handoffId);
       const ceiling = await this.handoffs.ceiling(tx, contract.projectId, contract.handoffId);
       const opened = await openNextRound(tx, contract, {
         costVnd: BigInt(costVnd),

@@ -71,6 +71,22 @@ describe('ProductionCostService', () => {
     expect(notifications.notify).not.toHaveBeenCalled();
   });
 
+  it('raises the budget to a signed price above it, and leaves it alone otherwise', async () => {
+    state(200_000_000);
+    await service.coverSignedFee(db as never, 'p1', 250_000_000, 'cm');
+    expect(db.productionCostEntry.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        entryType: ProductionCostEntryType.CORRECTION,
+        amountVnd: 50_000_000n,
+        createdById: 'cm',
+      }) as unknown,
+    });
+
+    db.productionCostEntry.create.mockClear();
+    await service.coverSignedFee(db as never, 'p1', 150_000_000, 'cm');
+    expect(db.productionCostEntry.create).not.toHaveBeenCalled();
+  });
+
   it('needs a budget and a reason before a correction', async () => {
     state(0);
     const cut = { entryType: ProductionCostEntryType.CORRECTION, amountVnd: -1000, reason: 'Sai số' } as const;

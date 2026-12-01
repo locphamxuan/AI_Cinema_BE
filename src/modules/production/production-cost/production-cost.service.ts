@@ -64,6 +64,34 @@ export class ProductionCostService {
     }
   }
 
+  /**
+   * The studio may propose any price (owner, 2026-12-01): when the signed fee is above the budget left, the budget is
+   * raised to the contract price by a correction entry, so the ledger still explains every đồng committed.
+   */
+  async coverSignedFee(tx: PrismaTx, projectId: string, feeVnd: number, actorId: string): Promise<void> {
+    await this.lock(tx, projectId);
+    const { remainingVnd } = await this.summary(projectId, tx);
+    const missing = feeVnd - remainingVnd;
+    if (missing <= 0) return;
+    const reason = `Ngân sách tăng theo giá hợp đồng đã ký (${vnd(feeVnd)})`;
+    const entry = await tx.productionCostEntry.create({
+      data: {
+        projectId,
+        entryType: ProductionCostEntryType.CORRECTION,
+        amountVnd: BigInt(missing),
+        reason,
+        createdById: actorId,
+      },
+    });
+    await this.record(tx, {
+      action: CONTENT_EVENT.COST_CORRECTED,
+      entryId: entry.id,
+      projectId,
+      actorId,
+      payload: { amountVnd: missing, reason },
+    });
+  }
+
   async ledger(projectId: string, user: AuthenticatedUser) {
     await this.access.project(projectId, user, 'read');
     const entries = await this.prisma.productionCostEntry.findMany({

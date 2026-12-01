@@ -81,9 +81,9 @@ export class ContractService {
       '/contracts',
       [
         `Kịch bản Final của phim "${title}" đã được duyệt và hợp đồng mẫu đã sẵn sàng.`,
-        `Ngân sách trần cho hợp đồng: ${vnd(ceiling)}. Chi phí Studio đề xuất không được vượt mức này.`,
+        `Giá trị hợp đồng đề nghị: ${vnd(ceiling)}. Studio ký ở mức này hoặc đề xuất mức giá khác.`,
         'Vui lòng đăng nhập Studio Web, hoàn thiện hồ sơ pháp lý của Studio (nếu chưa có), tải bản hợp đồng chưa ký ' +
-          '(đã điền thông tin dự án và ngân sách trần) để kiểm tra, rồi tải lên ảnh chữ ký để ký hợp đồng.',
+          '(đã điền thông tin dự án và giá trị đề nghị) để kiểm tra, rồi tải lên ảnh chữ ký để ký hợp đồng.',
       ],
     );
     return { contract, mailId };
@@ -190,7 +190,6 @@ export class ContractService {
       const contract = await lockedContract(tx, contractId);
       assertContractStatus(contract, ADMIN_OFFER_FROM, 'counter');
       assertNewCost(contract, costVnd);
-      await this.handoffs.assertAffordable(tx, contract.projectId, costVnd, contract.handoffId);
       const ceiling = await this.handoffs.ceiling(tx, contract.projectId, contract.handoffId);
       const opened = await openNextRound(tx, contract, {
         costVnd: BigInt(costVnd),
