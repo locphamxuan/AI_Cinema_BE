@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { ApiPaginatedResponse, Paginate, type PaginateQuery } from '@nestarc/pagination';
 import type { AuthenticatedUser } from 'src/common/auth/authenticated-user';
@@ -109,16 +109,5 @@ export class MovieProjectController {
   @ApiOperation({ summary: 'Content events of the project (§4.1.6), newest first' })
   events(@Param('projectId', ID) projectId: string, @CurrentUser() user: AuthenticatedUser) {
     return this.projects.events(projectId, user);
-  }
-
-  @Delete(':projectId')
-  @HttpCode(HttpStatus.NO_CONTENT)
-  @RequirePermission(PERMISSION.PROJECT_OVERSEE, PERMISSION.MOVIE_DELETE)
-  @ApiOperation({
-    summary:
-      'Admin: permanently delete a movie project and its catalog movie; refused if a published episode or production/financial records remain',
-  })
-  remove(@Param('projectId', ID) projectId: string, @CurrentUser() user: AuthenticatedUser) {
-    return this.projects.remove(projectId, user);
   }
 }

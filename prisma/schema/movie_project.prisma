@@ -7,6 +7,10 @@ enum ProjectStatus {
   /// Project stopped by Content Manager or Admin after contract signed; reason saved
   STOPPED
   CANCELLED
+  /// Every episode was taken down for good (owner, 2026-12-01): final, still listed so the Admin may delete it.
+  REMOVED
+  /// Deleted by the Admin: hidden everywhere; the Coin ledger, contracts and audit trail stay.
+  DELETED
 }
 
 /// The production side of one movie (§4.1.1, §4.1.2): who orders it, from which studio, how far it
