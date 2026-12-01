@@ -112,8 +112,7 @@ describe('Studio contract and hand-off (e2e)', () => {
     await adminSign(manager, template.id, 409);
     await proposeCost(studio, template.id, 45_000_500, 400);
     await proposeCost(studio, template.id, 45_000_000);
-    // The Admin's counter must fit the budget (100 000 000).
-    await adminCounter(manager, template.id, 100_001_000, 409);
+    // Since 2026-12-01 a counter above the budget is allowed (signing it raises the budget); this one fits it.
     const countered = (await adminCounter(manager, template.id, 35_000_000)) as Contract;
     expect(countered).toMatchObject({ round: 2, status: 'ADMIN_COUNTERED' });
     const again = (await studioCounter(studio, countered.id, HANDOFF_FEE_VND)) as Contract;
