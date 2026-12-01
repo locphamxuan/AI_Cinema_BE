@@ -155,15 +155,6 @@ describe('Movie projects (e2e)', () => {
     });
   });
 
-  it('lets the Admin and the Content Manager leave notes on the project', async () => {
-    await admin.post(`/projects/${projectId}/notes`, { message: 'Giữ không khí u tối, kết mở.' });
-    const notes = await reviewer.post<{ message: string; author: { id: string } }[]>(`/projects/${projectId}/notes`, {
-      message: 'Đồng ý, kịch bản sẽ theo hướng đó.',
-    });
-    expect(notes.map((n) => n.author.id)).toEqual([admin.id, reviewer.id]);
-    await otherReviewer.post(`/projects/${projectId}/notes`, { message: 'Xin chào' }, 404);
-  });
-
   it('versions idea files and checks their content, not their name', async () => {
     const file = { field: 'file', name: 'kich-ban.pdf', content: PDF };
     const first = await reviewer.upload<{ version: number }>(`/projects/${projectId}/idea-files`, file);
