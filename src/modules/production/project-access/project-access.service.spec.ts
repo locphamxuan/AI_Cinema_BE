@@ -41,7 +41,9 @@ describe('ProjectAccessService', () => {
     await expect(service.project('m1', as('admin', 'ADMIN'), 'read')).resolves.toBe(project);
     await expect(service.oversees(as('admin', 'ADMIN'))).resolves.toBe(true);
     await expect(service.oversees(as('owner'))).resolves.toBe(false);
-    await expect(service.readableWhere(as('admin', 'ADMIN'))).resolves.toEqual({});
-    await expect(service.readableWhere(as('owner'))).resolves.toEqual({ managerId: 'owner' });
+    // A movie the Admin deleted is listed to nobody.
+    const kept = { status: { not: 'DELETED' } };
+    await expect(service.readableWhere(as('admin', 'ADMIN'))).resolves.toEqual(kept);
+    await expect(service.readableWhere(as('owner'))).resolves.toEqual({ ...kept, managerId: 'owner' });
   });
 });

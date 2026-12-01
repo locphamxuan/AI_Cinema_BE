@@ -1,5 +1,5 @@
 import { Injectable, StreamableFile } from '@nestjs/common';
-import { ContentReviewDecision, ScriptStatus } from '@prisma/client';
+import { ContentReviewDecision, ProjectStatus, ScriptStatus } from '@prisma/client';
 import type { AuthenticatedUser } from 'src/common/auth/authenticated-user';
 import { PrismaService } from 'src/infrastructure/prisma/prisma.service';
 import { ObjectStorage } from 'src/infrastructure/storage/object-storage';
@@ -40,7 +40,7 @@ export class StudioPortalService {
   async projects(user: AuthenticatedUser) {
     const studioId = await this.accounts.studioOf(user);
     const projects = await this.prisma.movieProject.findMany({
-      where: { studioId, contracts: { some: { studioId } } },
+      where: { studioId, contracts: { some: { studioId } }, status: { not: ProjectStatus.DELETED } },
       orderBy: { updatedAt: 'desc' },
       select: {
         id: true,

@@ -84,7 +84,9 @@ describe('StudioPortalService', () => {
       { id: 'p2', status: 'IN_PRODUCTION', handedOffAt: null, title: 'Phim B', episodeCount: 0, contract: null },
     ]);
     expect(prisma.movieProject.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { studioId: 's1', contracts: { some: { studioId: 's1' } } } }),
+      expect.objectContaining({
+        where: { studioId: 's1', contracts: { some: { studioId: 's1' } }, status: { not: 'DELETED' } },
+      }),
     );
   });
 

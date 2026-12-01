@@ -79,7 +79,7 @@ export const PERMISSION_CATALOG: Record<PermissionKey, { area: string; descripti
   'movie:delete': {
     area: 'movie-project',
     description:
-      'Permanently delete a movie project and its catalog movie (Admin, sensitive); refused while a published episode or financial records remain',
+      'Delete a never-released or fully taken-down movie (Admin, sensitive): hidden everywhere, bought episodes refunded, ledger and audit kept',
   },
   'cost:adjust': { area: 'movie-project', description: 'Set the production budget (VND) of a project and correct it' },
   'contract:manage': {
