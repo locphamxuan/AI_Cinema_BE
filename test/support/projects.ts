@@ -90,11 +90,15 @@ export async function assignedProject(manager: Actor, episodes = 2): Promise<Pro
   return manager.get<ProjectDetail>(`/projects/${project.id}`);
 }
 
-/** MF-1 §2: the Content Manager writes the script and makes it final; the studio gets its contract. */
+/** Scripts per episode (2026-12-01): the Content Manager writes each one, then completes them; the studio gets its contract. */
 export async function finalScript(manager: Actor, projectId: string): Promise<void> {
-  await manager.post(`/projects/${projectId}/script/versions`, { content: 'CẢNH 1 — NỘI. PHÒNG LAB — ĐÊM' });
-  await manager.post(`/projects/${projectId}/script/review`, { approve: true });
-  await manager.post(`/projects/${projectId}/script/final-review`, { approve: true });
+  const project = await manager.get<ProjectDetail>(`/projects/${projectId}`);
+  for (const episode of episodesOf(project)) {
+    await manager.patch(`/episodes/${episode.id}`, {
+      script: `CẢNH 1 — Tập ${episode.episodeNumber}. NỘI. PHÒNG LAB — ĐÊM`,
+    });
+  }
+  await manager.post(`/projects/${projectId}/script/complete`, {});
 }
 
 /**
