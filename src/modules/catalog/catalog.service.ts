@@ -181,8 +181,6 @@ export function movieCard(movie: MovieRow) {
     ageRating: movie.ageRating,
     releaseYear: movie.releaseYear,
     posterUrl: movie.posterUrl,
-    bannerUrl: movie.bannerUrl,
-    trailerUrl: movie.trailerUrl,
     // The whole catalog is AI-made; the per-episode label says how (BR-40).
     aiGenerated: movie.aiGenerated,
     genres: movie.genres.map(({ genre }) => genre),
