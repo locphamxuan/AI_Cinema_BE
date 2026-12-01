@@ -14,12 +14,7 @@ import { ProjectStructureService } from './structure/project-structure.service';
 
 @Module({
   imports: [ProductionCostModule, StudioModule],
-  controllers: [
-    MovieProjectController,
-    ProjectStructureController,
-    ArtworkController,
-    IdeaFileController,
-  ],
+  controllers: [MovieProjectController, ProjectStructureController, ArtworkController, IdeaFileController],
   providers: [
     MovieProjectService,
     ProjectLifecycleService,
