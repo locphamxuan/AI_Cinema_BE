@@ -5,6 +5,7 @@ import { MediaProcessor, type ProbedFile, type TranscodedHls } from 'src/infrast
 
 /**
  * The e2e stand-in for FFmpeg: accepts any file as a 60-second 1080p video with English and Vietnamese subtitle tracks
+ * (English is the one a delivery must carry)
  * and writes a placeholder playlist.
  */
 export class FakeMediaProcessor extends MediaProcessor {

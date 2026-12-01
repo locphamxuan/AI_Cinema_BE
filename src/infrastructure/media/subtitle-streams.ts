@@ -11,7 +11,7 @@ export interface SubtitleStream {
 /** A subtitle stream worth turning into a WebVTT track. */
 export interface SubtitleTrackPlan {
   position: number;
-  /** BCP-47 code the apps use (`common/validation/language-code.ts`), e.g. 'vi'. */
+  /** BCP-47 code the apps use, e.g. 'vi'. */
   language: string;
   isDefault: boolean;
 }
@@ -92,24 +92,14 @@ export function planSubtitles(streams: SubtitleStream[]): SubtitlePlan {
   return { tracks, skipped };
 }
 
-/** Every delivered film carries English and Vietnamese as soft subtitle tracks (owner, 2026-12-01). */
-const REQUIRED_LANGUAGES = ['en', 'vi'] as const;
-
-const MISSING_MESSAGE = {
-  en: 'The film has no English subtitle track',
-  vi: 'The film has no Vietnamese subtitle track',
-  both: 'The film has no English or Vietnamese subtitle track',
-} as const;
-
 /**
- * Why the subtitle tracks of a delivery are not enough, or null when an English and a Vietnamese text track can both
- * be kept. Subtitles drawn into the picture are not tracks: they cannot be switched off, so they never count.
+ * Why the subtitle tracks of a delivery are not enough, or null when an English text track can be kept: every
+ * delivered film carries at least English as a soft track (owner, 2026-12-01); other languages are optional. Subtitles
+ * drawn into the picture are not tracks: they cannot be switched off, so they never count.
  */
 export function missingSubtitlesReason(streams: SubtitleStream[]): string | null {
-  const kept = new Set(planSubtitles(streams).tracks.map((track) => track.language));
-  const missing = REQUIRED_LANGUAGES.filter((language) => !kept.has(language));
-  if (!missing.length) return null;
-  return missing.length === 2 ? MISSING_MESSAGE.both : MISSING_MESSAGE[missing[0]];
+  const kept = planSubtitles(streams).tracks.some((track) => track.language === 'en');
+  return kept ? null : 'The film has no English subtitle track';
 }
 
 /** A WebVTT file players can read: the WEBVTT header and at least one cue. */

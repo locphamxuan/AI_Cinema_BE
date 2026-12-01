@@ -84,17 +84,11 @@ const BOTH_LANGUAGES = [
 
 describe('MediaPipelineService subtitle tracks a delivery must carry', () => {
   it.each([
-    [[], 'The film has no English or Vietnamese subtitle track'],
-    [[BOTH_LANGUAGES[1]], 'The film has no English subtitle track'],
-    [
-      [BOTH_LANGUAGES[0], { position: 1, codec: 'mov_text', language: 'und' }],
-      'The film has no Vietnamese subtitle track',
-    ],
-    [
-      [BOTH_LANGUAGES[0], { position: 1, codec: 'hdmv_pgs_subtitle', language: 'vie' }],
-      'The film has no Vietnamese subtitle track',
-    ],
-  ])('refuses a film whose tracks are %j before encoding it', async (subtitles, reason) => {
+    [[]],
+    [[BOTH_LANGUAGES[1]]],
+    [[{ position: 0, codec: 'mov_text', language: 'und' }]],
+    [[{ position: 0, codec: 'hdmv_pgs_subtitle', language: 'eng' }]],
+  ])('refuses a film without an English text track (%j) before encoding it', async (subtitles) => {
     const { service, outcomes, processor } = pipelineWith(
       { durationSeconds: 8, height: 360, hasAudio: false, subtitles },
       () => Promise.resolve(),
@@ -103,8 +97,20 @@ describe('MediaPipelineService subtitle tracks a delivery must carry', () => {
     await service.process('a1');
 
     expect(processor.transcode).not.toHaveBeenCalled();
-    expect(outcomes.fail).toHaveBeenCalledWith('a1', reason);
+    expect(outcomes.fail).toHaveBeenCalledWith('a1', 'The film has no English subtitle track');
     expect(outcomes.ready).not.toHaveBeenCalled();
+  });
+
+  it('takes a film that carries English alone', async () => {
+    const { service, outcomes, processor } = pipelineWith(
+      { durationSeconds: 8, height: 360, hasAudio: false, subtitles: [BOTH_LANGUAGES[0]] },
+      () => Promise.reject(new Error('the subtitle cannot be read')),
+    );
+
+    await service.process('a1');
+
+    expect(processor.transcode).toHaveBeenCalled();
+    expect(outcomes.fail).not.toHaveBeenCalled();
   });
 });
 
