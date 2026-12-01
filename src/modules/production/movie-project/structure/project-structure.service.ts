@@ -206,7 +206,7 @@ export class ProjectStructureService {
             seasonId,
             episodeNumber: episodeNumber++,
             title: episode.title.trim(),
-            synopsis: episode.synopsis,
+            script: episode.script,
             targetDurationSeconds: episode.targetDurationSeconds,
             deliveryDeadline,
             expectedReleaseDate,

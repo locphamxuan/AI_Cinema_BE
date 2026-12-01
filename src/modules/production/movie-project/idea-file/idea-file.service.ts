@@ -65,10 +65,18 @@ export class IdeaFileService {
     file: Express.Multer.File | undefined,
     user: AuthenticatedUser,
     purpose: IdeaFilePurpose = 'IDEA',
+    episodeId?: string,
   ) {
     if (!file?.buffer.length) throw new BadRequestException('Attach a file in the "file" field');
+    // A script file belongs to one episode of the project; idea and synopsis files to the project itself.
+    if ((purpose === 'SCRIPT') !== Boolean(episodeId)) {
+      throw new BadRequestException('A SCRIPT file needs its episodeId, and only a SCRIPT file takes one');
+    }
     const project = await this.access.project(projectId, user, 'manager');
     assertProjectStatus(project.status, OPEN_PROJECT_STATUSES, 'add idea files');
+    if (episodeId && !(await this.prisma.episode.count({ where: { id: episodeId, movieId: projectId } }))) {
+      throw new NotFoundException('Episode not found in this project');
+    }
     const fileName = safeFileName(file.originalname);
     if (fileName.toLowerCase().endsWith('.txt') && !isUtf8Text(file.buffer)) {
       throw new BadRequestException('TXT idea files must contain valid UTF-8 plain text');
@@ -86,6 +94,7 @@ export class IdeaFileService {
           projectId,
           fileName,
           purpose,
+          episodeId: episodeId ?? null,
           version: (last._max.version ?? 0) + 1,
           storageKey,
           mimeType: kind.mimeType,
@@ -100,7 +109,7 @@ export class IdeaFileService {
           entityId: created.id,
           projectId,
           actorId: user.id,
-          payload: { fileName, purpose, version: created.version },
+          payload: { fileName, purpose, episodeId, version: created.version },
         },
         tx,
       );

@@ -1,36 +1,34 @@
 import { ConflictException } from '@nestjs/common';
-import { ProjectStatus, ScriptReviewStage, ScriptStatus } from '@prisma/client';
-import { ScriptService } from './script.service';
+import { ProjectStatus } from '@prisma/client';
+import { SCRIPT_REASON, ScriptService } from './script.service';
 
 const PROJECT = {
   id: 'p1',
-  status: ProjectStatus.DRAFT,
-  managerId: 'rev',
-  creatorId: 'cre',
+  status: ProjectStatus.DRAFT as ProjectStatus,
+  managerId: 'cm',
   studioId: 's1',
   movie: { title: 'Phim A' },
 };
+const DEADLINE = new Date('2026-12-20');
+const episode = (episodeNumber: number, script: string | null, files = 0) => ({
+  episodeNumber,
+  deliveryDeadline: DEADLINE,
+  script,
+  scriptFiles: Array.from({ length: files }, (_, i) => ({ id: `f${i}` })),
+});
 
-function setup(script: { status: ScriptStatus; currentVersion: number } | null) {
+function setup(episodes = [episode(1, 'Cảnh 1…'), episode(2, null, 1)], project = PROJECT, updated = 1) {
   const db = {
-    projectScript: {
-      findUnique: jest.fn().mockResolvedValue(script),
-      upsert: jest.fn(),
-      update: jest.fn(),
-    },
-    scriptVersion: { create: jest.fn() },
-    scriptReview: { create: jest.fn() },
-    movieProject: { update: jest.fn() },
-    episode: { count: jest.fn().mockResolvedValueOnce(3).mockResolvedValueOnce(0) },
-    $queryRaw: jest.fn(),
+    episode: { findMany: jest.fn().mockResolvedValue(episodes) },
+    movieProject: { updateMany: jest.fn().mockResolvedValue({ count: updated }) },
   };
   const prisma = { ...db, $transaction: jest.fn((work: (tx: unknown) => Promise<unknown>) => work(db)) };
-  const access = { project: jest.fn().mockResolvedValue(PROJECT) };
+  const access = { project: jest.fn().mockResolvedValue(project) };
   const contracts = { sendTemplate: jest.fn().mockResolvedValue({ mailId: 'm1' }) };
-  const mails = { dispatch: jest.fn() };
-  const studios = { assertUsable: jest.fn().mockResolvedValue({ id: 'st1', name: 'Studio A' }) };
-  const notifications = { notify: jest.fn(), adminIds: jest.fn().mockResolvedValue(['admin']) };
+  const studios = { assertUsable: jest.fn().mockResolvedValue({ id: 's1', name: 'Hãng A' }) };
+  const notifications = { notify: jest.fn() };
   const auditLog = { record: jest.fn() };
+  const mails = { dispatch: jest.fn() };
   const lifecycle = { announceStudio: jest.fn() };
   const service = new ScriptService(
     prisma as never,
@@ -42,77 +40,56 @@ function setup(script: { status: ScriptStatus; currentVersion: number } | null) 
     mails as never,
     lifecycle as never,
   );
-  return { service, db, contracts, notifications, mails, lifecycle, studios };
+  return { service, db, contracts, mails, lifecycle, notifications };
 }
 
-const MANAGER = { id: 'manager', role: 'CONTENT_MANAGER' } as const;
+const CM = { id: 'cm', role: 'CONTENT_MANAGER' } as never;
 
-describe('ScriptService (MF-1 §2)', () => {
-  it('stores the first submission as version 1', async () => {
-    const { service, db } = setup(null);
-    await service.submit('p1', { content: 'CẢNH 1' }, MANAGER);
-    expect(db.scriptVersion.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({ projectId: 'p1', version: 1, content: 'CẢNH 1' }),
-    });
-    // Concurrent submissions queue on the project row, so they never take the same version number.
-    expect(db.$queryRaw).toHaveBeenCalledTimes(1);
-  });
-
-  it('refuses a new version while the current one waits for its review', async () => {
-    const { service } = setup({ status: ScriptStatus.SUBMITTED, currentVersion: 1 });
-    await expect(service.submit('p1', { content: 'x' }, MANAGER)).rejects.toThrow(ConflictException);
-    await expect(service.submit('p1', { content: 'x' }, MANAGER)).rejects.toMatchObject({
-      response: { details: { reason: 'SCRIPT_STATUS_NOT_ALLOWED', status: ScriptStatus.SUBMITTED } },
-    });
-  });
-
-  it('passes an approved version on to the Final Script step', async () => {
-    const { service, db } = setup({ status: ScriptStatus.SUBMITTED, currentVersion: 2 });
-    await service.review('p1', { approve: true }, MANAGER);
-    expect(db.scriptReview.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({ version: 2, stage: ScriptReviewStage.REVIEWER, approved: true }),
-    });
-    expect(db.projectScript.update).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ status: ScriptStatus.REVIEWER_APPROVED }) }),
-    );
-  });
-
-  it('sends the studio its template contract once the Final Script is approved', async () => {
-    const { service, db, contracts, mails } = setup({ status: ScriptStatus.REVIEWER_APPROVED, currentVersion: 2 });
-    await service.finalReview('p1', { approve: true }, MANAGER);
-    expect(db.projectScript.update).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ status: ScriptStatus.FINAL }) }),
-    );
-    expect(contracts.sendTemplate).toHaveBeenCalledWith(db, 'p1', 'manager', undefined);
+describe('ScriptService.complete (scripts per episode, 2026-12-01)', () => {
+  it('sends the studio its contract once every episode has a script text or file', async () => {
+    const { service, contracts, mails, lifecycle, notifications } = setup();
+    const result = await service.complete('p1', { terms: 'Điều khoản' }, CM);
+    expect(contracts.sendTemplate).toHaveBeenCalledWith(expect.anything(), 'p1', 'cm', 'Điều khoản');
     expect(mails.dispatch).toHaveBeenCalledWith('m1');
-  });
-
-  it('announces a studio newly picked on the Final Script (STUDIO_SELECTED)', async () => {
-    const { service, db, lifecycle } = setup({ status: ScriptStatus.REVIEWER_APPROVED, currentVersion: 2 });
-    await service.finalReview('p1', { approve: true, studioId: 'st1' }, MANAGER);
-    expect(db.movieProject.update).toHaveBeenCalledWith({ where: { id: 'p1' }, data: { studioId: 'st1' } });
-    expect(lifecycle.announceStudio).toHaveBeenCalledWith('p1', { id: 'st1', name: 'Studio A' }, db);
-  });
-
-  it('does not announce the studio again when the Final Script keeps the one already chosen', async () => {
-    const { service, db, lifecycle, studios } = setup({ status: ScriptStatus.REVIEWER_APPROVED, currentVersion: 2 });
-    studios.assertUsable.mockResolvedValueOnce({ id: 's1', name: 'Studio cũ' });
-    await service.finalReview('p1', { approve: true }, MANAGER);
-    expect(db.movieProject.update).not.toHaveBeenCalled();
     expect(lifecycle.announceStudio).not.toHaveBeenCalled();
+    expect(notifications.notify).toHaveBeenCalledWith(
+      ['cm'],
+      expect.objectContaining({ link: '/projects/p1' }),
+      expect.anything(),
+    );
+    expect(result).toMatchObject({ projectId: 'p1', studioId: 's1' });
   });
 
-  it('sends the Final Script back without a contract', async () => {
-    const { service, db, contracts } = setup({ status: ScriptStatus.REVIEWER_APPROVED, currentVersion: 2 });
-    await service.finalReview('p1', { approve: false, comment: 'Đổi kết' }, MANAGER);
-    expect(db.projectScript.update).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ status: ScriptStatus.REVISION_REQUESTED }) }),
-    );
+  it('names the episodes that still have no script', async () => {
+    const { service, contracts } = setup([episode(1, 'x'), episode(2, '  '), episode(3, null)]);
+    await expect(service.complete('p1', {}, CM)).rejects.toMatchObject({
+      response: { details: { reason: SCRIPT_REASON.EPISODES_WITHOUT_SCRIPT, episodeNumbers: [2, 3] } },
+    });
     expect(contracts.sendTemplate).not.toHaveBeenCalled();
   });
 
-  it('refuses the Final Script while the version has not been checked', async () => {
-    const { service } = setup({ status: ScriptStatus.SUBMITTED, currentVersion: 1 });
-    await expect(service.finalReview('p1', { approve: true }, MANAGER)).rejects.toThrow(/REVIEWER_APPROVED/);
+  it('refuses a project past DRAFT and a second press', async () => {
+    await expect(
+      setup(undefined, { ...PROJECT, status: ProjectStatus.IN_PRODUCTION }).service.complete('p1', {}, CM),
+    ).rejects.toBeInstanceOf(ConflictException);
+    const again = setup(undefined, PROJECT, 0);
+    await expect(again.service.complete('p1', {}, CM)).rejects.toMatchObject({
+      response: { details: { reason: SCRIPT_REASON.ALREADY_COMPLETED } },
+    });
+    expect(again.contracts.sendTemplate).not.toHaveBeenCalled();
+  });
+
+  it('announces a studio picked on completion', async () => {
+    const { service, lifecycle } = setup(undefined, { ...PROJECT, studioId: null as never });
+    await service.complete('p1', { studioId: 's1' }, CM);
+    expect(lifecycle.announceStudio).toHaveBeenCalledWith('p1', { id: 's1', name: 'Hãng A' }, expect.anything());
+  });
+
+  it('needs a studio and a deadline on every episode', async () => {
+    await expect(
+      setup(undefined, { ...PROJECT, studioId: null as never }).service.complete('p1', {}, CM),
+    ).rejects.toBeInstanceOf(ConflictException);
+    const undated = setup([{ ...episode(1, 'x'), deliveryDeadline: null as never }]);
+    await expect(undated.service.complete('p1', {}, CM)).rejects.toBeInstanceOf(ConflictException);
   });
 });

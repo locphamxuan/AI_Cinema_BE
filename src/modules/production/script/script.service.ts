@@ -1,9 +1,9 @@
 import { ConflictException, Injectable } from '@nestjs/common';
-import { ProjectStatus, ScriptReviewStage, ScriptStatus } from '@prisma/client';
+import { IdeaFilePurpose, ProjectStatus } from '@prisma/client';
 import type { AuthenticatedUser } from 'src/common/auth/authenticated-user';
-import { PrismaService, type PrismaTx } from 'src/infrastructure/prisma/prisma.service';
+import { PrismaService } from 'src/infrastructure/prisma/prisma.service';
 import { AuditLogService } from 'src/modules/platform/audit-log/audit-log.service';
-import { CONTENT_EVENT, type ContentEvent } from 'src/modules/platform/audit-log/content-events';
+import { CONTENT_EVENT } from 'src/modules/platform/audit-log/content-events';
 import { NOTIFICATION_TYPE } from 'src/modules/platform/notification/notification-types';
 import { NotificationService } from 'src/modules/platform/notification/notification.service';
 import { ContractService } from 'src/modules/production/contract/contract.service';
@@ -11,33 +11,22 @@ import { ProjectLifecycleService } from 'src/modules/production/movie-project/pr
 import { ProjectAccessService, type TitledProject } from 'src/modules/production/project-access/project-access.service';
 import { StudioMailService } from 'src/modules/production/studio/studio-mail.service';
 import { StudioService } from 'src/modules/production/studio/studio.service';
-import type {
-  FinalReviewScriptRequestDto,
-  ReviewScriptRequestDto,
-  SubmitScriptRequestDto,
-} from './dto/script.request.dto';
+import type { CompleteScriptRequestDto } from './dto/script.request.dto';
 
-const PERSON = { select: { id: true, fullName: true } } as const;
-const SCRIPT_DETAIL = {
-  versions: { orderBy: { version: 'desc' }, include: { submittedBy: PERSON } },
-  reviews: { orderBy: { createdAt: 'desc' }, include: { reviewer: PERSON } },
-} as const;
-
-/** The manager may (re)submit before the first review or once the script was sent back. */
-const WRITABLE: (ScriptStatus | null)[] = [null, ScriptStatus.REVISION_REQUESTED];
-
-/** `details.reason` of the 409s of the script workflow. */
+/** `details.reason` of the 409s of "Hoàn tất kịch bản". */
 export const SCRIPT_REASON = {
-  /** The script is not in the status the step needs (e.g. reviewed twice, resubmitted before its review). */
-  STATUS: 'SCRIPT_STATUS_NOT_ALLOWED',
-  /** Scripts are written while the project is DRAFT, before the studio is contracted. */
+  /** Scripts are completed while the project is DRAFT, before the studio is contracted. */
   PROJECT_STATUS: 'PROJECT_STATUS_NOT_ALLOWED',
+  /** The scripts were already completed and the contract sent. */
+  ALREADY_COMPLETED: 'SCRIPT_ALREADY_COMPLETED',
+  /** Some episodes have neither script text nor a script file. */
+  EPISODES_WITHOUT_SCRIPT: 'EPISODES_WITHOUT_SCRIPT',
 } as const;
 
 /**
- * MF-1 (2026-11-28): the Content Manager of the project writes the script, checks it and approves the Final Script;
- * a version sent back is written again. Approving the Final Script locks it and has the system send the studio
- * its template contract.
+ * Scripts per episode (owner's decision, 2026-12-01): the Content Manager writes each episode's script (text and/or
+ * a file) in the episode form; there is no script review. Once every episode of every season has one, "Hoàn tất kịch
+ * bản" has the system send the studio its template contract.
  */
 @Injectable()
 export class ScriptService {
@@ -52,177 +41,84 @@ export class ScriptService {
     private readonly lifecycle: ProjectLifecycleService,
   ) {}
 
-  async get(projectId: string, user: AuthenticatedUser) {
-    await this.access.project(projectId, user, 'read');
-    return this.find(projectId);
-  }
-
-  /** The script with every version and review, newest first; null before the first submission. */
-  find(projectId: string, tx?: PrismaTx) {
-    return (tx ?? this.prisma).projectScript.findUnique({ where: { projectId }, include: SCRIPT_DETAIL });
-  }
-
-  async submit(projectId: string, dto: SubmitScriptRequestDto, user: AuthenticatedUser) {
+  async complete(projectId: string, dto: CompleteScriptRequestDto, user: AuthenticatedUser) {
     const project = await this.access.project(projectId, user, 'manager');
-    this.assertAssigned(project);
-    return this.prisma.$transaction(async (tx) => {
-      // Two submissions at once would both take the next version number: they queue on the project row.
-      await tx.$queryRaw`SELECT id FROM movie_projects WHERE id = ${projectId}::uuid FOR UPDATE`;
-      const script = await tx.projectScript.findUnique({ where: { projectId } });
-      if (!WRITABLE.includes(script?.status ?? null)) {
-        throw new ConflictException({
-          message: `The script is ${script!.status}; wait for its review`,
-          details: { reason: SCRIPT_REASON.STATUS, status: script!.status },
-        });
-      }
-      const version = (script?.currentVersion ?? 0) + 1;
-      await tx.projectScript.upsert({
-        where: { projectId },
-        create: { projectId, currentVersion: version },
-        update: { currentVersion: version, status: ScriptStatus.SUBMITTED },
-      });
-      await tx.scriptVersion.create({
-        data: { projectId, version, content: dto.content, note: dto.note || null, submittedById: user.id },
-      });
-      await this.record(tx, project, CONTENT_EVENT.SCRIPT_SUBMITTED, user.id, { version });
-      return this.find(projectId, tx);
-    });
-  }
-
-  /** The manager checks the submitted version: passes it on to the Final Script step, or sends it back. */
-  async review(projectId: string, dto: ReviewScriptRequestDto, user: AuthenticatedUser) {
-    const project = await this.access.project(projectId, user, 'manager');
-    this.assertAssigned(project);
-    return this.prisma.$transaction(async (tx) => {
-      const script = await this.locked(tx, projectId, ScriptStatus.SUBMITTED);
-      const status = dto.approve ? ScriptStatus.REVIEWER_APPROVED : ScriptStatus.REVISION_REQUESTED;
-      await this.decide(tx, script.currentVersion, projectId, ScriptReviewStage.REVIEWER, dto, user.id, status);
-      return this.find(projectId, tx);
-    });
-  }
-
-  /** The manager approves the Final Script (the studio then gets its contract) or sends it back to be rewritten. */
-  async finalReview(projectId: string, dto: FinalReviewScriptRequestDto, admin: AuthenticatedUser) {
-    const project = await this.access.project(projectId, admin, 'manager');
-    this.assertAssigned(project);
-    const studio = dto.approve ? await this.assertReadyForStudio(project, dto.studioId) : null;
-    let mailId: string | null = null;
-    const result = await this.prisma.$transaction(async (tx) => {
-      const script = await this.locked(tx, projectId, ScriptStatus.REVIEWER_APPROVED);
-      const version = script.currentVersion;
-      if (!dto.approve) {
-        await this.decide(
-          tx,
-          version,
-          projectId,
-          ScriptReviewStage.ADMIN,
-          dto,
-          admin.id,
-          ScriptStatus.REVISION_REQUESTED,
-        );
-        return this.find(projectId, tx);
-      }
-      await this.decide(tx, version, projectId, ScriptReviewStage.ADMIN, dto, admin.id, ScriptStatus.FINAL);
-      const chosen = studio as NonNullable<typeof studio>;
-      if (chosen.id !== project.studioId) {
-        // MF-1: a studio picked (or replaced) on the Final Script is announced to the manager.
-        await tx.movieProject.update({ where: { id: projectId }, data: { studioId: chosen.id } });
-        await this.lifecycle.announceStudio(projectId, chosen, tx);
-      }
-      await this.record(tx, project, CONTENT_EVENT.SCRIPT_FINALIZED, admin.id, { version });
-      await this.tell(
-        tx,
-        [project.managerId],
-        project,
-        `Kịch bản bản cuối (bản ${version}) đã chốt; hệ thống gửi hợp đồng mẫu cho Studio "${chosen.name}".`,
-      );
-      ({ mailId } = await this.contracts.sendTemplate(tx, projectId, admin.id, dto.terms));
-      return this.find(projectId, tx);
-    });
-    await this.mails.dispatch(mailId);
-    return result;
-  }
-
-  private assertAssigned(project: TitledProject): void {
     if (project.status !== ProjectStatus.DRAFT) {
       throw new ConflictException({
-        message: `The script is worked on while the project is DRAFT, not ${project.status}`,
+        message: `Scripts are completed while the project is DRAFT, not ${project.status}`,
         details: { reason: SCRIPT_REASON.PROJECT_STATUS, status: project.status, allowed: [ProjectStatus.DRAFT] },
       });
     }
+    const studio = await this.assertReady(project, dto.studioId);
+    const completedAt = new Date();
+    let mailId: string | null = null;
+    await this.prisma.$transaction(async (tx) => {
+      // Only the first press goes through: a double click cannot send the contract twice.
+      const done = await tx.movieProject.updateMany({
+        where: { id: projectId, scriptCompletedAt: null },
+        data: { scriptCompletedAt: completedAt, studioId: studio.id },
+      });
+      if (!done.count) {
+        throw new ConflictException({
+          message: 'The scripts were already completed',
+          details: { reason: SCRIPT_REASON.ALREADY_COMPLETED },
+        });
+      }
+      if (studio.id !== project.studioId) await this.lifecycle.announceStudio(projectId, studio, tx);
+      await this.auditLog.record(
+        {
+          action: CONTENT_EVENT.SCRIPT_FINALIZED,
+          entityType: 'MovieProject',
+          entityId: projectId,
+          projectId,
+          actorId: user.id,
+          payload: { studioId: studio.id },
+        },
+        tx,
+      );
+      await this.notifications.notify(
+        [project.managerId],
+        {
+          type: NOTIFICATION_TYPE.SCRIPT_UPDATED,
+          title: `Kịch bản phim "${project.movie.title}" đã hoàn tất`,
+          body: `Hệ thống đã gửi hợp đồng mẫu cho hãng phim "${studio.name}".`,
+          link: `/projects/${projectId}`,
+          payload: { projectId },
+        },
+        tx,
+      );
+      ({ mailId } = await this.contracts.sendTemplate(tx, projectId, user.id, dto.terms));
+    });
+    await this.mails.dispatch(mailId);
+    return { projectId, scriptCompletedAt: completedAt.toISOString(), studioId: studio.id };
   }
 
-  /** The studio must be chosen (and still active) and every episode planned before it is contracted; returns it. */
-  private async assertReadyForStudio(project: TitledProject, studioId?: string): Promise<{ id: string; name: string }> {
+  /** The studio must be chosen (and active), and every episode needs a deadline and a script; returns the studio. */
+  private async assertReady(project: TitledProject, studioId?: string): Promise<{ id: string; name: string }> {
     const chosen = studioId ?? project.studioId;
     if (!chosen) throw new ConflictException('Pick the studio to send the contract to (studioId)');
     const studio = await this.studios.assertUsable(chosen);
-    const [episodes, undated] = await Promise.all([
-      this.prisma.episode.count({ where: { movieId: project.id } }),
-      this.prisma.episode.count({ where: { movieId: project.id, deliveryDeadline: null } }),
-    ]);
-    if (!episodes) throw new ConflictException('Plan at least one episode first');
-    if (undated) throw new ConflictException('Every episode needs a delivery deadline before the studio is contracted');
-    return { id: studio.id, name: studio.name };
-  }
-
-  /** The script, row-locked, in the expected status: a double click cannot review the same version twice. */
-  private async locked(tx: PrismaTx, projectId: string, expected: ScriptStatus) {
-    await tx.$queryRaw`SELECT project_id FROM project_scripts WHERE project_id = ${projectId}::uuid FOR UPDATE`;
-    const script = await tx.projectScript.findUnique({ where: { projectId } });
-    if (script?.status !== expected) {
+    const episodes = await this.prisma.episode.findMany({
+      where: { movieId: project.id },
+      select: {
+        episodeNumber: true,
+        deliveryDeadline: true,
+        script: true,
+        scriptFiles: { where: { purpose: IdeaFilePurpose.SCRIPT }, select: { id: true }, take: 1 },
+      },
+      orderBy: { episodeNumber: 'asc' },
+    });
+    if (!episodes.length) throw new ConflictException('Plan at least one episode first');
+    if (episodes.some((e) => !e.deliveryDeadline)) {
+      throw new ConflictException('Every episode needs a delivery deadline before the studio is contracted');
+    }
+    const missing = episodes.filter((e) => !e.script?.trim() && !e.scriptFiles.length).map((e) => e.episodeNumber);
+    if (missing.length) {
       throw new ConflictException({
-        message: `The script is ${script?.status ?? 'not submitted yet'} (expected ${expected})`,
-        details: { reason: SCRIPT_REASON.STATUS, status: script?.status ?? null, expected },
+        message: 'Every episode needs its script (text or file) first',
+        details: { reason: SCRIPT_REASON.EPISODES_WITHOUT_SCRIPT, episodeNumbers: missing },
       });
     }
-    return script;
-  }
-
-  private async decide(
-    tx: PrismaTx,
-    version: number,
-    projectId: string,
-    stage: ScriptReviewStage,
-    dto: ReviewScriptRequestDto,
-    reviewerId: string,
-    status: ScriptStatus,
-  ): Promise<void> {
-    await tx.scriptReview.create({
-      data: { projectId, version, stage, approved: dto.approve, comment: dto.comment || null, reviewerId },
-    });
-    await tx.projectScript.update({
-      where: { projectId },
-      data: { status, finalizedAt: status === ScriptStatus.FINAL ? new Date() : null },
-    });
-    const action = dto.approve ? CONTENT_EVENT.SCRIPT_REVIEWED : CONTENT_EVENT.SCRIPT_REVISION_REQUESTED;
-    await this.record(tx, { id: projectId }, action, reviewerId, { version, stage, comment: dto.comment });
-  }
-
-  private tell(tx: PrismaTx, to: (string | null)[], project: TitledProject, body: string) {
-    return this.notifications.notify(
-      to.filter((id): id is string => !!id),
-      {
-        type: NOTIFICATION_TYPE.SCRIPT_UPDATED,
-        title: `Kịch bản phim "${project.movie.title}" có cập nhật`,
-        body,
-        link: `/projects/${project.id}/script`,
-        payload: { projectId: project.id },
-      },
-      tx,
-    );
-  }
-
-  private record(
-    tx: PrismaTx,
-    project: { id: string },
-    action: ContentEvent,
-    actorId: string,
-    payload: Record<string, unknown>,
-  ) {
-    return this.auditLog.record(
-      { action, entityType: 'ProjectScript', entityId: project.id, projectId: project.id, actorId, payload },
-      tx,
-    );
+    return { id: studio.id, name: studio.name };
   }
 }

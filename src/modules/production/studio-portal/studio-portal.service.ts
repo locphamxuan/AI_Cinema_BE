@@ -1,5 +1,5 @@
 import { Injectable, StreamableFile } from '@nestjs/common';
-import { ContentReviewDecision, ProjectStatus, ScriptStatus } from '@prisma/client';
+import { ContentReviewDecision, IdeaFilePurpose, ProjectStatus } from '@prisma/client';
 import type { AuthenticatedUser } from 'src/common/auth/authenticated-user';
 import { PrismaService } from 'src/infrastructure/prisma/prisma.service';
 import { ObjectStorage } from 'src/infrastructure/storage/object-storage';
@@ -12,7 +12,7 @@ import { STUDIO_POSTER_FIELDS, studioPosterOf } from './poster/studio-poster.vie
 const CLOSURE_FIELDS = { stopReason: true, stoppedAt: true, cancelReason: true, cancelledAt: true } as const;
 
 /**
- * What a logged-in studio sees (MF-1, 07/11/2026): the projects it was sent a contract for, their Final Script,
+ * What a logged-in studio sees (MF-1, 07/11/2026): the projects it was sent a contract for, each episode's script,
  * the episodes it owes with their deadlines, and the Reviewer's change requests on what it delivered. Nothing
  * of other studios, budgets or the internal team leaks through here.
  */
@@ -75,6 +75,7 @@ export class StudioPortalService {
         ...CLOSURE_FIELDS,
         ideaDescription: true,
         ideaFiles: {
+          where: { purpose: { not: IdeaFilePurpose.SCRIPT } },
           orderBy: [{ fileName: 'asc' }, { version: 'desc' }],
           distinct: ['fileName'],
           select: { id: true, fileName: true, purpose: true, version: true, sizeBytes: true, createdAt: true },
@@ -82,14 +83,6 @@ export class StudioPortalService {
         handedOffAt: true,
         ...STUDIO_POSTER_FIELDS,
         movie: { select: { title: true, synopsis: true, ageRating: true } },
-        script: {
-          select: {
-            status: true,
-            finalizedAt: true,
-            currentVersion: true,
-            versions: { orderBy: { version: 'desc' }, take: 1, select: { version: true, content: true } },
-          },
-        },
         contracts: { where: { studioId }, orderBy: { round: 'asc' } },
       },
     });
@@ -100,7 +93,12 @@ export class StudioPortalService {
         id: true,
         episodeNumber: true,
         title: true,
-        synopsis: true,
+        script: true,
+        scriptFiles: {
+          where: { purpose: IdeaFilePurpose.SCRIPT },
+          orderBy: { createdAt: 'desc' },
+          select: { id: true, fileName: true, version: true, sizeBytes: true, createdAt: true },
+        },
         status: true,
         targetDurationSeconds: true,
         deliveryDeadline: true,
@@ -124,18 +122,17 @@ export class StudioPortalService {
         },
       },
     });
-    const { movie, script, ideaFiles, studioPosterFileName, studioPosterUploadedAt, ...rest } = project;
-    const finalScript = script?.status === ScriptStatus.FINAL ? (script.versions[0] ?? null) : null;
+    const { movie, ideaFiles, studioPosterFileName, studioPosterUploadedAt, ...rest } = project;
     return {
       ...rest,
       ...movie,
-      finalScript,
       ideaFiles: ideaFiles.map((file) => ({ ...file, sizeBytes: Number(file.sizeBytes) })),
       studioPoster: studioPosterOf({ studioPosterFileName, studioPosterUploadedAt }),
-      episodes: episodes.map(({ mediaAssets, ...episode }) => {
+      episodes: episodes.map(({ mediaAssets, scriptFiles, ...episode }) => {
         const latest = mediaAssets[0];
         return {
           ...episode,
+          scriptFiles: scriptFiles.map((file) => ({ ...file, sizeBytes: Number(file.sizeBytes) })),
           latestDelivery: latest
             ? { ...latest, contentReviews: undefined, changeRequest: latest.contentReviews[0] ?? null }
             : null,

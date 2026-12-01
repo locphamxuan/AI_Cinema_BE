@@ -33,7 +33,7 @@ describe('movie-project requests', () => {
       await refused(UpdateEpisodeRequestDto, { title: null, targetDurationSeconds: null, deliveryDeadline: null }),
     ).toEqual(['title', 'targetDurationSeconds', 'deliveryDeadline']);
     expect(await refused(UpdateEpisodeRequestDto, { title: '   ' })).toEqual(['title']);
-    expect(await refused(UpdateEpisodeRequestDto, { expectedReleaseDate: null, synopsis: null })).toEqual([]);
+    expect(await refused(UpdateEpisodeRequestDto, { expectedReleaseDate: null, script: null })).toEqual([]);
   });
 
   it('never clears the project title, idea, genres, language or studio with null', async () => {

@@ -1,6 +1,6 @@
 import { Readable } from 'node:stream';
 import { NotFoundException } from '@nestjs/common';
-import { ContentReviewDecision, ScriptStatus, UserRole } from '@prisma/client';
+import { ContentReviewDecision, UserRole } from '@prisma/client';
 import type { PrismaService } from 'src/infrastructure/prisma/prisma.service';
 import type { ObjectStorage } from 'src/infrastructure/storage/object-storage';
 import type { ProjectAccessService } from 'src/modules/production/project-access/project-access.service';
@@ -26,17 +26,14 @@ describe('StudioPortalService', () => {
     storage as unknown as ObjectStorage,
   );
 
-  const projectRow = (scriptStatus: ScriptStatus | null) => ({
+  const projectRow = (withPoster = true) => ({
     id: 'p1',
     status: 'IN_PRODUCTION',
     ideaDescription: 'Ý tưởng',
     handedOffAt: null,
-    studioPosterFileName: scriptStatus ? 'poster.png' : null,
-    studioPosterUploadedAt: scriptStatus ? new Date(5) : null,
+    studioPosterFileName: withPoster ? 'poster.png' : null,
+    studioPosterUploadedAt: withPoster ? new Date(5) : null,
     movie: { title: 'Phim', synopsis: 'Tóm tắt', ageRating: 'T18' },
-    script: scriptStatus
-      ? { status: scriptStatus, finalizedAt: null, currentVersion: 2, versions: [{ version: 2, content: 'Bản 2' }] }
-      : null,
     contracts: [{ id: 'c1' }],
     ideaFiles: [{ id: 'f1', fileName: 'y-tuong.pdf', purpose: 'IDEA', version: 2, sizeBytes: 2048n }],
   });
@@ -90,16 +87,18 @@ describe('StudioPortalService', () => {
     );
   });
 
-  it('shows the Final Script and the latest delivery with its change request', async () => {
-    prisma.movieProject.findUniqueOrThrow.mockResolvedValue(projectRow(ScriptStatus.FINAL));
+  it('shows each episode script and the latest delivery with its change request', async () => {
+    prisma.movieProject.findUniqueOrThrow.mockResolvedValue(projectRow());
     const comments = { text: 'Sửa âm thanh' };
     prisma.episode.findMany.mockResolvedValue([
       {
         id: 'e1',
         episodeNumber: 1,
+        script: 'Cảnh 1',
+        scriptFiles: [{ id: 'sf1', fileName: 'tap-1.docx', version: 1, sizeBytes: 10n }],
         mediaAssets: [{ id: 'm2', version: 2, contentReviews: [{ comments, createdAt: new Date(0) }] }],
       },
-      { id: 'e2', episodeNumber: 2, mediaAssets: [] },
+      { id: 'e2', episodeNumber: 2, script: null, scriptFiles: [], mediaAssets: [] },
     ]);
 
     const view = await service.project('p1', STUDIO_USER);
@@ -109,7 +108,6 @@ describe('StudioPortalService', () => {
       id: 'p1',
       title: 'Phim',
       synopsis: 'Tóm tắt',
-      finalScript: { version: 2, content: 'Bản 2' },
       contracts: [{ id: 'c1' }],
       ideaFiles: [{ id: 'f1', fileName: 'y-tuong.pdf', purpose: 'IDEA', version: 2, sizeBytes: 2048 }],
       studioPoster: { fileName: 'poster.png', uploadedAt: new Date(5) },
@@ -122,6 +120,7 @@ describe('StudioPortalService', () => {
       contentReviews: undefined,
       changeRequest: { comments, createdAt: new Date(0) },
     });
+    expect(view.episodes[0]).toMatchObject({ script: 'Cảnh 1', scriptFiles: [{ id: 'sf1', sizeBytes: 10 }] });
     expect(view.episodes[1].latestDelivery).toBeNull();
     expect(prisma.episode.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { movieId: 'p1' } }));
     const [{ select }] = prisma.episode.findMany.mock.calls[0] as [
@@ -136,7 +135,7 @@ describe('StudioPortalService', () => {
     const stoppedAt = new Date(7);
     prisma.movieProject.findMany.mockResolvedValue([]);
     prisma.movieProject.findUniqueOrThrow.mockResolvedValue({
-      ...projectRow(ScriptStatus.FINAL),
+      ...projectRow(),
       status: 'STOPPED',
       stopReason: 'Hết ngân sách',
       stoppedAt,
@@ -159,11 +158,9 @@ describe('StudioPortalService', () => {
     }
   });
 
-  it('hides a script that is not Final yet, or missing', async () => {
-    prisma.movieProject.findUniqueOrThrow.mockResolvedValue(projectRow(ScriptStatus.REVIEWER_APPROVED));
-    await expect(service.project('p1', STUDIO_USER)).resolves.toMatchObject({ finalScript: null });
-    prisma.movieProject.findUniqueOrThrow.mockResolvedValue(projectRow(null));
-    await expect(service.project('p1', STUDIO_USER)).resolves.toMatchObject({ finalScript: null, studioPoster: null });
+  it('shows no poster before the studio sent one', async () => {
+    prisma.movieProject.findUniqueOrThrow.mockResolvedValue(projectRow(false));
+    await expect(service.project('p1', STUDIO_USER)).resolves.toMatchObject({ studioPoster: null });
   });
 
   it('never reads a project the studio has no part in', async () => {

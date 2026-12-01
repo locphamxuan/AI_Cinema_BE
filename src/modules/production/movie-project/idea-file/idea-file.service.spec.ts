@@ -17,6 +17,7 @@ const PDF = upload('Y-tuong.PDF', Buffer.from('%PDF-1.4\n'));
 describe('IdeaFileService', () => {
   const db = {
     $queryRaw: jest.fn(),
+    episode: { count: jest.fn() },
     movieIdeaFile: {
       aggregate: jest.fn(),
       create: jest.fn(),
@@ -81,6 +82,19 @@ describe('IdeaFileService', () => {
         version: 1,
         purpose: 'REFERENCE',
       });
+    });
+
+    it('ties a SCRIPT file to an episode of the project, and only a SCRIPT file', async () => {
+      db.episode.count.mockResolvedValue(1);
+      await expect(service.upload('p1', PDF, REVIEWER, 'SCRIPT', 'e1')).resolves.toMatchObject({
+        purpose: 'SCRIPT',
+        episodeId: 'e1',
+      });
+      expect(db.episode.count).toHaveBeenCalledWith({ where: { id: 'e1', movieId: 'p1' } });
+      await expect(service.upload('p1', PDF, REVIEWER, 'SCRIPT')).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.upload('p1', PDF, REVIEWER, 'IDEA', 'e1')).rejects.toBeInstanceOf(BadRequestException);
+      db.episode.count.mockResolvedValue(0);
+      await expect(service.upload('p1', PDF, REVIEWER, 'SCRIPT', 'e9')).rejects.toBeInstanceOf(NotFoundException);
     });
 
     it('accepts UTF-8 text and refuses other encodings', async () => {

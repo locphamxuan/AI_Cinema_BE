@@ -24,6 +24,8 @@ import { IsVnd } from 'src/modules/production/production-cost/dto/vnd';
 
 /** BR-31: any length the Reviewer wants; the bound only catches typos (12 h). */
 export const MAX_TARGET_DURATION_SECONDS = 12 * 60 * 60;
+/** An episode script fits a long screenplay; a file can go with it for anything longer. */
+export const SCRIPT_MAX_LENGTH = 200_000;
 
 export class NewEpisodeDto {
   @ApiProperty({ example: 'Tập 1: Tiếng gõ cửa lúc nửa đêm' })
@@ -54,12 +56,15 @@ export class NewEpisodeDto {
   @IsOptional()
   expectedReleaseDate?: string;
 
-  @ApiPropertyOptional({ example: 'Một cô gái nhận được cuộc gọi lạ…' })
+  @ApiPropertyOptional({
+    example: 'Cảnh 1. Một cô gái nhận được cuộc gọi lạ…',
+    description: 'The episode script, for the studio only.',
+  })
   @Trim()
   @IsString()
-  @MaxLength(5000)
+  @MaxLength(SCRIPT_MAX_LENGTH)
   @IsOptional()
-  synopsis?: string;
+  script?: string;
 }
 
 export class NewSeasonDto {

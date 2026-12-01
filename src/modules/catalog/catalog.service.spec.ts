@@ -12,7 +12,7 @@ const base = {
   seasonId: 's1',
   episodeNumber: 3,
   title: 'Tập 3',
-  synopsis: null,
+  script: null,
   thumbnailUrl: null,
   status: 'PUBLISHED',
   targetDurationSeconds: 900,

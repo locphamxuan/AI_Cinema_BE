@@ -201,7 +201,6 @@ export function episodeView(episode: EpisodeRow) {
     seasonTitle: episode.season.title,
     episodeNumber: episode.episodeNumber,
     title: episode.title,
-    synopsis: episode.synopsis,
     thumbnailUrl: episode.thumbnailUrl,
     availability: underRevision ? EPISODE_AVAILABILITY.UNDER_REVISION : EPISODE_AVAILABILITY.AVAILABLE,
     notice: underRevision ? REVISION_NOTICE : null,
