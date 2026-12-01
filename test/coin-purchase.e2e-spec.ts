@@ -108,7 +108,6 @@ describe('Coin purchases and the monthly plan (e2e)', () => {
     project = await projectInProduction(reviewer, 3);
     await reviewer.patch(`/projects/${project.id}`, {
       synopsis: 'Một thành phố nổi trên mây và cô thợ sửa máy bay giấy.',
-      ageRating: 'T16',
     });
     // Two paid episodes and a third the Admin frees for Members (BR-03).
     for (let i = 0; i < 3; i += 1) {

@@ -180,7 +180,6 @@ export function movieCard(movie: MovieRow) {
     synopsis: movie.synopsis,
     ageRating: movie.ageRating,
     releaseYear: movie.releaseYear,
-    defaultLanguage: movie.defaultLanguage,
     posterUrl: movie.posterUrl,
     bannerUrl: movie.bannerUrl,
     trailerUrl: movie.trailerUrl,

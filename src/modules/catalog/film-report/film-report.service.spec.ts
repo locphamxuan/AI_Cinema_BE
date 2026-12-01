@@ -12,7 +12,7 @@ describe('FilmReportService.movies', () => {
             posterUrl: null,
             status: 'COMPLETED',
             releaseYear: 2026,
-            ageRating: 'T16',
+            ageRating: null,
             genres: [{ genre: { id: 'g1', name: 'Kinh dị' } }],
             _count: { likes: 4 },
             episodes: [

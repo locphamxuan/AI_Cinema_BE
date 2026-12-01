@@ -88,7 +88,6 @@ describe('Watch room across two API instances (e2e)', () => {
     episodeId = episodesOf(project)[0].id;
     await reviewer.patch(`/projects/${project.id}`, {
       synopsis: 'Hai người bạn ở hai thành phố cùng xem một bộ phim.',
-      ageRating: 'T16',
     });
     await compliantEpisode(reviewer, creator, episodeId);
     await priceEpisode(reviewer, episodeId, 10, { isFreeForMember: true });

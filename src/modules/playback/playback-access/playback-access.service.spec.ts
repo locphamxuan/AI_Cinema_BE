@@ -39,7 +39,7 @@ describe('PlaybackAccessService.verify', () => {
     revisionStartedAt: null,
     isFreeForGuest: false,
     isFreeForMember: false,
-    movie: { ageRating: 'T16' },
+    movie: { ageRating: null },
     approvedMediaAsset: media(),
     ...overrides,
   });

@@ -33,7 +33,7 @@ describe('StudioPortalService', () => {
     handedOffAt: null,
     studioPosterFileName: scriptStatus ? 'poster.png' : null,
     studioPosterUploadedAt: scriptStatus ? new Date(5) : null,
-    movie: { title: 'Phim', synopsis: 'Tóm tắt', ageRating: 'T13', defaultLanguage: 'vi' },
+    movie: { title: 'Phim', synopsis: 'Tóm tắt', ageRating: 'T18' },
     script: scriptStatus
       ? { status: scriptStatus, finalizedAt: null, currentVersion: 2, versions: [{ version: 2, content: 'Bản 2' }] }
       : null,

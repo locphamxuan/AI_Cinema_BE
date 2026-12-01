@@ -51,7 +51,6 @@ describe('Public catalog (e2e)', () => {
     await reviewer.patch(`/projects/${listed.id}`, {
       title: `Thành phố không ngủ ${Date.now()}`,
       synopsis: 'Một thám tử AI truy tìm kẻ đánh cắp ký ức.',
-      ageRating: 'T16',
     });
     for (let i = 0; i < 4; i += 1) {
       await compliantEpisode(reviewer, creator, episodeId(i));
@@ -69,7 +68,7 @@ describe('Public catalog (e2e)', () => {
     const card = page.data.find((m) => m.id === listed.id)!;
 
     // Episodes 1–3 are out; the scheduled episode 4 is not counted.
-    expect(card).toMatchObject({ ageRating: 'T16', aiGenerated: true, episodeCount: 3 });
+    expect(card).toMatchObject({ ageRating: null, aiGenerated: true, episodeCount: 3 });
     expect(card.genres.length).toBeGreaterThan(0);
     for (const internal of ['reviewerId', 'creatorId', 'studioId', 'studio', 'ideaDescription', 'status']) {
       expect(card).not.toHaveProperty(internal);

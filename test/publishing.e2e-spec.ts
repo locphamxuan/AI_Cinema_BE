@@ -84,11 +84,10 @@ describe('Pricing and publishing (e2e)', () => {
 
     await compliantEpisode(reviewer, creator, episodeId(0));
     const blocked = await release<Refusal>(reviewer, path, {}, 409);
-    expect(blocked.error.details).toEqual(['the movie synopsis', 'the movie age rating']);
+    expect(blocked.error.details).toEqual(['the movie synopsis']);
 
     await reviewer.patch(`/projects/${project.id}`, {
       synopsis: 'Một thám tử AI điều tra chuỗi vụ mất tích ở Đà Lạt.',
-      ageRating: 'T16',
     });
     await release(reviewer, `/episodes/${episodeId(0)}/publications`, { scheduledAt: '2020-01-01T00:00:00Z' }, 400);
   });

@@ -81,7 +81,7 @@ export class StudioPortalService {
         },
         handedOffAt: true,
         ...STUDIO_POSTER_FIELDS,
-        movie: { select: { title: true, synopsis: true, ageRating: true, defaultLanguage: true } },
+        movie: { select: { title: true, synopsis: true, ageRating: true } },
         script: {
           select: {
             status: true,

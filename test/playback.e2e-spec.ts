@@ -52,7 +52,6 @@ describe('Playback viewing experience (e2e)', () => {
     // The release gate asks for both before an episode goes out (BR-19).
     await reviewer.patch(`/projects/${project.id}`, {
       synopsis: 'Một nhóm bạn đi tìm tín hiệu lạ phát ra từ trạm vũ trụ bỏ hoang.',
-      ageRating: 'T16',
     });
     for (let i = 0; i < 3; i += 1) {
       await compliantEpisode(reviewer, creator, episodeId(i));

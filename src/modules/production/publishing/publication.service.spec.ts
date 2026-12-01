@@ -124,7 +124,6 @@ describe('PublicationService', () => {
         'the Final Film confirmation of the Reviewer',
         'a Coin price (BR-29)',
         'the movie synopsis',
-        'the movie age rating',
       ]);
       expect(db.aiContentLabel.count).not.toHaveBeenCalled();
     });

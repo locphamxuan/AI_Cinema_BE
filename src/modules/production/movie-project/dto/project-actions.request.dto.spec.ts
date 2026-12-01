@@ -37,7 +37,7 @@ describe('movie-project requests', () => {
   });
 
   it('never clears the project title, idea, genres, language or studio with null', async () => {
-    const body = { title: null, ideaDescription: null, genreIds: null, defaultLanguage: null, studioId: null };
+    const body = { title: null, ideaDescription: null, genreIds: null, studioId: null };
     expect(await refused(UpdateMovieProjectRequestDto, body)).toEqual(Object.keys(body));
     expect(await refused(UpdateMovieProjectRequestDto, { synopsis: null, ageRating: null })).toEqual([]);
   });

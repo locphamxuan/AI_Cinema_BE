@@ -87,11 +87,10 @@ describe('Movie projects (e2e)', () => {
         genreNames: [name],
         synopsis: 'Tóm tắt cho người xem.',
         releaseYear: 2026,
-        ageRating: 'T16',
       },
     );
     expect(project.genres.map((g) => g.name)).toContain(name);
-    expect(project).toMatchObject({ synopsis: 'Tóm tắt cho người xem.', releaseYear: 2026, ageRating: 'T16' });
+    expect(project).toMatchObject({ synopsis: 'Tóm tắt cho người xem.', releaseYear: 2026 });
     const listed = await reviewer.get<{ data: Row[] }>(`/genres?search=${encodeURIComponent(name)}`);
     expect(listed.data).toHaveLength(1);
   });

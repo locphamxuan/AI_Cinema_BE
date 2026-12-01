@@ -8,21 +8,19 @@ import {
   IsOptional,
   IsString,
   IsUUID,
-  Matches,
   Max,
   MaxLength,
   Min,
   MinLength,
 } from 'class-validator';
-import { LANGUAGE_CODE } from 'src/common/validation/language-code';
 import { IfSent } from 'src/common/validation/if-sent';
 import { Trim } from 'src/common/validation/trim';
 import { TrimEach } from './calendar-day';
 
-/** Viewer age rating of the movie; also what an under-age account is checked against. */
-export const AGE_RATINGS = ['T16', 'T18'] as const;
+/** The only age rating left (owner, 2026-12-01): T18 marks an adults-only film; no rating means any member may watch. */
+export const AGE_RATINGS = ['T18'] as const;
 
-/** Only the fields sent are changed; title, idea, genres, language and studio cannot be cleared (null is refused). */
+/** Only the fields sent are changed; title, idea, genres and studio cannot be cleared (null is refused). */
 export class UpdateMovieProjectRequestDto {
   @ApiPropertyOptional()
   @IfSent()
@@ -58,11 +56,6 @@ export class UpdateMovieProjectRequestDto {
   @MaxLength(100, { each: true })
   genreNames?: string[];
 
-  @ApiPropertyOptional({ example: 'vi' })
-  @IfSent()
-  @Matches(LANGUAGE_CODE)
-  defaultLanguage?: string;
-
   @ApiPropertyOptional({ description: 'Catalog synopsis, required before the first episode is published.' })
   @Trim()
   @IsString()
@@ -70,7 +63,11 @@ export class UpdateMovieProjectRequestDto {
   @IsOptional()
   synopsis?: string;
 
-  @ApiPropertyOptional({ enum: AGE_RATINGS, description: 'Required before the first episode is published.' })
+  @ApiPropertyOptional({
+    enum: AGE_RATINGS,
+    nullable: true,
+    description: 'T18 for an adults-only film; null clears it.',
+  })
   @IsIn(AGE_RATINGS)
   @IsOptional()
   ageRating?: (typeof AGE_RATINGS)[number];

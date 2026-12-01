@@ -10,14 +10,12 @@ import {
   IsOptional,
   IsString,
   IsUUID,
-  Matches,
   Max,
   MaxLength,
   Min,
   MinLength,
   ValidateNested,
 } from 'class-validator';
-import { LANGUAGE_CODE } from 'src/common/validation/language-code';
 import { AGE_RATINGS } from './update-movie-project.request.dto';
 
 import { Trim } from 'src/common/validation/trim';
@@ -140,7 +138,7 @@ export class CreateMovieProjectRequestDto {
   @IsOptional()
   synopsis?: string;
 
-  @ApiPropertyOptional({ enum: AGE_RATINGS, description: 'Viewer age rating; required before the first release.' })
+  @ApiPropertyOptional({ enum: AGE_RATINGS, description: 'T18 for an adults-only film; leave it out otherwise.' })
   @IsIn(AGE_RATINGS)
   @IsOptional()
   ageRating?: (typeof AGE_RATINGS)[number];
@@ -151,11 +149,6 @@ export class CreateMovieProjectRequestDto {
   @Max(2100)
   @IsOptional()
   releaseYear?: number;
-
-  @ApiPropertyOptional({ example: 'vi', default: 'vi' })
-  @Matches(LANGUAGE_CODE)
-  @IsOptional()
-  defaultLanguage?: string;
 
   @ApiPropertyOptional({
     description: 'Active studio from the catalog (BR-59); the Content Manager may also pick it before the contract.',

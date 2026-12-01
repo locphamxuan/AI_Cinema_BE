@@ -37,7 +37,6 @@ describe('Episode taken down to be fixed (BR-56)', () => {
     project = await projectInProduction(reviewer, 2);
     await reviewer.patch(`/projects/${project.id}`, {
       synopsis: 'Hai chị em đi tìm người cha mất tích trong thành phố tương lai.',
-      ageRating: 'T16',
     });
     for (const episode of episodesOf(project)) {
       await compliantEpisode(reviewer, creator, episode.id);

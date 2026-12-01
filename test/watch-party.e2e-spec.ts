@@ -40,7 +40,6 @@ describe('Watch party and recommendations (e2e)', () => {
     project = await projectInProduction(reviewer, 2);
     await reviewer.patch(`/projects/${project.id}`, {
       synopsis: 'Hai người bạn cùng xem lại những thước phim cũ của thành phố.',
-      ageRating: 'T16',
     });
     for (let i = 0; i < 2; i += 1) {
       await compliantEpisode(reviewer, creator, episodeId(i));
