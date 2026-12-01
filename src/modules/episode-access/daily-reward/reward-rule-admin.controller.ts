@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from 'src/common/decorators/current-user.decorator';
 import { RequirePermission } from 'src/common/decorators/require-permission.decorator';
@@ -33,5 +33,12 @@ export class RewardRuleAdminController {
   @ApiOkResponse()
   update(@Param('id', ID) id: string, @CurrentUser('id') actorId: string, @Body() dto: UpdateRewardRuleRequestDto) {
     return this.rewardRuleAdminService.update(id, actorId, dto);
+  }
+
+  @Delete(':id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Remove a rung of the ladder for good' })
+  remove(@Param('id', ID) id: string, @CurrentUser('id') actorId: string) {
+    return this.rewardRuleAdminService.remove(id, actorId);
   }
 }

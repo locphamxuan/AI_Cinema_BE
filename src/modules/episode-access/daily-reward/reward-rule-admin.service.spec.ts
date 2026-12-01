@@ -4,7 +4,9 @@ import type { AuditLogService } from 'src/modules/platform/audit-log/audit-log.s
 import { RewardRuleAdminService } from './reward-rule-admin.service';
 
 describe('RewardRuleAdminService', () => {
-  const tx = { rewardRule: { findUnique: jest.fn(), count: jest.fn(), create: jest.fn(), update: jest.fn() } };
+  const tx = {
+    rewardRule: { findUnique: jest.fn(), count: jest.fn(), create: jest.fn(), update: jest.fn(), delete: jest.fn() },
+  };
   const prisma = {
     $transaction: jest.fn((work: (t: typeof tx) => Promise<unknown>) => work(tx)),
     rewardRule: { findMany: jest.fn() },
@@ -97,5 +99,19 @@ describe('RewardRuleAdminService', () => {
 
     tx.rewardRule.findUnique.mockResolvedValueOnce(null);
     await expect(service.update('nope', 'admin-1', { bonusCoins: 1 })).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('removes a rung for good and logs it, 404ing an unknown one', async () => {
+    tx.rewardRule.findUnique.mockResolvedValueOnce(stored);
+    await service.remove('rule-7', 'admin-1');
+    expect(tx.rewardRule.delete).toHaveBeenCalledWith({ where: { id: 'rule-7' } });
+    expect(auditLog.record).toHaveBeenCalledWith(
+      expect.objectContaining({ action: CONTENT_EVENT.REWARD_RULE_REMOVED, entityId: 'rule-7', actorId: 'admin-1' }),
+      tx,
+    );
+
+    tx.rewardRule.findUnique.mockResolvedValueOnce(null);
+    await expect(service.remove('nope', 'admin-1')).rejects.toMatchObject({ status: 404 });
+    expect(tx.rewardRule.delete).toHaveBeenCalledTimes(1);
   });
 });
