@@ -99,7 +99,6 @@ export class ProductionCostService {
       orderBy: { createdAt: 'asc' },
       include: {
         createdBy: { select: { id: true, fullName: true } },
-        request: { select: { id: true, requestedVnd: true, studioQuoteVnd: true } },
       },
     });
     return { ...(await this.summary(projectId)), entries };
@@ -139,33 +138,6 @@ export class ProductionCostService {
       }
     });
     return this.ledger(projectId, user);
-  }
-
-  /** Books what the Admin granted on a cost request, inside the transaction that approves it. */
-  async grant(
-    tx: PrismaTx,
-    request: { id: string; projectId: string },
-    amountVnd: number,
-    reason: string,
-    actorId: string,
-  ) {
-    const entry = await tx.productionCostEntry.create({
-      data: {
-        projectId: request.projectId,
-        entryType: ProductionCostEntryType.ADDITIONAL,
-        amountVnd: BigInt(amountVnd),
-        reason,
-        requestId: request.id,
-        createdById: actorId,
-      },
-    });
-    await this.record(tx, {
-      action: CONTENT_EVENT.COST_ADDED,
-      entryId: entry.id,
-      projectId: request.projectId,
-      actorId,
-      payload: { amountVnd, requestId: request.id },
-    });
   }
 
   /** Returns the trimmed reason once the entry is allowed. */

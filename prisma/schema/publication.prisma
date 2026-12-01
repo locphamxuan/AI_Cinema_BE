@@ -10,11 +10,6 @@ enum UnpublishMode {
   REMOVAL
 }
 
-enum PriceAlertStatus {
-  OPEN
-  CHANGE_REQUESTED
-  RESOLVED
-}
 
 /// Publishing of one episode with the reviewed media version (BR-14, BR-19).
 model Publication {
@@ -42,27 +37,3 @@ model Publication {
   @@map("publications")
 }
 
-/// A Coin price outside the range the Admin configured (BR-47). The price is kept; the Admin is told.
-model PriceAlert {
-  id          String           @id @default(uuid()) @db.Uuid
-  episodeId   String           @map("episode_id") @db.Uuid
-  coinPrice   Int              @map("coin_price")
-  /// The valid range when the price was set.
-  rangeMin    Int              @map("range_min")
-  rangeMax    Int              @map("range_max")
-  setById     String           @map("set_by_id") @db.Uuid
-  status      PriceAlertStatus @default(OPEN)
-  /// Note the Admin sends the Reviewer with a change request.
-  adminNote   String?          @map("admin_note") @db.Text
-  handledById String?          @map("handled_by_id") @db.Uuid
-  handledAt   DateTime?        @map("handled_at") @db.Timestamptz(6)
-  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
-
-  episode   Episode @relation(fields: [episodeId], references: [id], onDelete: Cascade)
-  setBy     User    @relation("PriceAlertSetBy", fields: [setById], references: [id], onDelete: Restrict)
-  handledBy User?   @relation("PriceAlertHandledBy", fields: [handledById], references: [id], onDelete: SetNull)
-
-  @@index([status, createdAt])
-  @@index([episodeId])
-  @@map("price_alerts")
-}

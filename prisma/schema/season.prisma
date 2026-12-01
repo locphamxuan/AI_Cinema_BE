@@ -23,7 +23,6 @@ model Season {
     movie          Movie                  @relation(fields: [movieId], references: [id], onDelete: Cascade)
     episodes       Episode[]
     handoffs       StudioHandoff[]
-    changeRequests ProjectChangeRequest[]
 
     @@unique([movieId, seasonNumber])
     @@unique([id, movieId])

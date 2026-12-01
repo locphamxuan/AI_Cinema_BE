@@ -1,5 +1,5 @@
 import { ConflictException } from '@nestjs/common';
-import { PriceAlertStatus, ProjectStatus, UserRole } from '@prisma/client';
+import { ProjectStatus, UserRole } from '@prisma/client';
 import type { PrismaService } from 'src/infrastructure/prisma/prisma.service';
 import type { AuditLogService } from 'src/modules/platform/audit-log/audit-log.service';
 import { CONTENT_EVENT } from 'src/modules/platform/audit-log/content-events';
@@ -21,7 +21,6 @@ const EPISODE = {
 describe('PricingService', () => {
   const db = {
     episode: { update: jest.fn() },
-    priceAlert: { updateMany: jest.fn(), create: jest.fn(), findUnique: jest.fn(), findUniqueOrThrow: jest.fn() },
   };
   const prisma = { ...db, $transaction: jest.fn((work: (tx: unknown) => Promise<unknown>) => work(db)) };
   const access = { episode: jest.fn() };
@@ -38,12 +37,9 @@ describe('PricingService', () => {
     jest.clearAllMocks();
     access.episode.mockResolvedValue(EPISODE);
     settings.get.mockResolvedValue({ episodeCoinPriceMin: 5, episodeCoinPriceMax: 50 });
-    db.priceAlert.create.mockResolvedValue({ id: 'a1' });
-    db.priceAlert.updateMany.mockResolvedValue({ count: 1 });
-    db.priceAlert.findUniqueOrThrow.mockResolvedValue({ id: 'a1' });
   });
 
-  it('saves a price inside the range, settles older alerts and raises none', async () => {
+  it('saves a price inside the range and takes the free tick off', async () => {
     await expect(service.setPrice('e1', 20, ADMIN)).resolves.toEqual({
       episodeId: 'e1',
       coinPrice: 20,
@@ -57,10 +53,6 @@ describe('PricingService', () => {
       where: { id: 'e1' },
       data: { coinPrice: 20, isFreeForMember: false },
     });
-    expect(db.priceAlert.updateMany).toHaveBeenCalledWith({
-      where: { episodeId: 'e1', status: { in: [PriceAlertStatus.OPEN, PriceAlertStatus.CHANGE_REQUESTED] } },
-      data: expect.objectContaining({ status: PriceAlertStatus.RESOLVED }),
-    });
     expect(auditLog.record).toHaveBeenCalledWith(
       expect.objectContaining({
         action: CONTENT_EVENT.EPISODE_PRICED,
@@ -68,7 +60,6 @@ describe('PricingService', () => {
       }),
       db,
     );
-    expect(db.priceAlert.create).not.toHaveBeenCalled();
   });
 
   it('refuses a price outside the Admin range and saves nothing (BR-47)', async () => {
@@ -78,7 +69,6 @@ describe('PricingService', () => {
       });
     }
     expect(db.episode.update).not.toHaveBeenCalled();
-    expect(db.priceAlert.create).not.toHaveBeenCalled();
   });
 
   it('accepts the bounds themselves as in range', async () => {

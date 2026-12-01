@@ -57,8 +57,6 @@ model MovieProject {
   ideaFiles          MovieIdeaFile[]
   studioHandoffs     StudioHandoff[]
   costEntries        ProductionCostEntry[]
-  changeRequests     ProjectChangeRequest[]
-  costRequests       ProductionCostRequest[]
   contracts          Contract[]
   auditLogs          AuditLog[]
 

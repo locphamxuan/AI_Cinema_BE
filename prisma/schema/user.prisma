@@ -37,14 +37,10 @@ model User {
   studiosCreated          Studio[]
   handoffMaterials        StudioHandoffMaterial[]   @relation("HandoffMaterialUploadedBy")
   milestoneChanges        StudioMilestoneEvent[]    @relation("MilestoneChangedBy")
-  changeRequestsMade      ProjectChangeRequest[]    @relation("ChangeRequestRequestedBy")
-  changeRequestsResolved  ProjectChangeRequest[]    @relation("ChangeRequestResolvedBy")
   contractsCreated        Contract[]                @relation("ContractCreatedBy")
   contractsSignedAsAdmin  Contract[]                @relation("ContractAdminSignedBy")
   contractDocuments       ContractDocument[]        @relation("ContractDocumentUploadedBy")
   contractSignatures      ContractSignature[]       @relation("ContractSignatureUploadedBy")
-  costRequestsMade        ProductionCostRequest[]   @relation("CostRequestRequestedBy")
-  costRequestsResolved    ProductionCostRequest[]   @relation("CostRequestResolvedBy")
   movieLikes              MovieLike[]
   savedMovies             SavedMovie[]
   episodeViews            EpisodeView[]
@@ -55,8 +51,6 @@ model User {
   complianceChecked       ComplianceCheck[]
   publicationsPublished   Publication[]             @relation("PublicationPublishedBy")
   publicationsUnpublished Publication[]             @relation("PublicationUnpublishedBy")
-  priceAlertsSet          PriceAlert[]              @relation("PriceAlertSetBy")
-  priceAlertsHandled      PriceAlert[]              @relation("PriceAlertHandledBy")
   notifications           Notification[]
   coinWallet              CoinWallet?
   coinEntriesWritten      CoinTransaction[]         @relation("CoinTransactionCreatedBy")

@@ -56,8 +56,6 @@ model Episode {
     approvedMediaAsset MediaAsset?            @relation("EpisodeApprovedMedia", fields: [approvedMediaAssetId], references: [id], onDelete: SetNull)
     mediaAssets        MediaAsset[]           @relation("EpisodeMedia")
     publications       Publication[]
-    priceAlerts        PriceAlert[]
-    changeRequests     ProjectChangeRequest[]
     scriptFiles        MovieIdeaFile[]
     accesses           EpisodeAccess[]
     streamingSessions  StreamingSession[]

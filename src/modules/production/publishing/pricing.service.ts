@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { ProjectStatus, PriceAlertStatus } from '@prisma/client';
+import { ProjectStatus } from '@prisma/client';
 import type { AuthenticatedUser } from 'src/common/auth/authenticated-user';
 import { PrismaService } from 'src/infrastructure/prisma/prisma.service';
 import { AuditLogService } from 'src/modules/platform/audit-log/audit-log.service';
@@ -7,8 +7,6 @@ import { CONTENT_EVENT } from 'src/modules/platform/audit-log/content-events';
 import { PlatformSettingService } from 'src/modules/platform/platform-setting/platform-setting.service';
 import { ProjectAccessService } from 'src/modules/production/project-access/project-access.service';
 import { assertProjectStatus, OPEN_PROJECT_STATUSES } from 'src/modules/production/project-access/project-rules';
-
-const UNRESOLVED: PriceAlertStatus[] = [PriceAlertStatus.OPEN, PriceAlertStatus.CHANGE_REQUESTED];
 
 /**
  * MF-1 (2026-11-28): the Content Manager of the project prices each episode and flags which ones are free before
@@ -44,11 +42,6 @@ export class PricingService {
       await tx.episode.update({
         where: { id: episodeId },
         data: { coinPrice, isFreeForMember: false },
-      });
-      // A new price settles any alert left from before the range became binding.
-      await tx.priceAlert.updateMany({
-        where: { episodeId, status: { in: UNRESOLVED } },
-        data: { status: PriceAlertStatus.RESOLVED, handledAt: new Date() },
       });
       await this.auditLog.record(
         {
