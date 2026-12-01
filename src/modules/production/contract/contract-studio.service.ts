@@ -81,7 +81,7 @@ export class StudioContractService {
       // Signing at the ceiling needs one: an unfunded or fully committed budget leaves nothing to sign for.
       if (costVnd <= 0) {
         throw new ConflictException({
-          message: 'The project has no production budget left to sign this contract for; ask the Admin to add budget',
+          message: 'The project has no production budget left to sign this contract for; contact AI Cinema',
           details: { reason: 'NO_BUDGET_LEFT' },
         });
       }
@@ -103,7 +103,8 @@ export class StudioContractService {
         this.notifications,
         tx,
         proposed,
-        `Studio "${proposed.studio.name}" báo giá ${vnd(costVnd)} và đã ký hợp đồng, chờ Admin.`,
+        `Studio "${proposed.studio.name}" báo giá ${vnd(costVnd)} và đã ký hợp đồng, chờ bạn ký hoặc đề xuất giá khác.`,
+        `Bạn đã báo giá ${vnd(costVnd)} và ký hợp đồng, chờ AI Cinema ký xác nhận.`,
       );
       return proposed;
     });
@@ -159,7 +160,8 @@ export class StudioContractService {
         this.notifications,
         tx,
         next,
-        `Studio "${next.studio.name}" đề xuất giá khác ${vnd(costVnd)} và đã ký hợp đồng, chờ Admin.`,
+        `Studio "${next.studio.name}" đề xuất giá khác ${vnd(costVnd)} và đã ký hợp đồng, chờ bạn ký hoặc đề xuất giá khác.`,
+        `Bạn đã đề xuất giá ${vnd(costVnd)} và ký hợp đồng, chờ AI Cinema ký xác nhận.`,
       );
       return next;
     });

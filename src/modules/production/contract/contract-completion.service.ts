@@ -41,6 +41,7 @@ export class ContractCompletionService {
       tx,
       signed,
       `Hợp đồng với studio "${signed.studio.name}" đã đủ chữ ký hai bên (${vnd(signed.costVnd!)}); bản hợp đồng đủ hai chữ ký đã sẵn sàng, Studio bắt đầu sản xuất.`,
+      `Hợp đồng đã đủ chữ ký của bạn và AI Cinema (${vnd(signed.costVnd!)}); tải bản đủ hai chữ ký trên Studio Web và bắt đầu sản xuất.`,
     );
     const title = signed.project.movie.title;
     // Oversight: the Admins hear of every signed contract.

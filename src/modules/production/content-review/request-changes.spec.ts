@@ -39,6 +39,9 @@ describe('ContentReviewService.requestChanges (BR-18, MF-1 §5)', () => {
     await service.requestChanges(tx as never, asset, 'rev', 'Sửa cảnh 3');
     expect(notifications.studioAccountIds).toHaveBeenCalledWith('s1', tx);
     expect(notifications.notify.mock.calls.map((call: unknown[]) => call[0])).toEqual([['studio-user']]);
+    const [[, content]] = notifications.notify.mock.calls as [unknown, { title: string; body: string }][];
+    expect(content.title).toContain('AI Cinema yêu cầu sửa');
+    expect(`${content.title} ${content.body}`).not.toMatch(/Reviewer|Admin|Content Manager/);
   });
 
   it('emails the studio with the Reviewer in charge as its contact, even when an Admin took the episode down', async () => {

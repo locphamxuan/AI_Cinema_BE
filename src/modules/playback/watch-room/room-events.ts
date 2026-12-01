@@ -53,7 +53,7 @@ export const ROOM_TERMINATED_REASON = {
 export const SESSION_REPLACED_REASON = 'JOINED_FROM_ANOTHER_DEVICE';
 
 /** Room capacity: a student watch party of family and friends, never a broadcast (edge 4.2). */
-export const ROOM_CAPACITY = 8;
+export const ROOM_CAPACITY = 4;
 
 /** Join-by-code brute force (edge 4.1): 5 wrong codes in 10 minutes lock the caller out 15 minutes. */
 export const CODE_GUESS_LIMIT = 5;

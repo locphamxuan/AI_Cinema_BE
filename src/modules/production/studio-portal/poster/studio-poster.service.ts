@@ -10,6 +10,7 @@ import { AuditLogService } from 'src/modules/platform/audit-log/audit-log.servic
 import { CONTENT_EVENT } from 'src/modules/platform/audit-log/content-events';
 import { ARTWORK_KINDS } from 'src/modules/production/movie-project/artwork/artwork.service';
 import { ProjectAccessService } from 'src/modules/production/project-access/project-access.service';
+import { assertProjectStatus, DELIVERY_PROJECT_STATUSES } from 'src/modules/production/project-access/project-rules';
 import { StudioAccountService } from 'src/modules/production/studio/studio-account.service';
 import { studioPosterOf } from './studio-poster.view';
 
@@ -29,7 +30,9 @@ export class StudioPosterService {
 
   async upload(projectId: string, file: Express.Multer.File | undefined, user: AuthenticatedUser) {
     const studioId = await this.accounts.studioOf(user);
-    await this.access.studioProject(projectId, studioId);
+    const project = await this.access.studioProject(projectId, studioId);
+    // Same rule as a film delivery: a stopped or cancelled project takes no new poster.
+    assertProjectStatus(project.status, DELIVERY_PROJECT_STATUSES, 'send a poster');
     if (!file?.size) throw new BadRequestException('Attach an image in the "file" field');
     const fileName = safeFileName(file.originalname);
     const kind = detectKind(fileName, await headOf(file), ARTWORK_KINDS);

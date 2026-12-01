@@ -12,6 +12,7 @@ export const PRIZE_REASON = {
   NOT_FOUND: 'REWARD_PRIZE_NOT_FOUND',
   LAST_ACTIVE: 'REWARD_PRIZE_LAST_ACTIVE',
   LISTED_TWICE: 'REWARD_PRIZE_LISTED_TWICE',
+  COIN_ONLY: 'REWARD_PRIZE_COIN_ONLY',
 } as const;
 
 const notFound = () =>
@@ -35,7 +36,13 @@ export class RewardPrizeAdminService {
   }
 
   async create(actorId: string, dto: CreateRewardPrizeRequestDto) {
-    const bonus = dto.type === RewardPrizeType.BONUS_COIN;
+    // BR-09: the wheel gives bonus Coins only; plan days stay in the enum for the spins already won.
+    if (dto.type !== RewardPrizeType.BONUS_COIN) {
+      throw new BadRequestException({
+        message: 'The reward wheel only gives bonus Coins',
+        details: { reason: PRIZE_REASON.COIN_ONLY },
+      });
+    }
     const isActive = dto.isActive ?? true;
     return this.prisma.$transaction(async (tx) => {
       await lockWheel(tx);
@@ -51,8 +58,8 @@ export class RewardPrizeAdminService {
           code: dto.code,
           name: dto.name,
           type: dto.type,
-          bonusCoins: bonus ? dto.bonusCoins : null,
-          planDays: bonus ? null : dto.planDays,
+          bonusCoins: dto.bonusCoins,
+          planDays: null,
           weight: dto.weight,
           isActive,
           createdById: actorId,

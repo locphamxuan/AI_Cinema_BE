@@ -207,6 +207,18 @@ describe('PublicationService', () => {
       expect(revisions.announce).toHaveBeenCalledWith('mail-1');
     });
 
+    it('takes an episode of a stopped project down only for good (BR-102)', async () => {
+      db.publication.findUnique.mockResolvedValue(publication({ publishedAt: new Date() }));
+      const stopped = { ...PROJECT, status: ProjectStatus.STOPPED };
+      access.episode.mockResolvedValue(episode({ status: EpisodeStatus.PUBLISHED, project: stopped }));
+      await expect(service.unpublish('pub1', { ...dto, mode: UnpublishMode.REVISION }, ADMIN)).rejects.toBeInstanceOf(
+        ConflictException,
+      );
+      expect(revisions.sendBack).not.toHaveBeenCalled();
+      await service.unpublish('pub1', { ...dto, mode: UnpublishMode.REMOVAL }, ADMIN);
+      expect(db.episode.updateMany).toHaveBeenCalled();
+    });
+
     it('tells the manager why a live episode was taken down', async () => {
       db.publication.findUnique.mockResolvedValue(publication({ publishedAt: new Date() }));
       access.episode.mockResolvedValue(episode({ status: EpisodeStatus.PUBLISHED }));

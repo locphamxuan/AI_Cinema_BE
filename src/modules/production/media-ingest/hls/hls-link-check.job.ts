@@ -70,7 +70,8 @@ export class HlsLinkCheckJob implements OnModuleInit {
         await this.notifications.notify([...studio, movie.project?.managerId, ...admins], {
           type: NOTIFICATION_TYPE.HLS_LINK_DEAD,
           title: `Link video tập ${asset.episode.episodeNumber} của phim "${movie.title}" không còn hoạt động`,
-          body: `${(error as Error).message}. Hãy nhờ studio sửa link hoặc giao lại tập.`,
+          // One wording for the studio and the platform side: it names no role.
+          body: `${(error as Error).message}. Cần sửa link hoặc giao lại tập.`,
           link: `/projects/${movie.id}/episodes/${asset.episodeId}`,
           payload: { projectId: movie.id, episodeId: asset.episodeId, mediaAssetId: asset.id },
         });

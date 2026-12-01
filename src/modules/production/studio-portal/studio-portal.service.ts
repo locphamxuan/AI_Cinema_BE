@@ -8,6 +8,9 @@ import { ProjectAccessService } from 'src/modules/production/project-access/proj
 import { StudioAccountService } from 'src/modules/production/studio/studio-account.service';
 import { STUDIO_POSTER_FIELDS, studioPosterOf } from './poster/studio-poster.view';
 
+/** Why and when a project ended early (BR-39 cancel, BR-102 stop), shown to its studio. */
+const CLOSURE_FIELDS = { stopReason: true, stoppedAt: true, cancelReason: true, cancelledAt: true } as const;
+
 /**
  * What a logged-in studio sees (MF-1, 07/11/2026): the projects it was sent a contract for, their Final Script,
  * the episodes it owes with their deadlines, and the Reviewer's change requests on what it delivered. Nothing
@@ -42,6 +45,7 @@ export class StudioPortalService {
       select: {
         id: true,
         status: true,
+        ...CLOSURE_FIELDS,
         handedOffAt: true,
         movie: { select: { title: true, _count: { select: { episodes: true } } } },
         contracts: {
@@ -68,6 +72,7 @@ export class StudioPortalService {
       select: {
         id: true,
         status: true,
+        ...CLOSURE_FIELDS,
         ideaDescription: true,
         ideaFiles: {
           orderBy: [{ fileName: 'asc' }, { version: 'desc' }],

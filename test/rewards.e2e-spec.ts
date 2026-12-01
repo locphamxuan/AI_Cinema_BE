@@ -1,5 +1,6 @@
 import { INestApplication } from '@nestjs/common';
 import type { App } from 'supertest/types';
+import { RewardPrizeType } from '@prisma/client';
 import { PrismaService } from 'src/infrastructure/prisma/prisma.service';
 import { businessDay } from 'src/common/time/business-day';
 import { type Actor, bootApp, type Row, signIn } from './support/api';
@@ -124,19 +125,26 @@ describe('Daily check-in and the reward wheel (e2e)', () => {
     await member.post('/rewards/spins', {}, 422);
   });
 
-  it('gives monthly-plan days that do not auto-renew, and extends a running plan', async () => {
+  it('refuses a new plan-days prize, yet still pays one left on the wheel from before', async () => {
     const plan = await admin.post(
       '/admin/membership-plans',
       { code: `e2e_monthly_${stamp}`, name: 'Gói Tháng e2e', period: 'MONTHLY', durationDays: 30 },
       201,
     );
     await admin.post(`/admin/membership-plans/${plan.id}/prices`, { priceCoins: 300 }, 201);
-    await onlyPrize({
+    const legacy = {
       code: `e2e_days_${stamp}`,
       name: '3 ngày gói Tháng',
       type: 'PLAN_DAYS',
       planDays: 3,
       weight: 10_000,
+    };
+    await prisma.rewardPrize.updateMany({ data: { isActive: false } });
+    await admin.post('/admin/reward-prizes', legacy, 400);
+    // A plan-days prize created before the wheel went Coin-only still pays out.
+    const adminRow = await prisma.user.findUniqueOrThrow({ where: { email: 'admin@aicinema.com' } });
+    await prisma.rewardPrize.create({
+      data: { ...legacy, type: RewardPrizeType.PLAN_DAYS, isActive: true, createdById: adminRow.id },
     });
     const member = await memberOnDaySix();
     await member.post('/daily-rewards/check-in', {}, 201);
