@@ -77,18 +77,48 @@ function pipelineWith(probed: ProbedFile, extractSubtitle: MediaProcessor['extra
 
 const VTT = 'WEBVTT\n\n00:00:00.000 --> 00:00:01.000\nXin chào\n';
 
+const BOTH_LANGUAGES = [
+  { position: 0, codec: 'mov_text', language: 'eng' },
+  { position: 1, codec: 'mov_text', language: 'vie' },
+];
+
+describe('MediaPipelineService subtitle tracks a delivery must carry', () => {
+  it.each([
+    [[], 'The film has no English or Vietnamese subtitle track'],
+    [[BOTH_LANGUAGES[1]], 'The film has no English subtitle track'],
+    [
+      [BOTH_LANGUAGES[0], { position: 1, codec: 'mov_text', language: 'und' }],
+      'The film has no Vietnamese subtitle track',
+    ],
+    [
+      [BOTH_LANGUAGES[0], { position: 1, codec: 'hdmv_pgs_subtitle', language: 'vie' }],
+      'The film has no Vietnamese subtitle track',
+    ],
+  ])('refuses a film whose tracks are %j before encoding it', async (subtitles, reason) => {
+    const { service, outcomes, processor } = pipelineWith(
+      { durationSeconds: 8, height: 360, hasAudio: false, subtitles },
+      () => Promise.resolve(),
+    );
+
+    await service.process('a1');
+
+    expect(processor.transcode).not.toHaveBeenCalled();
+    expect(outcomes.fail).toHaveBeenCalledWith('a1', reason);
+    expect(outcomes.ready).not.toHaveBeenCalled();
+  });
+});
+
 describe('MediaPipelineService upload of an encoded delivery', () => {
   it('sends segments first, rendition playlists next and the master playlist last', async () => {
-    const { service, order, outcomes, processor } = pipelineWith(
-      { durationSeconds: 8, height: 360, hasAudio: false },
-      () => Promise.reject(new Error('no subtitles here')),
+    const { service, order, outcomes } = pipelineWith(
+      { durationSeconds: 8, height: 360, hasAudio: false, subtitles: BOTH_LANGUAGES },
+      () => Promise.reject(new Error('the subtitle cannot be read')),
     );
 
     await service.process('a1');
 
     expect(order.slice(0, 2).sort()).toEqual(['hls/a1/360p/seg_000.ts', 'hls/a1/360p/seg_001.ts']);
     expect(order.slice(2)).toEqual(['hls/a1/360p/index.m3u8', 'hls/a1/master.m3u8']);
-    expect(processor.extractSubtitle).not.toHaveBeenCalled();
     expect(outcomes.ready).toHaveBeenCalledWith(
       asset,
       expect.objectContaining({ streamUrl: 'https://cdn.test/hls/a1/master.m3u8', subtitles: [] }),
