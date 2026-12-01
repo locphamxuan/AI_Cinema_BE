@@ -5,7 +5,14 @@ import { RewardRuleAdminService } from './reward-rule-admin.service';
 
 describe('RewardRuleAdminService', () => {
   const tx = {
-    rewardRule: { findUnique: jest.fn(), count: jest.fn(), create: jest.fn(), update: jest.fn(), delete: jest.fn() },
+    rewardRule: {
+      findUnique: jest.fn(),
+      count: jest.fn(),
+      create: jest.fn(),
+      update: jest.fn(),
+      updateMany: jest.fn(),
+      delete: jest.fn(),
+    },
   };
   const prisma = {
     $transaction: jest.fn((work: (t: typeof tx) => Promise<unknown>) => work(tx)),
@@ -105,6 +112,11 @@ describe('RewardRuleAdminService', () => {
     tx.rewardRule.findUnique.mockResolvedValueOnce(stored);
     await service.remove('rule-7', 'admin-1');
     expect(tx.rewardRule.delete).toHaveBeenCalledWith({ where: { id: 'rule-7' } });
+    // The days after it move up, so the ladder keeps no hole.
+    expect(tx.rewardRule.updateMany).toHaveBeenCalledWith({
+      where: { streakDay: { gt: stored.streakDay } },
+      data: { streakDay: { decrement: 1 } },
+    });
     expect(auditLog.record).toHaveBeenCalledWith(
       expect.objectContaining({ action: CONTENT_EVENT.REWARD_RULE_REMOVED, entityId: 'rule-7', actorId: 'admin-1' }),
       tx,

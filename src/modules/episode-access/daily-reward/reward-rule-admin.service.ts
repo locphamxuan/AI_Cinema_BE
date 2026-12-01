@@ -85,6 +85,11 @@ export class RewardRuleAdminService {
         throw new NotFoundException({ message: 'Reward rule not found', details: { reason: 'REWARD_RULE_NOT_FOUND' } });
       }
       await tx.rewardRule.delete({ where: { id } });
+      // The ladder stays 1…N without a hole: the days after the removed one move up a day (owner, 2026-12-01).
+      await tx.rewardRule.updateMany({
+        where: { streakDay: { gt: current.streakDay } },
+        data: { streakDay: { decrement: 1 } },
+      });
       await this.auditLog.record(
         {
           action: CONTENT_EVENT.REWARD_RULE_REMOVED,

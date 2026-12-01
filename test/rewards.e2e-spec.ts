@@ -87,7 +87,7 @@ describe('Daily check-in and the reward wheel (e2e)', () => {
     );
     await admin.post(
       '/admin/reward-rules',
-      { code: `e2e8_${stamp}`, name: 'Ngày 8', streakDay: 8, bonusCoins: 1 },
+      { code: `e2e32_${stamp}`, name: 'Ngày 32', streakDay: 32, bonusCoins: 1 },
       400,
     );
   });
