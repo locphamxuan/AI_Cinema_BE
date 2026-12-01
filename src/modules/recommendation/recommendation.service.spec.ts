@@ -142,7 +142,7 @@ describe('RecommendationService', () => {
   it('only names movies with an episode playable from R2 (published, not under revision, film READY and self-hosted)', async () => {
     prisma.user.findUnique.mockResolvedValue({ dateOfBirth: new Date('1990-01-01') });
     prisma.movie.findMany.mockResolvedValue([movie()]);
-    await newService().trending();
+    await newService().trending('u1');
     expect(prisma.movie.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {
@@ -259,7 +259,8 @@ describe('RecommendationService', () => {
   describe('similar', () => {
     const target = { id: 't', genres: [{ genre: { name: 'Drama' } }, { genre: { name: 'Romance' } }] };
 
-    it('ranks movies sharing genres or country, never the movie itself, T18 hidden from guests', async () => {
+    it('ranks similar titles and hides T18 from Members without an adult birth date', async () => {
+      prisma.user.findUnique.mockResolvedValue({ dateOfBirth: null });
       prisma.movie.findFirst.mockResolvedValue(target);
       prisma.movie.findMany.mockResolvedValue([
         movie({ id: 't' }),
@@ -268,7 +269,7 @@ describe('RecommendationService', () => {
         movie({ id: 'c', genres: [] }),
         movie({ id: 'd', ageRating: 'T18' }),
       ]);
-      const rows = await newService().similar('t');
+      const rows = await newService().similar('t', 'u1');
       expect(rows.map((r) => r.movieId)).toEqual(['a']);
       expect(rows[0]).toMatchObject({ source: 'similar', reason: 'Cùng thể loại Drama' });
     });
@@ -279,11 +280,12 @@ describe('RecommendationService', () => {
       prisma.movie.findMany.mockResolvedValue([movie({ id: 'd', ageRating: 'T18' })]);
       await expect(newService().similar('t', 'u1')).resolves.toHaveLength(1);
       prisma.movie.findFirst.mockResolvedValue(null);
-      await expect(newService().similar('x')).rejects.toThrow('Movie not found');
+      await expect(newService().similar('x', 'u1')).rejects.toThrow('Movie not found');
     });
   });
 
-  it('returns trending recommendations ranked by popularity, age-gated for cold starts', async () => {
+  it('returns trending recommendations ranked by popularity and age-gated for Members', async () => {
+    prisma.user.findUnique.mockResolvedValue({ dateOfBirth: null });
     prisma.movie.findMany.mockResolvedValue([
       movie({ id: 'm1', ageRating: 'P' }),
       movie({ id: 'm2', ageRating: 'T18' }),
@@ -293,7 +295,7 @@ describe('RecommendationService', () => {
       { movieId: 'm1', total: 10n },
       { movieId: 'm3', total: 100n },
     ]);
-    const res = await newService().trending();
+    const res = await newService().trending('u1');
     expect(res.map((r) => r.movieId)).toEqual(['m3', 'm1']);
     expect(res[0].source).toBe('trending');
   });

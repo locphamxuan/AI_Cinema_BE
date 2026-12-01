@@ -1,9 +1,6 @@
 /// One row (id = 'default') holding the platform policies only the Admin configures.
 model PlatformSetting {
   id                              String   @id @default("default") @db.VarChar(32)
-  /// BR-03
-  freeStarterEpisodeCount         Int      @default(2) @map("free_starter_episode_count")
-  /// Home of a Guest: "Phim tương tự" shows once they watched this many films (only Trending before).
   /// BR-45: VND value of one main Coin (revenue).
   coinRateVnd                     Int      @default(1000) @map("coin_rate_vnd")
   /// BR-47: valid Coin price of one episode; a price outside it alerts the Admin.

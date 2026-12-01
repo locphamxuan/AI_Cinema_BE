@@ -33,7 +33,7 @@ describe('StudioPortalService', () => {
     handedOffAt: null,
     studioPosterFileName: withPoster ? 'poster.png' : null,
     studioPosterUploadedAt: withPoster ? new Date(5) : null,
-    movie: { title: 'Phim', synopsis: 'Tóm tắt', ageRating: 'T18' },
+    movie: { title: 'Phim', synopsis: 'Tóm tắt', ageRating: 'T18', seasons: [{ seasonNumber: 1 }] },
     contracts: [{ id: 'c1' }],
     ideaFiles: [{ id: 'f1', fileName: 'y-tuong.pdf', purpose: 'IDEA', version: 2, sizeBytes: 2048n }],
   });
@@ -94,11 +94,12 @@ describe('StudioPortalService', () => {
       {
         id: 'e1',
         episodeNumber: 1,
+        season: { seasonNumber: 1 },
         script: 'Cảnh 1',
         scriptFiles: [{ id: 'sf1', fileName: 'tap-1.docx', version: 1, sizeBytes: 10n }],
         mediaAssets: [{ id: 'm2', version: 2, contentReviews: [{ comments, createdAt: new Date(0) }] }],
       },
-      { id: 'e2', episodeNumber: 2, script: null, scriptFiles: [], mediaAssets: [] },
+      { id: 'e2', episodeNumber: 2, season: { seasonNumber: 2 }, script: null, scriptFiles: [], mediaAssets: [] },
     ]);
 
     const view = await service.project('p1', STUDIO_USER);
@@ -108,6 +109,7 @@ describe('StudioPortalService', () => {
       id: 'p1',
       title: 'Phim',
       synopsis: 'Tóm tắt',
+      seasonCount: 1,
       contracts: [{ id: 'c1' }],
       ideaFiles: [{ id: 'f1', fileName: 'y-tuong.pdf', purpose: 'IDEA', version: 2, sizeBytes: 2048 }],
       studioPoster: { fileName: 'poster.png', uploadedAt: new Date(5) },
@@ -120,7 +122,12 @@ describe('StudioPortalService', () => {
       contentReviews: undefined,
       changeRequest: { comments, createdAt: new Date(0) },
     });
-    expect(view.episodes[0]).toMatchObject({ script: 'Cảnh 1', scriptFiles: [{ id: 'sf1', sizeBytes: 10 }] });
+    expect(view.episodes[0]).toMatchObject({
+      seasonNumber: 1,
+      script: 'Cảnh 1',
+      scriptFiles: [{ id: 'sf1', sizeBytes: 10 }],
+    });
+    expect(view.episodes[1]).toMatchObject({ seasonNumber: 2, script: null });
     expect(view.episodes[1].latestDelivery).toBeNull();
     expect(prisma.episode.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { movieId: 'p1' } }));
     const [{ select }] = prisma.episode.findMany.mock.calls[0] as [

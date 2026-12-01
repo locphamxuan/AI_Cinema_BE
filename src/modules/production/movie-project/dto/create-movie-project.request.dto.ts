@@ -1,10 +1,12 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { MovieProjectType } from '@prisma/client';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayMinSize,
   ArrayUnique,
   IsArray,
+  IsEnum,
   IsIn,
   IsInt,
   IsOptional,
@@ -96,6 +98,10 @@ export class NewSeasonDto {
 
 /** Step 1 of MF-1: the Reviewer sets up the project and its season/episode structure (BR-12, BR-37). */
 export class CreateMovieProjectRequestDto {
+  @ApiProperty({ enum: MovieProjectType, description: 'Project format chosen by the Content Manager.' })
+  @IsEnum(MovieProjectType)
+  projectType: MovieProjectType;
+
   @ApiProperty({ example: 'Căn Hộ Số 13' })
   @Trim()
   @IsString()

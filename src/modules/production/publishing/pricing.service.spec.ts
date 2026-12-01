@@ -13,7 +13,6 @@ const EPISODE = {
   episodeNumber: 3,
   movieId: 'p1',
   coinPrice: 10,
-  isFreeForGuest: false,
   isFreeForMember: false,
   movie: { title: 'Phim' },
   project: { status: ProjectStatus.IN_PRODUCTION, managerId: 'rev' },
@@ -56,7 +55,7 @@ describe('PricingService', () => {
     expect(access.episode).toHaveBeenCalledWith('e1', ADMIN, 'manager');
     expect(db.episode.update).toHaveBeenCalledWith({
       where: { id: 'e1' },
-      data: { coinPrice: 20, isFreeForGuest: false, isFreeForMember: false },
+      data: { coinPrice: 20, isFreeForMember: false },
     });
     expect(db.priceAlert.updateMany).toHaveBeenCalledWith({
       where: { episodeId: 'e1', status: { in: [PriceAlertStatus.OPEN, PriceAlertStatus.CHANGE_REQUESTED] } },
@@ -101,7 +100,7 @@ describe('PricingService', () => {
     });
     expect(db.episode.update).toHaveBeenCalledWith({
       where: { id: 'e1' },
-      data: { isFreeForGuest: false, isFreeForMember: true, coinPrice: 0 },
+      data: { isFreeForMember: true, coinPrice: 0 },
     });
     expect(auditLog.record).toHaveBeenCalledWith(
       expect.objectContaining({ action: CONTENT_EVENT.EPISODE_FLAGS_SET, actorId: 'admin' }),
@@ -123,7 +122,7 @@ describe('PricingService', () => {
     await service.setPrice('e1', 20, ADMIN);
     expect(db.episode.update).toHaveBeenCalledWith({
       where: { id: 'e1' },
-      data: { coinPrice: 20, isFreeForGuest: false, isFreeForMember: false },
+      data: { coinPrice: 20, isFreeForMember: false },
     });
   });
 

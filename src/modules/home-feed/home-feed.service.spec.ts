@@ -26,6 +26,7 @@ describe('HomeFeedService', () => {
   it('gives a member the three sections, with continue watching empty before they watched anything', async () => {
     const feed = await service.getHomeFeed('u1');
     expect(Object.keys(feed)).toEqual(['recommendedForYou', 'trendingMovies', 'continueWatching']);
+    expect(recommendations.trending).toHaveBeenCalledWith('u1');
     expect(feed.recommendedForYou).toHaveLength(2);
     expect(feed.trendingMovies).toHaveLength(1);
     expect(feed.continueWatching).toEqual([]);

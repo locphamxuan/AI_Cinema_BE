@@ -19,7 +19,6 @@ const base = {
   dueDate: null,
   approvedMediaAssetId: 'a1',
   coinPrice: 12,
-  isFreeForGuest: true,
   isFreeForMember: true,
   revisionStartedAt: null as Date | null,
   createdAt: new Date(),
@@ -34,16 +33,12 @@ const base = {
 } as unknown as Parameters<typeof episodeView>[0];
 
 describe('Catalog episode view', () => {
-  it("shows the Admin's free flags, Guest-free implying Member-free (BR-03)", () => {
-    expect(episodeView(base)).toMatchObject({ isFreeStarter: true, isFreeForGuest: true, isFreeForMember: true });
-    const membersOnly = { ...base, isFreeForGuest: false, isFreeForMember: true } as typeof base;
-    expect(episodeView(membersOnly)).toMatchObject({
-      isFreeStarter: false,
-      isFreeForGuest: false,
-      isFreeForMember: true,
-    });
-    const locked = { ...base, isFreeForGuest: false, isFreeForMember: false } as typeof base;
-    expect(episodeView(locked)).toMatchObject({ isFreeForGuest: false, isFreeForMember: false });
+  it('shows only the Member free flag', () => {
+    expect(episodeView(base)).toMatchObject({ isFreeForMember: true });
+    const locked = { ...base, isFreeForMember: false } as typeof base;
+    expect(episodeView(locked)).toMatchObject({ isFreeForMember: false });
+    expect(episodeView(locked)).not.toHaveProperty('isFreeForGuest');
+    expect(episodeView(locked)).not.toHaveProperty('isFreeStarter');
   });
 
   it('shows a released episode with its label and length', () => {

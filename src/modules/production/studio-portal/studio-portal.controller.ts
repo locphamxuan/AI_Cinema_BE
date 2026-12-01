@@ -145,13 +145,13 @@ export class StudioPortalController {
   }
 
   @Get('projects/:projectId')
-  @ApiOperation({ summary: 'A project: Final Script, episodes with deadlines, deliveries and change requests' })
+  @ApiOperation({ summary: 'A project: seasons, episode scripts, deadlines, deliveries and change requests' })
   project(@Param('projectId', ID) projectId: string, @CurrentUser() user: AuthenticatedUser) {
     return this.portal.project(projectId, user);
   }
 
   @Get('projects/:projectId/idea-files/:fileId/content')
-  @ApiOperation({ summary: 'Download an idea or synopsis file of a project of this studio' })
+  @ApiOperation({ summary: 'Download a project idea, synopsis or episode script file' })
   ideaFile(
     @Param('projectId', ID) projectId: string,
     @Param('fileId', ID) fileId: string,

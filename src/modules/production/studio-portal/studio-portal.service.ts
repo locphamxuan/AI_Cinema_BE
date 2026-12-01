@@ -12,8 +12,8 @@ import { STUDIO_POSTER_FIELDS, studioPosterOf } from './poster/studio-poster.vie
 const CLOSURE_FIELDS = { stopReason: true, stoppedAt: true, cancelReason: true, cancelledAt: true } as const;
 
 /**
- * What a logged-in studio sees (MF-1, 07/11/2026): the projects it was sent a contract for, each episode's script,
- * the episodes it owes with their deadlines, and the Reviewer's change requests on what it delivered. Nothing
+ * What a logged-in studio sees (MF-1): the projects it was sent a contract for, each season and episode script,
+ * the deadlines, and the Reviewer's change requests on what it delivered. Nothing
  * of other studios, budgets or the internal team leaks through here.
  */
 @Injectable()
@@ -45,6 +45,7 @@ export class StudioPortalService {
       select: {
         id: true,
         status: true,
+        projectType: true,
         ...CLOSURE_FIELDS,
         handedOffAt: true,
         movie: { select: { title: true, _count: { select: { episodes: true } } } },
@@ -72,6 +73,7 @@ export class StudioPortalService {
       select: {
         id: true,
         status: true,
+        projectType: true,
         ...CLOSURE_FIELDS,
         ideaDescription: true,
         ideaFiles: {
@@ -82,7 +84,14 @@ export class StudioPortalService {
         },
         handedOffAt: true,
         ...STUDIO_POSTER_FIELDS,
-        movie: { select: { title: true, synopsis: true, ageRating: true } },
+        movie: {
+          select: {
+            title: true,
+            synopsis: true,
+            ageRating: true,
+            seasons: { select: { seasonNumber: true } },
+          },
+        },
         contracts: { where: { studioId }, orderBy: { round: 'asc' } },
       },
     });
@@ -93,6 +102,7 @@ export class StudioPortalService {
         id: true,
         episodeNumber: true,
         title: true,
+        season: { select: { seasonNumber: true } },
         script: true,
         scriptFiles: {
           where: { purpose: IdeaFilePurpose.SCRIPT },
@@ -123,15 +133,18 @@ export class StudioPortalService {
       },
     });
     const { movie, ideaFiles, studioPosterFileName, studioPosterUploadedAt, ...rest } = project;
+    const { seasons, ...movieFields } = movie;
     return {
       ...rest,
-      ...movie,
+      ...movieFields,
+      seasonCount: seasons.length,
       ideaFiles: ideaFiles.map((file) => ({ ...file, sizeBytes: Number(file.sizeBytes) })),
       studioPoster: studioPosterOf({ studioPosterFileName, studioPosterUploadedAt }),
-      episodes: episodes.map(({ mediaAssets, scriptFiles, ...episode }) => {
+      episodes: episodes.map(({ mediaAssets, scriptFiles, season, ...episode }) => {
         const latest = mediaAssets[0];
         return {
           ...episode,
+          seasonNumber: season.seasonNumber,
           scriptFiles: scriptFiles.map((file) => ({ ...file, sizeBytes: Number(file.sizeBytes) })),
           latestDelivery: latest
             ? { ...latest, contentReviews: undefined, changeRequest: latest.contentReviews[0] ?? null }

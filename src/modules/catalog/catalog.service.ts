@@ -23,7 +23,10 @@ const SUBTITLE_LABEL: Record<string, string> = {
   fr: 'Français',
 };
 
-export const GENRES = { genres: { include: { genre: { select: { id: true, name: true } } } } };
+export const GENRES = {
+  genres: { include: { genre: { select: { id: true, name: true } } } },
+  project: { select: { projectType: true } },
+};
 
 /** A card of the movie list also counts the episodes viewers can see, the same ones `/movies/:id/episodes` lists. */
 const LISTED_CARD = {
@@ -62,7 +65,7 @@ type ListedRow = Prisma.MovieGetPayload<{ include: typeof LISTED_CARD }>;
 type EpisodeRow = Prisma.EpisodeGetPayload<{ include: typeof EPISODE_DETAIL }>;
 
 /**
- * The public catalog Guests and Members browse (BR-07). Only catalog fields leave this
+ * The catalog Members browse (BR-07). Only catalog fields leave this
  * service: never the studio, the fee, the people in charge or the idea, and never a stream
  * URL, which playback hands out after checking access (MF-3).
  */
@@ -183,6 +186,7 @@ export function movieCard(movie: MovieRow) {
     posterUrl: movie.posterUrl,
     // The whole catalog is AI-made; the per-episode label says how (BR-40).
     aiGenerated: movie.aiGenerated,
+    projectType: movie.project?.projectType ?? null,
     genres: movie.genres.map(({ genre }) => genre),
   };
 }
@@ -204,9 +208,7 @@ export function episodeView(episode: EpisodeRow) {
     thumbnailUrl: episode.thumbnailUrl,
     availability: underRevision ? EPISODE_AVAILABILITY.UNDER_REVISION : EPISODE_AVAILABILITY.AVAILABLE,
     notice: underRevision ? REVISION_NOTICE : null,
-    // BR-03: the Admin's per-episode flags; isFreeStarter (free without an account) is kept for older clients.
-    isFreeStarter: freeTierOf(episode).forGuest,
-    isFreeForGuest: freeTierOf(episode).forGuest,
+    // Only the explicit Member-free rule is exposed; access is checked again by the BE.
     isFreeForMember: freeTierOf(episode).forMember,
     coinPrice: episode.coinPrice,
     durationSeconds: media?.durationSeconds ?? null,

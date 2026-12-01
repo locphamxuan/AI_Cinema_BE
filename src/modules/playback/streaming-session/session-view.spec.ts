@@ -3,8 +3,6 @@ import { StreamingSessionStatus, type StreamingSession } from '@prisma/client';
 import type { VerifiedPlayback } from '../playback-access/playback-access.service';
 import { assertCreateSessionInput, sessionState, sessionView } from './session-view';
 
-const GUEST_KEY = '3f1c2a4e-5b6d-4c7e-8f90-a1b2c3d4e5f6';
-
 function reasonOf(run: () => void): string | undefined {
   try {
     run();
@@ -16,12 +14,9 @@ function reasonOf(run: () => void): string | undefined {
 }
 
 describe('session-view', () => {
-  it('accepts exactly one owner with a well-formed key', () => {
+  it('requires a Member and bounds the idempotency key', () => {
     expect(reasonOf(() => assertCreateSessionInput({ userId: 'u1' }))).toBeUndefined();
-    expect(reasonOf(() => assertCreateSessionInput({ guestKey: GUEST_KEY }))).toBeUndefined();
-    expect(reasonOf(() => assertCreateSessionInput({}))).toBe('GUEST_KEY_REQUIRED');
-    expect(reasonOf(() => assertCreateSessionInput({ userId: 'u1', guestKey: GUEST_KEY }))).toBe('OWNER_CONFLICT');
-    expect(reasonOf(() => assertCreateSessionInput({ guestKey: 'not-a-uuid' }))).toBe('GUEST_KEY_INVALID');
+    expect(reasonOf(() => assertCreateSessionInput({ userId: '' }))).toBe('SIGN_IN_REQUIRED');
     expect(reasonOf(() => assertCreateSessionInput({ userId: 'u1', idempotencyKey: 'k'.repeat(101) }))).toBe(
       'IDEMPOTENCY_KEY_TOO_LONG',
     );

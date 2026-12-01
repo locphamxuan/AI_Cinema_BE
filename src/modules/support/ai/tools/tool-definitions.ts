@@ -107,7 +107,7 @@ export const SUPPORT_TOOL_DEFINITIONS: SupportToolDefinition[] = [
   {
     name: SUPPORT_TOOL.SEARCH_CATALOG,
     description:
-      'Tìm phim theo tên (chỉ phim đang bán có ít nhất một tập đã phát hành), kèm các tập đầu tiên: số thứ tự, giá Coin, free starter, trạng thái phát hành. Dùng để lấy episodeId cho get_episode_access.',
+      'Tìm phim theo tên (chỉ phim đang bán có ít nhất một tập đã phát hành), kèm các tập đầu tiên: số thứ tự, giá Xu, miễn phí cho thành viên, trạng thái phát hành. Dùng để lấy episodeId cho get_episode_access.',
     parameters: {
       type: 'object',
       properties: { query: { type: 'string', description: 'Tên phim hoặc tập cần tìm' } },
@@ -117,7 +117,7 @@ export const SUPPORT_TOOL_DEFINITIONS: SupportToolDefinition[] = [
   {
     name: SUPPORT_TOOL.GET_EPISODE_ACCESS,
     description:
-      'Quyền xem một tập cụ thể: có được xem không, nguồn quyền (free starter / gói subscription / mua lẻ), giá và bước tiếp theo để mở khóa. Cần episodeId (hãy dùng search_catalog để lấy khi chưa biết).',
+      'Quyền xem một tập cụ thể: có được xem không, nguồn quyền (miễn phí cho thành viên / gói / mua lẻ), giá và bước tiếp theo để mở khóa. Cần episodeId (hãy dùng search_catalog để lấy khi chưa biết).',
     parameters: {
       type: 'object',
       properties: { episodeId: { type: 'string', description: 'Mã tập phim cần kiểm tra' } },

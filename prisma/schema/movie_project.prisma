@@ -13,6 +13,12 @@ enum ProjectStatus {
   DELETED
 }
 
+enum MovieProjectType {
+  FEATURE_FILM
+  EPISODIC_SERIES
+  MULTI_SEASON
+}
+
 /// The production side of one movie (§4.1.1, §4.1.2): who orders it, from which studio, how far it
 /// got. Its catalog face is the `movies` row sharing its id. The production budget is not stored
 /// here: it is the sum of production_cost_entries (BR-46).
@@ -20,6 +26,8 @@ model MovieProject {
   /// The id of its catalog movie (1:1).
   id              String        @id @db.Uuid
   ideaDescription String        @map("idea_description") @db.Text
+  /// Chosen by the Content Manager when the project is created; null only for projects predating this field.
+  projectType     MovieProjectType? @map("project_type")
   status          ProjectStatus @default(DRAFT)
   /// The Content Manager who owns the project end to end (2026-11-28).
   managerId       String        @map("manager_id") @db.Uuid

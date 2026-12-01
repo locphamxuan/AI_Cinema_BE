@@ -192,7 +192,7 @@ export function loadConfig(env: Env = process.env): AppConfig {
       limit: read.int('RATE_LIMIT_MAX', 300, 1),
       authLimit: read.int('RATE_LIMIT_AUTH_MAX', 10, 1),
       // Beating players sit behind shared CGNAT IPs: the heartbeat budget covers ~200
-      // concurrent viewers (6 req/min each) while session creation is tightened so guest
+      // concurrent viewers (6 req/min each) while session creation is restricted to Members
       // minting cannot ride the API-wide budget.
       playbackSessionLimit: read.int('RATE_LIMIT_PLAYBACK_SESSION_MAX', 60, 1),
       playbackHeartbeatLimit: read.int('RATE_LIMIT_PLAYBACK_HEARTBEAT_MAX', 1200, 1),

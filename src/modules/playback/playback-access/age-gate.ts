@@ -11,17 +11,17 @@ export function isAdultOnly(ageRating: string | null | undefined): boolean {
 
 /**
  * The age gate of every way to watch: a T18 episode plays only for an account whose date of birth
- * shows 18 or older. A guest, or a member who signed up with Google and never gave a date of birth,
- * is refused like a minor — the same rule the recommendations apply.
+ * shows 18 or older. A member who has not provided a date of birth is refused like a minor — the
+ * same rule the recommendations apply.
  */
 export async function assertOldEnough(
   prisma: Pick<PrismaService, 'user'>,
   ageRating: string | null | undefined,
-  userId: string | undefined,
+  userId: string,
   message = 'This episode is for viewers aged 18 or older',
 ): Promise<void> {
   if (!isAdultOnly(ageRating)) return;
-  const user = userId ? await prisma.user.findUnique({ where: { id: userId }, select: { dateOfBirth: true } }) : null;
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { dateOfBirth: true } });
   if (user?.dateOfBirth && isAdult(user.dateOfBirth)) return;
   throw new ForbiddenException({ message, details: { reason: 'AGE_RESTRICTED', ageRating: 'T18' } });
 }

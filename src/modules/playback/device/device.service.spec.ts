@@ -24,7 +24,6 @@ describe('DeviceService (MF-4)', () => {
   const live = {
     id: 's-1',
     userId: 'u-1',
-    guestKey: null,
     episodeId: 'e-1',
     lastPositionSeconds: 30,
     totalWatchedSeconds: 30,

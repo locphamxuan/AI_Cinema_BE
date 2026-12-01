@@ -9,8 +9,7 @@ const VIEW_WINDOW_MS = 30 * 60 * 1000;
 export interface MovieEngagement {
   likeCount: number;
   viewCount: number;
-  /** Null for a Guest. */
-  likedByMe: boolean | null;
+  likedByMe: boolean;
 }
 
 /** Hearts on movies and plays of episodes: what viewers see under a movie and what the Admin reports on. */
@@ -18,14 +17,14 @@ export interface MovieEngagement {
 export class EngagementService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async summary(movieId: string, userId?: string): Promise<MovieEngagement> {
+  async summary(movieId: string, userId: string): Promise<MovieEngagement> {
     await this.assertListed(movieId);
     const [likeCount, viewCount, mine] = await Promise.all([
       this.prisma.movieLike.count({ where: { movieId } }),
       this.prisma.episodeView.count({ where: { episode: { movieId } } }),
-      userId ? this.prisma.movieLike.count({ where: { movieId, userId } }) : Promise.resolve(null),
+      this.prisma.movieLike.count({ where: { movieId, userId } }),
     ]);
-    return { likeCount, viewCount, likedByMe: mine === null ? null : mine > 0 };
+    return { likeCount, viewCount, likedByMe: mine > 0 };
   }
 
   /** Liking twice changes nothing. */
@@ -46,17 +45,15 @@ export class EngagementService {
   }
 
   /** Counts a play that started; a signed-in viewer restarting within VIEW_WINDOW_MS is not counted again. */
-  async recordView(episodeId: string, userId?: string): Promise<{ counted: boolean; viewCount: number }> {
+  async recordView(episodeId: string, userId: string): Promise<{ counted: boolean; viewCount: number }> {
     const episode = await this.prisma.episode.findFirst({
       where: { id: episodeId, ...VISIBLE_EPISODE },
       select: { id: true },
     });
     if (!episode) throw new NotFoundException('Episode not found');
-    const recent = userId
-      ? await this.prisma.episodeView.count({
-          where: { episodeId, userId, createdAt: { gte: new Date(Date.now() - VIEW_WINDOW_MS) } },
-        })
-      : 0;
+    const recent = await this.prisma.episodeView.count({
+      where: { episodeId, userId, createdAt: { gte: new Date(Date.now() - VIEW_WINDOW_MS) } },
+    });
     if (!recent) await this.prisma.episodeView.create({ data: { episodeId, userId } });
     return { counted: !recent, viewCount: await this.prisma.episodeView.count({ where: { episodeId } }) };
   }

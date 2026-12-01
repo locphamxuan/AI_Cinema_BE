@@ -4,16 +4,6 @@ import { ContractPartySettingsDto } from './contract-party-settings.dto';
 
 /** Only the fields sent are changed; the contract party of the platform (Bên A) is part of the settings. */
 export class UpdatePlatformSettingRequestDto extends ContractPartySettingsDto {
-  @ApiPropertyOptional({
-    example: 2,
-    description: 'First episodes of every movie Guests and Free members watch (BR-03).',
-  })
-  @IsInt()
-  @Min(0)
-  @Max(20)
-  @IsOptional()
-  freeStarterEpisodeCount?: number;
-
   @ApiPropertyOptional({ example: 1000, description: 'VND value of one main Coin, the unit of revenue (BR-45).' })
   @IsInt()
   @Min(1)

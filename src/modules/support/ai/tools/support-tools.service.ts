@@ -192,7 +192,7 @@ export class SupportTools {
               episodeNumber: episode.episodeNumber,
               title: episode.title,
               coinPrice: episode.coinPrice,
-              isFreeStarter: episode.isFreeStarter,
+              isFreeForMember: episode.isFreeForMember,
               availability: episode.availability,
               notice: episode.notice,
             })),
@@ -209,7 +209,7 @@ export class SupportTools {
   }
 
   private async episodeAccess(memberId: string, episodeId?: string): Promise<SupportToolResult> {
-    // Plan §5.2: one episode at a time — `decide` answers free starter, running plan and single
+    // Plan §5.2: one episode at a time — `decide` answers Member-free access, running plan and single
     // purchase alike. Without an id there is nothing to decide.
     if (!episodeId?.trim()) return { ok: false, error: 'NOT_FOUND' };
     try {
@@ -279,7 +279,6 @@ export class SupportTools {
         coinTopUpMinVnd: setting.coinTopUpMinVnd,
         coinTopUpMaxVnd: setting.coinTopUpMaxVnd,
         subscriptionCancelWindowHours: setting.subscriptionCancelWindowHours,
-        freeStarterEpisodeCount: setting.freeStarterEpisodeCount,
         refundOnRemoval: setting.refundOnRemoval,
       },
     };

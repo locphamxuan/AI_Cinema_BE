@@ -13,7 +13,7 @@ const UNRESOLVED: PriceAlertStatus[] = [PriceAlertStatus.OPEN, PriceAlertStatus.
 /**
  * MF-1 (2026-11-28): the Content Manager of the project prices each episode and flags which ones are free before
  * publishing (BR-29, BR-03/BR-19). The price must sit inside the Coin range the Admin sets (BR-47); a later change of
- * the range leaves the prices already set alone. A free-for-Guest episode is always free for Members too.
+ * the range leaves the prices already set alone. Free access is only defined for signed-in Members.
  */
 @Injectable()
 export class PricingService {
@@ -43,7 +43,7 @@ export class PricingService {
       // A price means the episode is no longer free (owner, 2026-12-01).
       await tx.episode.update({
         where: { id: episodeId },
-        data: { coinPrice, isFreeForGuest: false, isFreeForMember: false },
+        data: { coinPrice, isFreeForMember: false },
       });
       // A new price settles any alert left from before the range became binding.
       await tx.priceAlert.updateMany({
@@ -68,7 +68,7 @@ export class PricingService {
   /**
    * The Content Manager ticks "Miễn phí cho thành viên chưa mua gói" (owner, 2026-12-01): the episode is free for every
    * signed-in member and carries no price; unticked, it waits for a price in the Admin range before it can be
-   * released. Guests watch nothing, so there is no Guest flag any more.
+   * released. Free access is a Member-only choice.
    */
   async setAccessFlags(episodeId: string, flags: { isFreeForMember: boolean }, user: AuthenticatedUser) {
     const episode = await this.access.episode(episodeId, user, 'manager');
@@ -82,7 +82,7 @@ export class PricingService {
     await this.prisma.$transaction(async (tx) => {
       await tx.episode.update({
         where: { id: episodeId },
-        data: { isFreeForGuest: false, isFreeForMember, coinPrice },
+        data: { isFreeForMember, coinPrice },
       });
       await this.auditLog.record(
         {

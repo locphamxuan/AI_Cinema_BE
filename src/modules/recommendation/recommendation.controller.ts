@@ -22,8 +22,8 @@ export class RecommendationController {
   @Get('trending')
   @ApiOperation({ summary: 'Trending AI sample films from the R2 catalog, age-gated for cold starts' })
   @ApiOkResponse({ type: [RecommendationResponseDto] })
-  trending(@Paginate() query: PaginateQuery) {
-    return this.recommendations.trending(query);
+  trending(@CurrentUser() user: AuthenticatedUser, @Paginate() query: PaginateQuery) {
+    return this.recommendations.trending(user.id, query);
   }
 
   @Get('similar/:movieId')

@@ -102,7 +102,12 @@ export class MovieProjectService {
           ageRating: dto.ageRating,
           genres: { create: genreIds.map((genreId) => ({ genreId })) },
           project: {
-            create: { ideaDescription: dto.ideaDescription.trim(), studioId: dto.studioId, managerId: user.id },
+            create: {
+              ideaDescription: dto.ideaDescription.trim(),
+              projectType: dto.projectType,
+              studioId: dto.studioId,
+              managerId: user.id,
+            },
           },
         },
       });

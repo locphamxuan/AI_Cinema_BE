@@ -141,7 +141,6 @@ export function buildChatService() {
       coinTopUpMinVnd: 10000,
       coinTopUpMaxVnd: 10000000,
       subscriptionCancelWindowHours: 24,
-      freeStarterEpisodeCount: 3,
       refundOnRemoval: true,
     }),
   };

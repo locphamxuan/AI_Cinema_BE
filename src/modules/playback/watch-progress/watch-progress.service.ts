@@ -15,7 +15,6 @@ interface ProgressSaveInput {
 
 /**
  * Saved resume positions (flow 3, steps 8–10, 20): one row per (member, episode).
- * Guests have no row and always restart from 0.
  */
 @Injectable()
 export class WatchProgressService {

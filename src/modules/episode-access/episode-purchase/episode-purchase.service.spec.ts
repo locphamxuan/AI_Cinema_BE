@@ -19,7 +19,7 @@ describe('EpisodePurchaseService.purchase', () => {
     coinTransaction: { findUnique: jest.fn().mockResolvedValue(null) },
   };
   const wallets = { walletOf: jest.fn().mockResolvedValue({ id: 'w1' }) };
-  const settings = { get: jest.fn().mockResolvedValue({ freeStarterEpisodeCount: 2, coinRateVnd: 1000 }) };
+  const settings = { get: jest.fn().mockResolvedValue({ coinRateVnd: 1000 }) };
   const coins = { spend: jest.fn(), credit: jest.fn() };
   const auditLog = { record: jest.fn() };
   const service = new EpisodePurchaseService(
@@ -36,14 +36,13 @@ describe('EpisodePurchaseService.purchase', () => {
     movieId: 'm1',
     episodeNumber: 5,
     coinPrice: 25,
-    isFreeForGuest: false,
     isFreeForMember: false,
   };
   const movement = { transactionId: 'tx-1', mainCoins: 10, bonusCoins: 15, mainBalance: 0, bonusBalance: 0 };
 
   beforeEach(() => {
     jest.clearAllMocks();
-    settings.get.mockResolvedValue({ freeStarterEpisodeCount: 2, coinRateVnd: 1000 });
+    settings.get.mockResolvedValue({ coinRateVnd: 1000 });
     wallets.walletOf.mockResolvedValue({ id: 'w1' });
     prisma.episode.findFirst.mockResolvedValue(episode);
     prisma.coinTransaction.findUnique.mockResolvedValue(null);
@@ -163,7 +162,6 @@ describe('EpisodePurchaseService.purchase', () => {
   });
 
   it.each([
-    ['an episode free for guests', { ...episode, isFreeForGuest: true }],
     ['an episode free for members', { ...episode, isFreeForMember: true }],
     ['priced at zero', { ...episode, coinPrice: 0 }],
   ])('refuses %s: there is nothing to buy', async (_label, row) => {

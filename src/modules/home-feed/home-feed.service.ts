@@ -21,7 +21,7 @@ export class HomeFeedService {
   async getHomeFeed(userId: string) {
     const [recommended, trending, continueRows] = await Promise.all([
       this.recommendations.forYou(userId),
-      this.recommendations.trending(),
+      this.recommendations.trending(userId),
       this.viewingHistory.listIncomplete(userId, CONTINUE_ROWS),
     ]);
 

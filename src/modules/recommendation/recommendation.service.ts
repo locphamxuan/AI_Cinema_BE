@@ -91,15 +91,16 @@ export class RecommendationService {
     return rows.slice(offset, offset + limit);
   }
 
-  /** Cold start (Guest): the catalog ranked by platform-wide watch time and likes, never T18 (BR-68). */
-  async trending(query?: PaginateQuery): Promise<RecommendationResponseDto[]> {
+  /** Platform-wide trending films, filtered by the signed-in Member's age gate. */
+  async trending(userId: string, query?: PaginateQuery): Promise<RecommendationResponseDto[]> {
     const limit = Math.min(Math.max(query?.limit ?? 20, 1), 100);
     const page = Math.max(query?.page ?? 1, 1);
     const offset = (page - 1) * limit;
 
+    const adult = await this.isAdultViewer(userId);
     const { movies, popularity } = await this.catalog();
     const ranked = movies
-      .filter((m) => this.allowed(m, false))
+      .filter((m) => this.allowed(m, adult))
       .map((m) => ({ movie: m, score: popularity.get(m.id) ?? 0 }))
       .sort((a, b) => b.score - a.score);
     return ranked
@@ -108,9 +109,9 @@ export class RecommendationService {
   }
 
   /** "Phim tương tự" on a movie page: shared genres (Jaccard), same country and popularity. */
-  async similar(movieId: string, viewerId?: string, query?: PaginateQuery): Promise<RecommendationResponseDto[]> {
+  async similar(movieId: string, viewerId: string, query?: PaginateQuery): Promise<RecommendationResponseDto[]> {
     const target = await this.target(movieId);
-    const adult = viewerId ? await this.isAdultViewer(viewerId) : false;
+    const adult = await this.isAdultViewer(viewerId);
     const { movies, popularity } = await this.catalog();
     const ranked = movies
       .filter((m) => m.id !== movieId && this.allowed(m, adult))

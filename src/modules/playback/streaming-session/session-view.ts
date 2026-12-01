@@ -8,36 +8,22 @@ import type { StreamingSessionViewDto } from './dto/streaming-session.dto';
 /** What a client sends to open a streaming session (step 11). */
 export interface CreateSessionInput {
   episodeId: string;
-  userId?: string;
-  guestKey?: string;
+  userId: string;
   device?: DeviceIdentity;
   idempotencyKey?: string;
   ipAddress?: string | null;
   userAgent?: string | null;
 }
 
-const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const MAX_IDEMPOTENCY_KEY_LENGTH = 100;
 
-/** A session belongs to exactly one owner: a member, or a guest with a UUID v4 key. */
-export function assertCreateSessionInput(input: Pick<CreateSessionInput, 'userId' | 'guestKey' | 'idempotencyKey'>) {
-  const { userId, guestKey, idempotencyKey } = input;
-  if (!userId && !guestKey) {
+/** Playback sessions require a signed-in Member. */
+export function assertCreateSessionInput(input: Pick<CreateSessionInput, 'userId' | 'idempotencyKey'>) {
+  const { userId, idempotencyKey } = input;
+  if (!userId) {
     throw new BadRequestException({
-      message: 'Guests must send X-Guest-Key',
-      details: { reason: 'GUEST_KEY_REQUIRED' },
-    });
-  }
-  if (userId && guestKey) {
-    throw new BadRequestException({
-      message: 'A session belongs to either a member or a guest, never both',
-      details: { reason: 'OWNER_CONFLICT' },
-    });
-  }
-  if (guestKey && !UUID_V4.test(guestKey)) {
-    throw new BadRequestException({
-      message: 'X-Guest-Key must be a UUID v4',
-      details: { reason: 'GUEST_KEY_INVALID' },
+      message: 'Sign in is required to start playback',
+      details: { reason: 'SIGN_IN_REQUIRED' },
     });
   }
   if (idempotencyKey && idempotencyKey.length > MAX_IDEMPOTENCY_KEY_LENGTH) {

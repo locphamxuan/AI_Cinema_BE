@@ -10,8 +10,7 @@ import { StreamingSessionService } from './streaming-session.service';
 
 interface Row {
   id: string;
-  userId: string | null;
-  guestKey: string | null;
+  userId: string;
   episodeId: string;
   mediaAssetId: string;
   accessType: PlaybackAccessType;
@@ -28,7 +27,6 @@ interface Row {
 const row = (overrides: Partial<Row> = {}): Row => ({
   id: 'sess-1',
   userId: 'u-1',
-  guestKey: null,
   episodeId: 'ep-1',
   mediaAssetId: 'asset-1',
   accessType: PlaybackAccessType.SUBSCRIPTION,
@@ -55,14 +53,6 @@ describe('playback audit rows (hardening #12)', () => {
         payload: { episodeId: 'ep-1', accessType: 'SUBSCRIPTION', userId: 'u-1', ipAddress: '203.0.113.7' },
       });
     });
-
-    it('marks a guest row as GUEST and keeps the guest key', () => {
-      expect(sessionStarted(row({ userId: null, guestKey: 'g-1' }))).toMatchObject({
-        actorId: null,
-        actorType: 'GUEST',
-        payload: { guestKey: 'g-1' },
-      });
-    });
   });
 
   describe('sessionEnded', () => {
@@ -81,11 +71,6 @@ describe('playback audit rows (hardening #12)', () => {
           userId: 'u-1',
         },
       });
-    });
-
-    it('marks a guest close as GUEST', () => {
-      const entry = sessionEnded(row({ userId: null, guestKey: 'g-1' }), StreamingEndReason.COMPLETED);
-      expect(entry).toMatchObject({ actorId: null, actorType: 'GUEST', payload: { guestKey: 'g-1' } });
     });
 
     it('blames the sweep, not the viewer, for a system close — viewer stays in the payload', () => {
@@ -242,19 +227,6 @@ describe('playback audit rows (hardening #12)', () => {
         await service.stop('sess-1', { userId: 'u-1' }, { positionSeconds: 1150 });
         expect(audit.record).toHaveBeenCalledWith(
           expect.objectContaining({ payload: expect.objectContaining({ endReason: 'COMPLETED' }) }),
-        );
-      });
-
-      it('records a guest close as GUEST', async () => {
-        current = row({ userId: null, guestKey: 'g-1' });
-
-        await service.stop('sess-1', { guestKey: 'g-1' }, { positionSeconds: 400 });
-        expect(audit.record).toHaveBeenCalledWith(
-          expect.objectContaining({
-            actorId: null,
-            actorType: 'GUEST',
-            payload: expect.objectContaining({ endReason: 'STOPPED', guestKey: 'g-1' }),
-          }),
         );
       });
     });
