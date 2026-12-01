@@ -47,6 +47,7 @@ describe('Movie projects (e2e)', () => {
 
   const newProject = (episodes: object[]) => ({
     title: 'Căn Hộ Số 13',
+    projectType: 'MULTI_SEASON',
     ideaDescription: 'Phim kinh dị tâm lý về một căn hộ không ai dám thuê.',
     genreIds: [genreId],
     seasons: [

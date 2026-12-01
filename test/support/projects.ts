@@ -70,6 +70,7 @@ export async function assignedProject(manager: Actor, episodes = 2): Promise<Pro
   const studio = await newStudio(manager);
   const project = await manager.post<ProjectDetail>('/projects', {
     title: `Dự án e2e ${Date.now()}`,
+    projectType: 'EPISODIC_SERIES',
     ideaDescription: 'Một bộ phim trinh thám AI dùng cho bộ test end-to-end.',
     genreIds: [genreId],
     studioId: studio.id,
