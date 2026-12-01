@@ -100,6 +100,14 @@ describe('Catalog (e2e)', () => {
     await asMember('/movies?genreId=not-a-uuid', 400);
   });
 
+  it('filters by the movie format the Content Manager chose', async () => {
+    const series = await asMember<{ data: Card[] }>('/movies?projectType=EPISODIC_SERIES&limit=100');
+    expect(series.data.some((m) => m.id === listed.id)).toBe(true);
+    const features = await asMember<{ data: Card[] }>('/movies?projectType=FEATURE_FILM&limit=100');
+    expect(features.data.some((m) => m.id === listed.id)).toBe(false);
+    await asMember('/movies?projectType=SHORT', 400);
+  });
+
   it('shows released episodes with the free-starter flag, price, length and AI label, never a stream URL', async () => {
     const episodes = await asMember<(EpisodeView & Record<string, unknown>)[]>(`/movies/${listed.id}/episodes`);
 

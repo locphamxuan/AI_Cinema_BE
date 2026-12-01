@@ -1,4 +1,5 @@
-import { Controller, Get, Param, ParseIntPipe, ParseUUIDPipe, Query } from '@nestjs/common';
+import { Controller, Get, Param, ParseEnumPipe, ParseIntPipe, ParseUUIDPipe, Query } from '@nestjs/common';
+import { MovieProjectType } from '@prisma/client';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { Paginate, type PaginateQuery } from '@nestarc/pagination';
 import { CatalogService } from './catalog.service';
@@ -13,9 +14,16 @@ export class CatalogController {
 
   @Get('movies')
   @ApiQuery({ name: 'genreId', required: false })
-  @ApiOperation({ summary: 'Movies with at least one released episode; search, filter by genre and age rating' })
-  movies(@Paginate() query: PaginateQuery, @Query('genreId', new ParseUUIDPipe({ optional: true })) genreId?: string) {
-    return this.catalog.listMovies(query, genreId);
+  @ApiQuery({ name: 'projectType', required: false, enum: MovieProjectType })
+  @ApiOperation({
+    summary: 'Movies with at least one released episode; search, filter by genre, format and age rating',
+  })
+  movies(
+    @Paginate() query: PaginateQuery,
+    @Query('genreId', new ParseUUIDPipe({ optional: true })) genreId?: string,
+    @Query('projectType', new ParseEnumPipe(MovieProjectType, { optional: true })) projectType?: MovieProjectType,
+  ) {
+    return this.catalog.listMovies(query, genreId, projectType);
   }
 
   // Declared before movies/:movieId so "ranking" is not read as an id.

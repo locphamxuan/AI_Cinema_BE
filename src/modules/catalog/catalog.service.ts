@@ -1,6 +1,6 @@
 import { freeTierOf } from './episode-free-tier';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { ProjectStatus, type Prisma } from '@prisma/client';
+import { ProjectStatus, type MovieProjectType, type Prisma } from '@prisma/client';
 import { paginate, type PaginateQuery } from '@nestarc/pagination';
 import { PrismaService } from 'src/infrastructure/prisma/prisma.service';
 import { PlatformSettingService } from 'src/modules/platform/platform-setting/platform-setting.service';
@@ -76,9 +76,15 @@ export class CatalogService {
     private readonly settings: PlatformSettingService,
   ) {}
 
-  async listMovies(query: PaginateQuery, genreId?: string) {
+  /** Listed movies; a viewer may narrow them to one genre and one format (feature film, series, multi-season). */
+  async listMovies(query: PaginateQuery, genreId?: string, projectType?: MovieProjectType) {
+    const narrowed: Prisma.MovieWhereInput[] = [
+      LISTED_MOVIE,
+      ...(genreId ? [{ genres: { some: { genreId } } }] : []),
+      ...(projectType ? [{ project: { projectType } }] : []),
+    ];
     const page = await paginate(query, this.prisma.movie, {
-      where: genreId ? { ...LISTED_MOVIE, genres: { some: { genreId } } } : LISTED_MOVIE,
+      where: narrowed.length === 1 ? LISTED_MOVIE : { AND: narrowed },
       relations: LISTED_CARD,
       sortableColumns: ['title', 'releaseYear', 'createdAt'],
       defaultSortBy: [['createdAt', 'DESC']],

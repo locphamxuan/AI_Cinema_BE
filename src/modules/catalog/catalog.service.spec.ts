@@ -1,7 +1,8 @@
 import { paginate, type PaginateQuery } from '@nestarc/pagination';
+import { MovieProjectType } from '@prisma/client';
 import type { PrismaService } from 'src/infrastructure/prisma/prisma.service';
 import type { PlatformSettingService } from 'src/modules/platform/platform-setting/platform-setting.service';
-import { CatalogService, episodeView } from './catalog.service';
+import { CatalogService, LISTED_MOVIE, episodeView } from './catalog.service';
 import { REVISION_NOTICE, VISIBLE_EPISODE } from './episode-visibility';
 
 jest.mock('@nestarc/pagination', () => ({ paginate: jest.fn() }));
@@ -130,6 +131,32 @@ describe('Catalog movie list', () => {
         relations: expect.objectContaining({ _count: { select: { episodes: { where: VISIBLE_EPISODE } } } }),
       }),
     );
+  });
+});
+
+describe('Catalog movie list filters', () => {
+  const paginateMock = paginate as jest.MockedFunction<typeof paginate>;
+  const prisma = { movie: {} };
+  const service = new CatalogService(prisma as unknown as PrismaService, {} as unknown as PlatformSettingService);
+  const QUERY = { path: '', page: 1, limit: 20 } as PaginateQuery;
+  const whereOfLastCall = () => (paginateMock.mock.calls.at(-1)?.[2] as { where: unknown }).where;
+
+  beforeEach(() => paginateMock.mockResolvedValue({ data: [], meta: {} } as never));
+
+  it('lists every listed movie when nothing narrows it', async () => {
+    await service.listMovies(QUERY);
+    expect(whereOfLastCall()).toBe(LISTED_MOVIE);
+  });
+
+  it('narrows to one format and one genre while keeping the listing rule', async () => {
+    await service.listMovies(QUERY, 'g1', MovieProjectType.MULTI_SEASON);
+    expect(whereOfLastCall()).toEqual({
+      AND: [
+        LISTED_MOVIE,
+        { genres: { some: { genreId: 'g1' } } },
+        { project: { projectType: MovieProjectType.MULTI_SEASON } },
+      ],
+    });
   });
 });
 
