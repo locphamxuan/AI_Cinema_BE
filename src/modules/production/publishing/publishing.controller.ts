@@ -37,7 +37,7 @@ export class PublishingController {
 
   @Patch('episodes/:episodeId/access-flags')
   @RequirePermission(PERMISSION.EPISODE_PRICE)
-  @ApiOperation({ summary: 'Admin opens or locks an episode before publish; Guest-free implies Member-free (BR-03)' })
+  @ApiOperation({ summary: 'Content Manager makes an episode free for members (price cleared) or paid again' })
   setAccessFlags(
     @Param('episodeId', ID) episodeId: string,
     @Body() dto: SetAccessFlagsRequestDto,

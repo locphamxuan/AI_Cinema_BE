@@ -40,7 +40,11 @@ export class PricingService {
     }
 
     await this.prisma.$transaction(async (tx) => {
-      await tx.episode.update({ where: { id: episodeId }, data: { coinPrice } });
+      // A price means the episode is no longer free (owner, 2026-12-01).
+      await tx.episode.update({
+        where: { id: episodeId },
+        data: { coinPrice, isFreeForGuest: false, isFreeForMember: false },
+      });
       // A new price settles any alert left from before the range became binding.
       await tx.priceAlert.updateMany({
         where: { episodeId, status: { in: UNRESOLVED } },
@@ -62,31 +66,24 @@ export class PricingService {
   }
 
   /**
-   * BR-03/BR-19 — before publishing, the Admin says which episodes are open: free for Guests,
-   * free for Members, or paid. A free-for-Guest episode is free for Members too (the inheritance
-   * rule), so `isFreeForMember` is raised along with `isFreeForGuest` and can never sit below it.
+   * The Content Manager ticks "Miễn phí cho thành viên chưa mua gói" (owner, 2026-12-01): the episode is free for every
+   * signed-in member and carries no price; unticked, it waits for a price in the Admin range before it can be
+   * released. Guests watch nothing, so there is no Guest flag any more.
    */
-  async setAccessFlags(
-    episodeId: string,
-    flags: { isFreeForGuest?: boolean; isFreeForMember?: boolean },
-    user: AuthenticatedUser,
-  ) {
-    if (flags.isFreeForGuest == null && flags.isFreeForMember == null) {
-      throw new BadRequestException({
-        message: 'Send isFreeForGuest, isFreeForMember or both',
-        details: { reason: 'NO_ACCESS_FLAG' },
-      });
-    }
+  async setAccessFlags(episodeId: string, flags: { isFreeForMember: boolean }, user: AuthenticatedUser) {
     const episode = await this.access.episode(episodeId, user, 'manager');
     assertProjectStatus(
       episode.project.status,
       [...OPEN_PROJECT_STATUSES, ProjectStatus.COMPLETED, ProjectStatus.UNDER_REVISION],
       'flag an episode',
     );
-    const isFreeForGuest = flags.isFreeForGuest ?? episode.isFreeForGuest;
-    const isFreeForMember = isFreeForGuest || (flags.isFreeForMember ?? episode.isFreeForMember);
+    const { isFreeForMember } = flags;
+    const coinPrice = isFreeForMember ? 0 : null;
     await this.prisma.$transaction(async (tx) => {
-      await tx.episode.update({ where: { id: episodeId }, data: { isFreeForGuest, isFreeForMember } });
+      await tx.episode.update({
+        where: { id: episodeId },
+        data: { isFreeForGuest: false, isFreeForMember, coinPrice },
+      });
       await this.auditLog.record(
         {
           action: CONTENT_EVENT.EPISODE_FLAGS_SET,
@@ -95,14 +92,14 @@ export class PricingService {
           projectId: episode.movieId,
           actorId: user.id,
           payload: {
-            previous: { isFreeForGuest: episode.isFreeForGuest, isFreeForMember: episode.isFreeForMember },
-            isFreeForGuest,
+            previous: { isFreeForMember: episode.isFreeForMember, coinPrice: episode.coinPrice },
             isFreeForMember,
+            coinPrice,
           },
         },
         tx,
       );
     });
-    return { episodeId, isFreeForGuest, isFreeForMember };
+    return { episodeId, isFreeForMember, coinPrice };
   }
 }

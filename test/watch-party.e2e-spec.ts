@@ -44,8 +44,8 @@ describe('Watch party and recommendations (e2e)', () => {
     });
     for (let i = 0; i < 2; i += 1) {
       await compliantEpisode(reviewer, creator, episodeId(i));
-      // Episode 1 is free for everyone; episode 2 is paid until the Admin frees it for members.
-      await priceEpisode(reviewer, episodeId(i), 10, { isFreeForGuest: i === 0 });
+      // Episode 1 is free (no price); episode 2 is paid until the Content Manager frees it for members.
+      await priceEpisode(reviewer, episodeId(i), 10, i === 0 ? { isFreeForMember: true } : undefined);
       await release(reviewer, `/episodes/${episodeId(i)}/publications`, {});
     }
   }, 120000);

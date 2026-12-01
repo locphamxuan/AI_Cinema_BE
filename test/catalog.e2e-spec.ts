@@ -55,8 +55,8 @@ describe('Public catalog (e2e)', () => {
     });
     for (let i = 0; i < 4; i += 1) {
       await compliantEpisode(reviewer, creator, episodeId(i));
-      // The Admin frees the first two episodes for everyone (BR-03).
-      await priceEpisode(reviewer, episodeId(i), 10 + i, { isFreeForGuest: i < 2 });
+      // The Content Manager frees the first two episodes: no price, free to watch.
+      await priceEpisode(reviewer, episodeId(i), 10 + i, i < 2 ? { isFreeForMember: true } : undefined);
       // Episodes 1–3 are out, episode 4 is only scheduled.
       await release(reviewer, `/episodes/${episodeId(i)}/publications`, i < 3 ? {} : { scheduledAt: inHours(24) });
     }
@@ -102,7 +102,7 @@ describe('Public catalog (e2e)', () => {
     const episodes = await guest<(EpisodeView & Record<string, unknown>)[]>(`/movies/${listed.id}/episodes`);
 
     expect(episodes.map((e) => e.episodeNumber)).toEqual([1, 2, 3]);
-    // The Admin flagged the first two episodes free for Guests (BR-03).
+    // The first two episodes were made free, so they carry no price.
     expect(episodes.map((e) => e.isFreeStarter)).toEqual([true, true, false]);
     expect(episodes[2]).toMatchObject({ availability: 'AVAILABLE', notice: null, coinPrice: 12, durationSeconds: 60 });
     expect(episodes[0].aiLabel).toMatchObject({ labelType: 'AI_GENERATED' });

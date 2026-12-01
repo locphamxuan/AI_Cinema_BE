@@ -57,7 +57,7 @@ describe('Playback viewing experience (e2e)', () => {
     for (let i = 0; i < 3; i += 1) {
       await compliantEpisode(reviewer, creator, episodeId(i));
       // The Admin frees the first two episodes for everyone; the third stays paid (BR-03).
-      await priceEpisode(reviewer, episodeId(i), 10, { isFreeForGuest: i < 2 });
+      await priceEpisode(reviewer, episodeId(i), 10, i < 2 ? { isFreeForMember: true } : undefined);
       await release(reviewer, `/episodes/${episodeId(i)}/publications`, {});
     }
   }, 120000);

@@ -54,7 +54,10 @@ describe('PricingService', () => {
       alert: null,
     });
     expect(access.episode).toHaveBeenCalledWith('e1', ADMIN, 'manager');
-    expect(db.episode.update).toHaveBeenCalledWith({ where: { id: 'e1' }, data: { coinPrice: 20 } });
+    expect(db.episode.update).toHaveBeenCalledWith({
+      where: { id: 'e1' },
+      data: { coinPrice: 20, isFreeForGuest: false, isFreeForMember: false },
+    });
     expect(db.priceAlert.updateMany).toHaveBeenCalledWith({
       where: { episodeId: 'e1', status: { in: [PriceAlertStatus.OPEN, PriceAlertStatus.CHANGE_REQUESTED] } },
       data: expect.objectContaining({ status: PriceAlertStatus.RESOLVED }),
@@ -90,15 +93,15 @@ describe('PricingService', () => {
     expect(db.episode.update).not.toHaveBeenCalled();
   });
 
-  it('flags an episode free for Guests and raises the Member flag along (BR-03)', async () => {
-    await expect(service.setAccessFlags('e1', { isFreeForGuest: true }, ADMIN)).resolves.toEqual({
+  it('makes an episode free for members and clears its price (owner, 2026-12-01)', async () => {
+    await expect(service.setAccessFlags('e1', { isFreeForMember: true }, ADMIN)).resolves.toEqual({
       episodeId: 'e1',
-      isFreeForGuest: true,
       isFreeForMember: true,
+      coinPrice: 0,
     });
     expect(db.episode.update).toHaveBeenCalledWith({
       where: { id: 'e1' },
-      data: { isFreeForGuest: true, isFreeForMember: true },
+      data: { isFreeForGuest: false, isFreeForMember: true, coinPrice: 0 },
     });
     expect(auditLog.record).toHaveBeenCalledWith(
       expect.objectContaining({ action: CONTENT_EVENT.EPISODE_FLAGS_SET, actorId: 'admin' }),
@@ -106,34 +109,27 @@ describe('PricingService', () => {
     );
   });
 
-  it('never lets the Member flag sit below the Guest flag', async () => {
-    access.episode.mockResolvedValue({ ...EPISODE, isFreeForGuest: true, isFreeForMember: true });
+  it('makes an episode paid again, waiting for a price before it can be released', async () => {
+    access.episode.mockResolvedValue({ ...EPISODE, coinPrice: 0, isFreeForMember: true });
     await expect(service.setAccessFlags('e1', { isFreeForMember: false }, ADMIN)).resolves.toEqual({
       episodeId: 'e1',
-      isFreeForGuest: true,
-      isFreeForMember: true,
-    });
-  });
-
-  it('locks an episode again for Members alone while the Guest flag is off', async () => {
-    access.episode.mockResolvedValue({ ...EPISODE, isFreeForGuest: false, isFreeForMember: true });
-    await expect(service.setAccessFlags('e1', { isFreeForMember: false }, ADMIN)).resolves.toEqual({
-      episodeId: 'e1',
-      isFreeForGuest: false,
       isFreeForMember: false,
+      coinPrice: null,
     });
   });
 
-  it('refuses a request that sends no flag at all', async () => {
-    await expect(service.setAccessFlags('e1', {}, ADMIN)).rejects.toMatchObject({
-      response: { details: { reason: 'NO_ACCESS_FLAG' } },
+  it('takes the free tick off an episode that gets a price', async () => {
+    access.episode.mockResolvedValue({ ...EPISODE, coinPrice: 0, isFreeForMember: true });
+    await service.setPrice('e1', 20, ADMIN);
+    expect(db.episode.update).toHaveBeenCalledWith({
+      where: { id: 'e1' },
+      data: { coinPrice: 20, isFreeForGuest: false, isFreeForMember: false },
     });
-    expect(db.episode.update).not.toHaveBeenCalled();
   });
 
   it('refuses to flag an episode of a cancelled project', async () => {
     access.episode.mockResolvedValue({ ...EPISODE, project: { ...EPISODE.project, status: ProjectStatus.CANCELLED } });
-    await expect(service.setAccessFlags('e1', { isFreeForGuest: true }, ADMIN)).rejects.toBeInstanceOf(
+    await expect(service.setAccessFlags('e1', { isFreeForMember: true }, ADMIN)).rejects.toBeInstanceOf(
       ConflictException,
     );
     expect(db.episode.update).not.toHaveBeenCalled();
