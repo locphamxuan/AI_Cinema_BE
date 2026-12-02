@@ -4,6 +4,7 @@ import { PrismaService } from 'src/infrastructure/prisma/prisma.service';
 import { VISIBLE_EPISODE } from 'src/modules/catalog/episode-visibility';
 import { AuditLogService } from 'src/modules/platform/audit-log/audit-log.service';
 import { PlatformSettingService } from 'src/modules/platform/platform-setting/platform-setting.service';
+import { releasedByPause } from '../playback-access/playing-streams';
 import { DeviceEligibilityPort } from '../playback-access/device-eligibility.port';
 import { PlaybackAccessService } from '../playback-access/playback-access.service';
 import { WatchProgressService } from '../watch-progress/watch-progress.service';
@@ -96,6 +97,16 @@ export class StreamingSessionService {
         message: 'Playback access was revoked while the session was open',
         details: { reason: 'PLAYBACK_ACCESS_REVOKED' },
       });
+    }
+    // Played again after a long pause: the slot it let go must still be free (BR-34), else the stream ends here.
+    if ((input.watchedSeconds ?? 0) > 0 && releasedByPause(session)) {
+      const memberPlan = (await this.access.runningPlanOf(session.userId)) ?? (await this.access.freePlanOf());
+      try {
+        await this.devices.check(session.userId, memberPlan);
+      } catch (error) {
+        await this.kicked(session, input.positionSeconds);
+        throw error;
+      }
     }
     const saved = await this.saveViewing(session, {
       positionSeconds: input.positionSeconds,

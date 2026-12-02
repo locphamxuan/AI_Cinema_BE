@@ -124,6 +124,7 @@ export async function openSessionRow(
           status: StreamingSessionStatus.ACTIVE,
           startPositionSeconds: 0,
           lastPositionSeconds: 0,
+          lastPlayedAt: now,
           ipAddress: input.ipAddress ?? null,
           userAgent: input.userAgent?.slice(0, 500) ?? null,
           idempotencyKey: idempotencyKey ?? null,
