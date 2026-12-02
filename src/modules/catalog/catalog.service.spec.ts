@@ -24,7 +24,7 @@ const base = {
   revisionStartedAt: null as Date | null,
   createdAt: new Date(),
   updatedAt: new Date(),
-  season: { seasonNumber: 1, title: null },
+  season: { seasonNumber: 1, title: null, episodes: [{ episodeNumber: 1 }, { episodeNumber: 2 }] },
   approvedMediaAsset: {
     durationSeconds: 600,
     qualities: ['360p', '720p'],
