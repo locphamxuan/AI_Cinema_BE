@@ -8,6 +8,7 @@ import { ProjectAccessService } from 'src/modules/production/project-access/proj
 import {
   assertEpisodeStatus,
   assertProjectStatus,
+  assertScriptEditable,
   EPISODE_STATUSES_BEFORE_APPROVAL,
   initialEpisodeStatus,
   OPEN_PROJECT_STATUSES,
@@ -43,6 +44,7 @@ export class ProjectStructureService {
     const window = seasonWindow(dto);
     return this.prisma.$transaction(async (tx) => {
       await this.lockMovie(tx, projectId);
+      await this.assertProjectEditable(tx, projectId, 'add a season');
       const last = await tx.season.aggregate({ where: { movieId: projectId }, _max: { seasonNumber: true } });
       if ((last._max.seasonNumber ?? 0) >= MAX_SEASONS_PER_MOVIE) {
         throw new ConflictException({
@@ -91,6 +93,8 @@ export class ProjectStructureService {
       }
     }
     return this.prisma.$transaction(async (tx) => {
+      await this.lockMovie(tx, project.id);
+      await this.assertProjectEditable(tx, project.id, 'edit a season');
       const updated = await tx.season.update({ where: { id: seasonId }, data: { title: dto.title, ...window } });
       await this.record(tx, CONTENT_EVENT.SEASON_UPDATED, 'Season', seasonId, project.id, user.id, Object.keys(dto));
       return updated;
@@ -104,6 +108,7 @@ export class ProjectStructureService {
     assertProjectStatus(project.status, OPEN_PROJECT_STATUSES, 'add an episode');
     return this.prisma.$transaction(async (tx) => {
       await this.lockMovie(tx, project.id);
+      await this.assertProjectEditable(tx, project.id, 'add an episode');
       const inSeason = await tx.episode.count({ where: { seasonId } });
       if (inSeason >= MAX_EPISODES_PER_SEASON) {
         throw new ConflictException({
@@ -132,6 +137,8 @@ export class ProjectStructureService {
     const { deliveryDeadline, expectedReleaseDate, ...fields } = dto;
     const schedule = await this.scheduleChange(episode, deliveryDeadline, expectedReleaseDate);
     return this.prisma.$transaction(async (tx) => {
+      await this.lockMovie(tx, episode.project.id);
+      await this.assertProjectEditable(tx, episode.project.id, 'edit an episode');
       const updated = await tx.episode.update({ where: { id: episodeId }, data: { ...fields, ...schedule } });
       await this.record(
         tx,
@@ -186,6 +193,15 @@ export class ProjectStructureService {
     await tx.$queryRaw`SELECT id FROM movie_projects WHERE id = ${projectId}::uuid FOR UPDATE`;
   }
 
+  private async assertProjectEditable(tx: PrismaTx, projectId: string, action: string) {
+    const project = await tx.movieProject.findUniqueOrThrow({
+      where: { id: projectId },
+      select: { status: true, scriptCompletedAt: true },
+    });
+    assertProjectStatus(project.status, OPEN_PROJECT_STATUSES, action);
+    assertScriptEditable(project.scriptCompletedAt);
+  }
+
   private async createEpisodes(
     tx: PrismaTx,
     projectId: string,
@@ -206,7 +222,7 @@ export class ProjectStructureService {
             seasonId,
             episodeNumber: episodeNumber++,
             title: episode.title.trim(),
-            synopsis: episode.synopsis,
+            script: episode.script,
             targetDurationSeconds: episode.targetDurationSeconds,
             deliveryDeadline,
             expectedReleaseDate,

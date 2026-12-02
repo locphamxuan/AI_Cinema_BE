@@ -59,20 +59,20 @@ function finalAnswer(output: unknown): ChatResult {
 const turn: SupportAgentTurn = {
   conversationId: 'conversation-1',
   memberId: 'member-1',
-  message: 'Số dư Coin của tôi là bao nhiêu?',
+  message: 'Số dư Xu của tôi là bao nhiêu?',
   history: [
     { senderType: SupportSenderType.MEMBER, content: 'Xin chào' },
     { senderType: SupportSenderType.AI_CHATBOT, content: 'Chào bạn' },
-    { senderType: SupportSenderType.MEMBER, content: 'Số dư Coin của tôi là bao nhiêu?' },
+    { senderType: SupportSenderType.MEMBER, content: 'Số dư Xu của tôi là bao nhiêu?' },
   ],
   platformFacts: { coinRateVnd: 1000 },
   retrieved: [
     {
       articleId: 'article-1',
-      title: 'Coin',
+      title: 'Xu',
       chunkIndex: 0,
       heading: 'Số dư',
-      content: 'Số dư Coin xem trong ví.',
+      content: 'Số dư Xu xem trong ví.',
       score: 0.9,
     },
   ],
@@ -101,7 +101,7 @@ describe('SupportAgentService (live)', () => {
       toolCall('get_member_wallet'),
       chatResult('', [], { promptTokens: 5, completionTokens: 2 }),
       finalAnswer({
-        reply: 'Số dư Coin chính của bạn là 100.',
+        reply: 'Số dư Xu chính của bạn là 100.',
         resolution: 'ANSWERED',
         confidence: 0.9,
         quickReplies: ['REQUEST_STAFF'],
@@ -130,13 +130,13 @@ describe('SupportAgentService (live)', () => {
     expect(client.calls[2].tools).toEqual([FINAL_ANSWER_TOOL]);
     expect(client.calls[2].toolChoice).toEqual({ type: 'function', function: { name: FINAL_ANSWER_TOOL_NAME } });
     expect(reply).toMatchObject({
-      reply: 'Số dư Coin chính của bạn là 100.',
+      reply: 'Số dư Xu chính của bạn là 100.',
       resolution: 'ANSWERED',
       confidence: 0.9,
       quickReplies: ['REQUEST_STAFF'],
       metadata: {
         model: 'test-model',
-        sources: [{ articleId: 'article-1', title: 'Coin', heading: 'Số dư' }],
+        sources: [{ articleId: 'article-1', title: 'Xu', heading: 'Số dư' }],
         toolCalls: [
           {
             name: 'get_member_wallet',
@@ -301,14 +301,14 @@ describe('SupportAgentService (live)', () => {
         confidence: 5,
         quickReplies: [],
       }),
-      finalAnswer({ reply: 'Số dư Coin của bạn là 100.', resolution: 'ANSWERED', confidence: 0.9, quickReplies: [] }),
+      finalAnswer({ reply: 'Số dư Xu của bạn là 100.', resolution: 'ANSWERED', confidence: 0.9, quickReplies: [] }),
     ]);
     const { agent } = buildAgent(client);
 
     const reply = await agent.reply(turn);
 
     expect(client.calls).toHaveLength(3);
-    expect(reply.reply).toBe('Số dư Coin của bạn là 100.');
+    expect(reply.reply).toBe('Số dư Xu của bạn là 100.');
     expect(reply.confidence).toBe(0.9);
   });
 
@@ -330,7 +330,7 @@ describe('SupportAgentService (live)', () => {
     const client = new FakeChatClient([
       chatResult('draft'),
       finalAnswer({
-        reply: 'Số dư Coin của bạn là 100.',
+        reply: 'Số dư Xu của bạn là 100.',
         resolution: 'ANSWERED',
         escalationReason: 'NOT_A_REASON',
         confidence: 0.9,
@@ -387,7 +387,7 @@ describe('SupportAgentService (live)', () => {
         reply: 'Có lẽ số dư là 100.',
         resolution: 'ANSWERED',
         confidence: 0.2,
-        handoffSummary: 'Member hỏi số dư, tool chưa có dữ liệu chắc chắn.',
+        handoffSummary: 'Thành viên hỏi số dư, tool chưa có dữ liệu chắc chắn.',
         quickReplies: [],
       }),
     ]);
@@ -396,7 +396,7 @@ describe('SupportAgentService (live)', () => {
     const reply = await agent.reply(turn);
 
     expect(reply.resolution).toBe('NEEDS_HUMAN');
-    expect(reply.handoffSummary).toBe('Member hỏi số dư, tool chưa có dữ liệu chắc chắn.');
+    expect(reply.handoffSummary).toBe('Thành viên hỏi số dư, tool chưa có dữ liệu chắc chắn.');
   });
 
   it('propagates provider errors so the chat layer escalates instead of inventing an answer', async () => {

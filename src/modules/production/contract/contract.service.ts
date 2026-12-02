@@ -77,13 +77,13 @@ export class ContractService {
       tx,
       contract,
       actorId,
-      `Hợp đồng phim "${title}": mời Studio báo giá`,
+      `Hợp đồng phim "${title}": mời Hãng phim báo giá`,
       '/contracts',
       [
         `Kịch bản Final của phim "${title}" đã được duyệt và hợp đồng mẫu đã sẵn sàng.`,
-        `Ngân sách trần cho hợp đồng: ${vnd(ceiling)}. Chi phí Studio đề xuất không được vượt mức này.`,
-        'Vui lòng đăng nhập Studio Web, hoàn thiện hồ sơ pháp lý của Studio (nếu chưa có), tải bản hợp đồng chưa ký ' +
-          '(đã điền thông tin dự án và ngân sách trần) để kiểm tra, rồi tải lên ảnh chữ ký để ký hợp đồng.',
+        `Giá trị hợp đồng đề nghị: ${vnd(ceiling)}. Hãng phim ký ở mức này hoặc đề xuất mức giá khác.`,
+        'Vui lòng đăng nhập Cổng hãng phim, hoàn thiện hồ sơ pháp lý của Hãng phim (nếu chưa có), tải bản hợp đồng chưa ký ' +
+          '(đã điền thông tin dự án và giá trị đề nghị) để kiểm tra, rồi tải lên ảnh chữ ký để ký hợp đồng.',
       ],
     );
     return { contract, mailId };
@@ -118,8 +118,8 @@ export class ContractService {
       include: CONTRACT_DETAIL,
     });
     await recordContractEvent(this.auditLog, tx, contract, CONTENT_EVENT.CONTRACT_SENT, actorId, { studioId });
-    const body = `Hợp đồng mẫu đã gửi cho studio "${contract.studio.name}", chờ Studio báo giá và ký.`;
-    const studioBody = 'AI Cinema đã gửi hợp đồng mẫu; vui lòng báo giá và ký trên Studio Web.';
+    const body = `Hợp đồng mẫu đã gửi cho hãng phim "${contract.studio.name}", chờ Hãng phim báo giá và ký.`;
+    const studioBody = 'AI Cinema đã gửi hợp đồng mẫu; vui lòng báo giá và ký trên Cổng hãng phim.';
     await tellContractUpdate(this.notifications, tx, contract, body, studioBody);
     return contract;
   }
@@ -190,7 +190,6 @@ export class ContractService {
       const contract = await lockedContract(tx, contractId);
       assertContractStatus(contract, ADMIN_OFFER_FROM, 'counter');
       assertNewCost(contract, costVnd);
-      await this.handoffs.assertAffordable(tx, contract.projectId, costVnd, contract.handoffId);
       const ceiling = await this.handoffs.ceiling(tx, contract.projectId, contract.handoffId);
       const opened = await openNextRound(tx, contract, {
         costVnd: BigInt(costVnd),
@@ -207,8 +206,8 @@ export class ContractService {
         this.notifications,
         tx,
         next,
-        `Đã đề xuất giá mới ${vnd(costVnd)} và ký hợp đồng, chờ studio "${next.studio.name}".`,
-        `AI Cinema đề xuất giá mới ${vnd(costVnd)} và đã ký hợp đồng; vui lòng ký hoặc đề xuất lại trên Studio Web.`,
+        `Đã đề xuất giá mới ${vnd(costVnd)} và ký hợp đồng, chờ hãng phim "${next.studio.name}".`,
+        `AI Cinema đề xuất giá mới ${vnd(costVnd)} và đã ký hợp đồng; vui lòng ký hoặc đề xuất lại trên Cổng hãng phim.`,
       );
       const title = next.project.movie.title;
       mailIds.push(
@@ -221,7 +220,7 @@ export class ContractService {
           '/contracts',
           [
             `AI Cinema đề xuất chi phí sản xuất ${vnd(costVnd)} cho phim "${title}" và đã ký hợp đồng.`,
-            'Vui lòng đăng nhập Studio Web để xem bản hợp đồng AI Cinema đã ký, rồi tải lên ảnh chữ ký của Studio để ký, hoặc đề xuất mức chi phí khác.',
+            'Vui lòng đăng nhập Cổng hãng phim để xem bản hợp đồng AI Cinema đã ký, rồi tải lên ảnh chữ ký của Hãng phim để ký, hoặc đề xuất mức chi phí khác.',
           ],
         ),
       );

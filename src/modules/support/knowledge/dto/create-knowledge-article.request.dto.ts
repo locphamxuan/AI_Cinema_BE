@@ -3,7 +3,7 @@ import { SupportAudience, KnowledgeSource, KnowledgeArticleStatus } from '@prism
 import { IsString, MinLength, MaxLength, Matches, IsOptional, IsEnum } from 'class-validator';
 
 export class CreateKnowledgeArticleRequestDto {
-  @ApiProperty({ example: 'Chính sách Coin thưởng' })
+  @ApiProperty({ example: 'Chính sách Xu thưởng' })
   @IsString()
   @MinLength(1)
   @MaxLength(255)

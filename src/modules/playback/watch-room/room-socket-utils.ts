@@ -1,4 +1,5 @@
 import type { Server } from 'socket.io';
+import type { PrismaService } from 'src/infrastructure/prisma/prisma.service';
 import type { LivePlaybackState } from './room-live-state';
 import { ROOM_CHANNEL, ROOM_EVENT, ROOM_TERMINATED_REASON } from './room-events';
 import type { RoomCluster } from './room-cluster';
@@ -47,6 +48,27 @@ export async function detachRoomMember(
   cluster.publish({ t: 'unseat', roomId, userId, keepSocketId: '' });
 }
 
+type Participants = Pick<PrismaService, 'roomParticipant'>;
+
+/**
+ * A member is out of the room until they join again: an app closed or a lost connection frees the seat at once, so
+ * nobody keeps seeing them in the list (their app joins again by itself when it reconnects).
+ */
+export async function markMemberGone(prisma: Participants, roomId: string, userId: string): Promise<void> {
+  await prisma.roomParticipant.updateMany({ where: { roomId, userId, leftAt: null }, data: { leftAt: new Date() } });
+}
+
+/** Tells the room who went and how many are still in, so every screen shows the same x/4. */
+export async function announceLeft(
+  server: Server,
+  prisma: Participants,
+  roomId: string,
+  userId: string,
+): Promise<void> {
+  const count = await prisma.roomParticipant.count({ where: { roomId, leftAt: null } });
+  server.to(ROOM_CHANNEL(roomId)).emit(ROOM_EVENT.PARTICIPANT_LEFT, { userId, count });
+}
+
 export async function notifyWhenRoomAlone(server: Server, roomId: string): Promise<void> {
   const sockets = await server.in(ROOM_CHANNEL(roomId)).fetchSockets();
   if (sockets.length === 1) {
@@ -78,6 +100,7 @@ export async function handleHostGraceExpired(
   server: Server,
   cluster: RoomCluster,
   rooms: { promoteNextHost(roomId: string): Promise<string | null>; close(roomId: string): Promise<void> },
+  prisma: Participants,
   roomId: string,
   hostUserId: string,
 ): Promise<void> {
@@ -85,7 +108,10 @@ export async function handleHostGraceExpired(
   const newHost = await rooms.promoteNextHost(roomId);
   if (newHost) {
     handOverRoom(cluster, roomId, newHost);
+    // The Host who never came back is out of the room, not a member still listed beside the new Host.
+    await markMemberGone(prisma, roomId, hostUserId);
     server.to(ROOM_CHANNEL(roomId)).emit(ROOM_EVENT.HOST_CHANGED, { newHostUserId: newHost, reason: 'HOST_TIMEOUT' });
+    await announceLeft(server, prisma, roomId, hostUserId);
     return;
   }
   await rooms.close(roomId);

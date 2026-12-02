@@ -53,7 +53,7 @@ export function messageRow(overrides: Record<string, unknown> = {}) {
     conversationId: CONVERSATION_ID,
     senderType: SupportSenderType.MEMBER,
     senderId: MEMBER_ID,
-    content: 'Số dư Coin của tôi là bao nhiêu?',
+    content: 'Số dư Xu của tôi là bao nhiêu?',
     isInternal: false,
     clientMessageId: null,
     replyToMessageId: null,
@@ -64,14 +64,14 @@ export function messageRow(overrides: Record<string, unknown> = {}) {
 }
 
 export const ANSWERED_REPLY: SupportAgentReply = {
-  reply: 'Số dư Coin chính của bạn là 100.',
+  reply: 'Số dư Xu chính của bạn là 100.',
   resolution: 'ANSWERED',
   confidence: 0.9,
   quickReplies: [],
   metadata: {
     model: 'test-model',
     latencyMs: 12,
-    sources: [{ articleId: 'article-1', title: 'Coin', heading: 'Số dư' }],
+    sources: [{ articleId: 'article-1', title: 'Xu', heading: 'Số dư' }],
     toolCalls: [{ name: 'get_member_wallet', arguments: {}, result: { ok: true, data: { mainBalance: 100 } } }],
     promptTokens: 10,
     completionTokens: 5,
@@ -90,7 +90,7 @@ export function buildChatService() {
     },
   } as unknown as AppConfig;
 
-  const memberMessage = messageRow({ id: 'member-message', content: 'Số dư Coin của tôi là bao nhiêu?' });
+  const memberMessage = messageRow({ id: 'member-message', content: 'Số dư Xu của tôi là bao nhiêu?' });
   const aiMessage = messageRow({
     id: 'ai-message',
     senderType: SupportSenderType.AI_CHATBOT,
@@ -141,7 +141,6 @@ export function buildChatService() {
       coinTopUpMinVnd: 10000,
       coinTopUpMaxVnd: 10000000,
       subscriptionCancelWindowHours: 24,
-      freeStarterEpisodeCount: 3,
       refundOnRemoval: true,
     }),
   };

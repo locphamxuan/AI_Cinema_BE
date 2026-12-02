@@ -32,7 +32,7 @@ describe('RewardSpinService', () => {
   const bonusPrize = {
     id: 'p-bonus',
     code: 'bonus_50',
-    name: '50 Coin thưởng',
+    name: '50 Xu thưởng',
     type: RewardPrizeType.BONUS_COIN,
     bonusCoins: 50,
     planDays: null,
@@ -90,7 +90,7 @@ describe('RewardSpinService', () => {
       subscriptionId: null,
       promoValueCoins: null,
       prizeId: data.planDays ? 'p-days' : 'p-bonus',
-      prizeName: data.planDays ? '3 ngày' : '50 Coin thưởng',
+      prizeName: data.planDays ? '3 ngày' : '50 Xu thưởng',
       prizeType: data.planDays ? RewardPrizeType.PLAN_DAYS : RewardPrizeType.BONUS_COIN,
       ...data,
     }));
@@ -108,7 +108,7 @@ describe('RewardSpinService', () => {
       data: expect.objectContaining({
         status: RewardSpinStatus.USED,
         prizeId: 'p-bonus',
-        prizeName: '50 Coin thưởng',
+        prizeName: '50 Xu thưởng',
         prizeType: RewardPrizeType.BONUS_COIN,
         idempotencyKey: 'k1',
       }),
@@ -138,7 +138,7 @@ describe('RewardSpinService', () => {
       bonusCoins: 50,
       bonusBalance: 50,
       availableSpins: 0,
-      prize: { id: 'p-bonus', name: '50 Coin thưởng', type: 'BONUS_COIN' },
+      prize: { id: 'p-bonus', name: '50 Xu thưởng', type: 'BONUS_COIN' },
     });
   });
 
@@ -199,7 +199,7 @@ describe('RewardSpinService', () => {
       bonusCoins: 50,
       subscriptionId: null,
       prizeId: 'p-bonus',
-      prizeName: '50 Coin thưởng',
+      prizeName: '50 Xu thưởng',
       prizeType: RewardPrizeType.BONUS_COIN,
     });
 
@@ -233,7 +233,7 @@ describe('RewardSpinService', () => {
         status: RewardSpinStatus.USED,
         spunAt: new Date(),
         prizeId: null,
-        prizeName: '50 Coin thưởng',
+        prizeName: '50 Xu thưởng',
         prizeType: RewardPrizeType.BONUS_COIN,
         bonusCoins: 50,
         planDays: null,
@@ -244,7 +244,7 @@ describe('RewardSpinService', () => {
 
     expect(wheel.history[0].prize).toEqual({
       id: null,
-      name: '50 Coin thưởng',
+      name: '50 Xu thưởng',
       type: 'BONUS_COIN',
       bonusCoins: 50,
       planDays: null,

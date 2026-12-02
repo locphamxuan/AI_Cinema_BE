@@ -54,7 +54,6 @@ model SupportConversation {
   aiResolutionSuggestedAt DateTime?                @map("ai_resolution_suggested_at") @db.Timestamptz(6)
   aiTurnStartedAt         DateTime?                @map("ai_turn_started_at") @db.Timestamptz(6)
   aiFailureCount          Int                      @default(0) @map("ai_failure_count")
-  contextSummary          String?                  @map("context_summary") @db.Text
   memberLastReadAt        DateTime?                @map("member_last_read_at") @db.Timestamptz(6)
   staffLastReadAt         DateTime?                @map("staff_last_read_at") @db.Timestamptz(6)
   satisfactionRating      Float?                   @map("satisfaction_rating")

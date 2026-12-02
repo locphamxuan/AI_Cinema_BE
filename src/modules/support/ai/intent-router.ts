@@ -33,6 +33,12 @@ const RESOLVE = ['da giai quyet', 'da xong', 'khong can ho tro nua', 'cam on da 
 const NEEDS_ACCOUNT_DATA = [
   'so du',
   'coin',
+  // The UI calls Coins "Xu" since 2026-12-01; a bare "xu" would also match "xuat", so only its phrases.
+  'vi xu',
+  'so xu',
+  'nap xu',
+  'xu chinh',
+  'xu thuong',
   'goi',
   'subscription',
   'quyen xem',

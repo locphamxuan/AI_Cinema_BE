@@ -1,6 +1,6 @@
 import { freeTierOf } from './episode-free-tier';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { ProjectStatus, type Prisma } from '@prisma/client';
+import { ProjectStatus, type MovieProjectType, type Prisma } from '@prisma/client';
 import { paginate, type PaginateQuery } from '@nestarc/pagination';
 import { PrismaService } from 'src/infrastructure/prisma/prisma.service';
 import { PlatformSettingService } from 'src/modules/platform/platform-setting/platform-setting.service';
@@ -23,7 +23,10 @@ const SUBTITLE_LABEL: Record<string, string> = {
   fr: 'Français',
 };
 
-export const GENRES = { genres: { include: { genre: { select: { id: true, name: true } } } } };
+export const GENRES = {
+  genres: { include: { genre: { select: { id: true, name: true } } } },
+  project: { select: { projectType: true } },
+};
 
 /** A card of the movie list also counts the episodes viewers can see, the same ones `/movies/:id/episodes` lists. */
 const LISTED_CARD = {
@@ -62,7 +65,7 @@ type ListedRow = Prisma.MovieGetPayload<{ include: typeof LISTED_CARD }>;
 type EpisodeRow = Prisma.EpisodeGetPayload<{ include: typeof EPISODE_DETAIL }>;
 
 /**
- * The public catalog Guests and Members browse (BR-07). Only catalog fields leave this
+ * The catalog Members browse (BR-07). Only catalog fields leave this
  * service: never the studio, the fee, the people in charge or the idea, and never a stream
  * URL, which playback hands out after checking access (MF-3).
  */
@@ -73,9 +76,15 @@ export class CatalogService {
     private readonly settings: PlatformSettingService,
   ) {}
 
-  async listMovies(query: PaginateQuery, genreId?: string) {
+  /** Listed movies; a viewer may narrow them to one genre and one format (feature film, series, multi-season). */
+  async listMovies(query: PaginateQuery, genreId?: string, projectType?: MovieProjectType) {
+    const narrowed: Prisma.MovieWhereInput[] = [
+      LISTED_MOVIE,
+      ...(genreId ? [{ genres: { some: { genreId } } }] : []),
+      ...(projectType ? [{ project: { projectType } }] : []),
+    ];
     const page = await paginate(query, this.prisma.movie, {
-      where: genreId ? { ...LISTED_MOVIE, genres: { some: { genreId } } } : LISTED_MOVIE,
+      where: narrowed.length === 1 ? LISTED_MOVIE : { AND: narrowed },
       relations: LISTED_CARD,
       sortableColumns: ['title', 'releaseYear', 'createdAt'],
       defaultSortBy: [['createdAt', 'DESC']],
@@ -180,12 +189,10 @@ export function movieCard(movie: MovieRow) {
     synopsis: movie.synopsis,
     ageRating: movie.ageRating,
     releaseYear: movie.releaseYear,
-    defaultLanguage: movie.defaultLanguage,
     posterUrl: movie.posterUrl,
-    bannerUrl: movie.bannerUrl,
-    trailerUrl: movie.trailerUrl,
     // The whole catalog is AI-made; the per-episode label says how (BR-40).
     aiGenerated: movie.aiGenerated,
+    projectType: movie.project?.projectType ?? null,
     genres: movie.genres.map(({ genre }) => genre),
   };
 }
@@ -204,13 +211,10 @@ export function episodeView(episode: EpisodeRow) {
     seasonTitle: episode.season.title,
     episodeNumber: episode.episodeNumber,
     title: episode.title,
-    synopsis: episode.synopsis,
     thumbnailUrl: episode.thumbnailUrl,
     availability: underRevision ? EPISODE_AVAILABILITY.UNDER_REVISION : EPISODE_AVAILABILITY.AVAILABLE,
     notice: underRevision ? REVISION_NOTICE : null,
-    // BR-03: the Admin's per-episode flags; isFreeStarter (free without an account) is kept for older clients.
-    isFreeStarter: freeTierOf(episode).forGuest,
-    isFreeForGuest: freeTierOf(episode).forGuest,
+    // Only the explicit Member-free rule is exposed; access is checked again by the BE.
     isFreeForMember: freeTierOf(episode).forMember,
     coinPrice: episode.coinPrice,
     durationSeconds: media?.durationSeconds ?? null,

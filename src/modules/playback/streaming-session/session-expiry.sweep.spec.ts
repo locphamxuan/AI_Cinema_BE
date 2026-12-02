@@ -30,7 +30,6 @@ describe('SessionExpirySweep.expireDue', () => {
   const stale = (overrides = {}) => ({
     id: 'sess-1',
     userId: 'u-1',
-    guestKey: null,
     episodeId: 'ep-1',
     lastPositionSeconds: 300,
     totalWatchedSeconds: 600,
@@ -132,18 +131,18 @@ describe('SessionExpirySweep.expireDue', () => {
     expect(entries).toEqual([expect.objectContaining({ entityId: 'sess-a' })]);
   });
 
-  it('skips a row a heartbeat already saved and keeps guests progress-free', async () => {
-    prisma.streamingSession.findMany.mockResolvedValueOnce([stale({ id: 'sess-2', userId: null })]);
+  it('skips a row a heartbeat already saved', async () => {
+    prisma.streamingSession.findMany.mockResolvedValueOnce([stale({ id: 'sess-2', userId: 'u-2' })]);
     await expect(sweep.expireDue()).resolves.toEqual({ sessions: 0 });
     expect(progress.save).not.toHaveBeenCalled();
     // The row is still ACTIVE for someone else: no false ENDED event.
     expect(audit.recordMany).not.toHaveBeenCalled();
   });
 
-  it('records the sweep close with the guest key in the payload (hardening #12)', async () => {
-    const guest = stale({ id: 'sess-3', userId: null, guestKey: 'g-1' });
-    prisma.streamingSession.findMany.mockResolvedValueOnce([guest]);
-    prisma.streamingSession.updateManyAndReturn.mockResolvedValueOnce([guest]);
+  it('records the system close with the Member id in the payload (hardening #12)', async () => {
+    const member = stale({ id: 'sess-3', userId: 'u-3' });
+    prisma.streamingSession.findMany.mockResolvedValueOnce([member]);
+    prisma.streamingSession.updateManyAndReturn.mockResolvedValueOnce([member]);
     await expect(sweep.expireDue()).resolves.toEqual({ sessions: 1 });
 
     expect(audit.recordMany).toHaveBeenCalledWith([
@@ -151,10 +150,10 @@ describe('SessionExpirySweep.expireDue', () => {
         action: 'PLAYBACK_SESSION_ENDED',
         entityId: 'sess-3',
         actorId: null,
-        payload: expect.objectContaining({ endReason: 'EXPIRED', guestKey: 'g-1', totalWatchedSeconds: 600 }),
+        payload: expect.objectContaining({ endReason: 'EXPIRED', userId: 'u-3', totalWatchedSeconds: 600 }),
       }),
     ]);
-    expect(progress.save).not.toHaveBeenCalled();
+    expect(progress.save).toHaveBeenCalledWith('u-3', 'ep-1', expect.objectContaining({ positionSeconds: 300 }));
   });
 
   it('writes one progress row per member/episode, keeping the newest heartbeat (P5-1)', async () => {

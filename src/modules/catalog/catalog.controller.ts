@@ -1,22 +1,29 @@
-import { Controller, Get, Param, ParseIntPipe, ParseUUIDPipe, Query } from '@nestjs/common';
-import { ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
+import { Controller, Get, Param, ParseEnumPipe, ParseIntPipe, ParseUUIDPipe, Query } from '@nestjs/common';
+import { MovieProjectType } from '@prisma/client';
+import { ApiBearerAuth, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { Paginate, type PaginateQuery } from '@nestarc/pagination';
-import { Public } from 'src/common/decorators/public.decorator';
 import { CatalogService } from './catalog.service';
 
 const ID = new ParseUUIDPipe({ version: '4' });
 
 @ApiTags('catalog')
-@Public()
+@ApiBearerAuth()
 @Controller()
 export class CatalogController {
   constructor(private readonly catalog: CatalogService) {}
 
   @Get('movies')
   @ApiQuery({ name: 'genreId', required: false })
-  @ApiOperation({ summary: 'Movies with at least one released episode; search, filter by genre and age rating' })
-  movies(@Paginate() query: PaginateQuery, @Query('genreId', new ParseUUIDPipe({ optional: true })) genreId?: string) {
-    return this.catalog.listMovies(query, genreId);
+  @ApiQuery({ name: 'projectType', required: false, enum: MovieProjectType })
+  @ApiOperation({
+    summary: 'Movies with at least one released episode; search, filter by genre, format and age rating',
+  })
+  movies(
+    @Paginate() query: PaginateQuery,
+    @Query('genreId', new ParseUUIDPipe({ optional: true })) genreId?: string,
+    @Query('projectType', new ParseEnumPipe(MovieProjectType, { optional: true })) projectType?: MovieProjectType,
+  ) {
+    return this.catalog.listMovies(query, genreId, projectType);
   }
 
   // Declared before movies/:movieId so "ranking" is not read as an id.

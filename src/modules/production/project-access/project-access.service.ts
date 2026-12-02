@@ -1,5 +1,5 @@
 import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { ContractStatus, StudioMilestoneStatus, type MovieProject, type Prisma } from '@prisma/client';
+import { ContractStatus, ProjectStatus, StudioMilestoneStatus, type MovieProject, type Prisma } from '@prisma/client';
 import type { AuthenticatedUser } from 'src/common/auth/authenticated-user';
 import { PERMISSION } from 'src/common/auth/permissions';
 import { PrismaService, type PrismaTx } from 'src/infrastructure/prisma/prisma.service';
@@ -25,10 +25,11 @@ export class ProjectAccessService {
     private readonly accessControl: AccessControlService,
   ) {}
 
-  /** Projects the caller may list. */
+  /** Projects the caller may list; a movie the Admin deleted is listed to nobody. */
   async readableWhere(user: AuthenticatedUser): Promise<Prisma.MovieProjectWhereInput> {
-    if (await this.readsAll(user)) return {};
-    return { managerId: user.id };
+    const kept = { status: { not: ProjectStatus.DELETED } };
+    if (await this.readsAll(user)) return kept;
+    return { ...kept, managerId: user.id };
   }
 
   async project(projectId: string, user: AuthenticatedUser, role: ProjectRole, tx?: PrismaTx): Promise<TitledProject> {
@@ -69,7 +70,9 @@ export class ProjectAccessService {
     const db = tx ?? this.prisma;
     const project = await db.movieProject.findUnique({ where: { id: projectId }, include: WITH_TITLE });
     const sent = project && (await db.contract.count({ where: { projectId, studioId } }));
-    if (!project || !sent || project.studioId !== studioId) throw new NotFoundException('Movie project not found');
+    const gone = project?.status === ProjectStatus.DELETED;
+    if (!project || gone || !sent || project.studioId !== studioId)
+      throw new NotFoundException('Movie project not found');
     if (delivering) {
       const live = await db.studioHandoff.count({
         where: {
@@ -94,6 +97,7 @@ export class ProjectAccessService {
   }
 
   private async canRead(project: MovieProject, user: AuthenticatedUser): Promise<boolean> {
+    if (project.status === ProjectStatus.DELETED) return false;
     return project.managerId === user.id || this.readsAll(user);
   }
 

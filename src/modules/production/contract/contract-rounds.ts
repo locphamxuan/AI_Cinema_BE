@@ -34,7 +34,7 @@ export const NEGOTIATING_PROJECT_STATUSES: ProjectStatus[] = [
 ];
 
 export const STANDARD_TERMS =
-  'Studio sản xuất đúng Kịch bản Final và tiến độ đã thống nhất; nền tảng có quyền yêu cầu chỉnh sửa nội dung trước khi nghiệm thu; Studio không chia sẻ phim cho bên thứ ba.';
+  'Hãng phim sản xuất đúng Kịch bản Final và tiến độ đã thống nhất; nền tảng có quyền yêu cầu chỉnh sửa nội dung trước khi nghiệm thu; Hãng phim không chia sẻ phim cho bên thứ ba.';
 
 export function assertContractStatus(
   contract: Detailed,

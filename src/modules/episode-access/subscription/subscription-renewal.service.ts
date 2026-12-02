@@ -184,7 +184,7 @@ export class SubscriptionRenewalService {
         {
           type: NOTIFICATION_TYPE.SUBSCRIPTION_CANCELLED,
           title: 'Gói đã kết thúc',
-          body: 'Gói Tháng đã hết kỳ và không gia hạn. Tập đã mở khóa bằng Coin vẫn xem được.',
+          body: 'Gói Tháng đã hết kỳ và không gia hạn. Tập đã mở khóa bằng Xu vẫn xem được.',
           link: '/membership',
           payload: { subscriptionId: subscription.id },
         },
@@ -234,7 +234,7 @@ export class SubscriptionRenewalService {
         {
           type: NOTIFICATION_TYPE.SUB_RENEWAL_FAILED,
           title: 'Gói đã kết thúc',
-          body: 'Gia hạn không thành công nên gói đã hết hạn. Nạp Coin để chọn lại gói.',
+          body: 'Gia hạn không thành công nên gói đã hết hạn. Nạp Xu để chọn lại gói.',
           link: '/membership',
           payload: { subscriptionId: subscription.id },
         },
@@ -284,8 +284,8 @@ export class SubscriptionRenewalService {
         title: 'Gia hạn thất bại',
         body:
           planRenewalGraceHours > 0
-            ? `Ví chưa đủ Coin cho chu kỳ ${cycleNumber}. Gói tạm dừng; nạp Coin trong ${planRenewalGraceHours} giờ tới để hệ thống tự gia hạn lại.`
-            : `Ví chưa đủ Coin cho chu kỳ ${cycleNumber} nên gói sẽ kết thúc.`,
+            ? `Ví chưa đủ Xu cho chu kỳ ${cycleNumber}. Gói tạm dừng; nạp Xu trong ${planRenewalGraceHours} giờ tới để hệ thống tự gia hạn lại.`
+            : `Ví chưa đủ Xu cho chu kỳ ${cycleNumber} nên gói sẽ kết thúc.`,
         link: '/wallet',
         payload: { subscriptionId: subscription.id, cycleNumber, retryAt },
       },

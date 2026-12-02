@@ -9,20 +9,12 @@ import { MovieProjectController } from './movie-project.controller';
 import { MovieProjectService } from './movie-project.service';
 import { ProjectLifecycleService } from './project-lifecycle.service';
 import { ProjectPipelineService } from './project-pipeline.service';
-import { ProjectNoteController } from './project-note/project-note.controller';
-import { ProjectNoteService } from './project-note/project-note.service';
 import { ProjectStructureController } from './structure/project-structure.controller';
 import { ProjectStructureService } from './structure/project-structure.service';
 
 @Module({
   imports: [ProductionCostModule, StudioModule],
-  controllers: [
-    MovieProjectController,
-    ProjectStructureController,
-    ArtworkController,
-    IdeaFileController,
-    ProjectNoteController,
-  ],
+  controllers: [MovieProjectController, ProjectStructureController, ArtworkController, IdeaFileController],
   providers: [
     MovieProjectService,
     ProjectLifecycleService,
@@ -30,7 +22,6 @@ import { ProjectStructureService } from './structure/project-structure.service';
     ProjectStructureService,
     ArtworkService,
     IdeaFileService,
-    ProjectNoteService,
   ],
   exports: [ProjectLifecycleService],
 })

@@ -13,6 +13,7 @@ import { contentTypeOf, ObjectStorage } from 'src/infrastructure/storage/object-
 import { probeHls } from 'src/common/hls/hls-playlist';
 import { DONE, MediaOutcomeService, type ReadyResult } from './media-outcome.service';
 import { MediaProcessor } from 'src/infrastructure/media/media-processor';
+import { missingSubtitlesReason } from 'src/infrastructure/media/subtitle-streams';
 import { downloadTo, UnsafeUrlError, type UrlPolicy } from 'src/common/security/safe-url';
 import { storeSubtitles } from './subtitle-tracks';
 
@@ -116,6 +117,9 @@ export class MediaPipelineService implements OnModuleInit, OnApplicationBootstra
       const probed = await this.processor.probe(source).catch((error: Error) => {
         throw new MediaRejectedError(error.message);
       });
+      // Refused before the long encode: the studio fixes the file and delivers again.
+      const missingSubtitles = missingSubtitlesReason(probed.subtitles ?? []);
+      if (missingSubtitles) throw new MediaRejectedError(missingSubtitles);
       const hls = await this.processor.transcode(source, path.join(workDir, 'hls'), probed);
       const prefix = `hls/${asset.id}`;
       const put = (file: string) => {

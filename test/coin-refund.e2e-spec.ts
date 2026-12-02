@@ -47,14 +47,13 @@ describe('Refunding a Coin payment (e2e)', () => {
     project = await projectInProduction(reviewer, 1);
     await reviewer.patch(`/projects/${project.id}`, {
       synopsis: 'Người thợ đồng hồ trả lại từng phút đã mượn của thành phố.',
-      ageRating: 'T16',
     });
     await compliantEpisode(reviewer, creator, episodeId());
     await priceEpisode(reviewer, episodeId(), PRICE);
     await release(reviewer, `/episodes/${episodeId()}/publications`, {});
     const plan = await admin.post(
       '/admin/membership-plans',
-      { code: `e2e_refund_monthly_${stamp}`, name: 'Gói Tháng hoàn Coin e2e', period: 'MONTHLY', durationDays: 30 },
+      { code: `e2e_refund_monthly_${stamp}`, name: 'Gói Tháng hoàn Xu e2e', period: 'MONTHLY', durationDays: 30 },
       201,
     );
     await admin.post(`/admin/membership-plans/${plan.id}/prices`, { priceCoins: PLAN_PRICE }, 201);

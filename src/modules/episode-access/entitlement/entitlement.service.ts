@@ -174,8 +174,8 @@ export class EntitlementService {
       [userId],
       {
         type: NOTIFICATION_TYPE.EPISODE_ACCESS_REFUNDED,
-        title: `Đã hoàn ${coins} Coin`,
-        body: `Nội dung bị gỡ vĩnh viễn (${reason}). ${coins} Coin đã được hoàn vào ví.`,
+        title: `Đã hoàn ${coins} Xu`,
+        body: `Nội dung bị gỡ vĩnh viễn (${reason}). ${coins} Xu đã được hoàn vào ví.`,
         link: '/wallet',
         payload: { refundedCoins: coins, ...payload },
       },

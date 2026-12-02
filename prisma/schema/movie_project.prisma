@@ -7,6 +7,16 @@ enum ProjectStatus {
   /// Project stopped by Content Manager or Admin after contract signed; reason saved
   STOPPED
   CANCELLED
+  /// Every episode was taken down for good (owner, 2026-12-01): final, still listed so the Admin may delete it.
+  REMOVED
+  /// Deleted by the Admin: hidden everywhere; the Coin ledger, contracts and audit trail stay.
+  DELETED
+}
+
+enum MovieProjectType {
+  FEATURE_FILM
+  EPISODIC_SERIES
+  MULTI_SEASON
 }
 
 /// The production side of one movie (§4.1.1, §4.1.2): who orders it, from which studio, how far it
@@ -16,6 +26,8 @@ model MovieProject {
   /// The id of its catalog movie (1:1).
   id              String        @id @db.Uuid
   ideaDescription String        @map("idea_description") @db.Text
+  /// Chosen by the Content Manager when the project is created; null only for projects predating this field.
+  projectType     MovieProjectType? @map("project_type")
   status          ProjectStatus @default(DRAFT)
   /// The Content Manager who owns the project end to end (2026-11-28).
   managerId       String        @map("manager_id") @db.Uuid
@@ -29,6 +41,8 @@ model MovieProject {
   stopReason      String?       @map("stop_reason") @db.Text
   /// When the project was stopped (after contract signed).
   stoppedAt       DateTime?     @map("stopped_at") @db.Timestamptz(6)
+  /// When the Content Manager pressed "Hoàn tất kịch bản" (every episode had its script); the contract went out then.
+  scriptCompletedAt DateTime?   @map("script_completed_at") @db.Timestamptz(6)
   /// The poster image the studio sent with its film (private object); the Reviewer downloads it and sets the movie poster.
   studioPosterKey        String?   @map("studio_poster_key") @db.VarChar(500)
   studioPosterFileName   String?   @map("studio_poster_file_name") @db.VarChar(255)
@@ -43,10 +57,7 @@ model MovieProject {
   ideaFiles          MovieIdeaFile[]
   studioHandoffs     StudioHandoff[]
   costEntries        ProductionCostEntry[]
-  changeRequests     ProjectChangeRequest[]
-  costRequests       ProductionCostRequest[]
   contracts          Contract[]
-  script             ProjectScript?
   auditLogs          AuditLog[]
 
   @@index([status])

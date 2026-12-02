@@ -13,7 +13,7 @@ describe('PlaybackAccessService.verify', () => {
     user: { findUnique: jest.fn() },
   };
   const settings = {
-    get: jest.fn().mockResolvedValue({ freeStarterEpisodeCount: 2, episodeCoinPriceMin: 1 }),
+    get: jest.fn().mockResolvedValue({ episodeCoinPriceMin: 1 }),
   };
   const service = new PlaybackAccessService(
     prisma as unknown as PrismaService,
@@ -37,16 +37,15 @@ describe('PlaybackAccessService.verify', () => {
     episodeNumber: 5,
     coinPrice: 25,
     revisionStartedAt: null,
-    isFreeForGuest: false,
     isFreeForMember: false,
-    movie: { ageRating: 'T16' },
+    movie: { ageRating: null },
     approvedMediaAsset: media(),
     ...overrides,
   });
 
   beforeEach(() => {
     jest.clearAllMocks();
-    settings.get.mockResolvedValue({ freeStarterEpisodeCount: 2, episodeCoinPriceMin: 1 });
+    settings.get.mockResolvedValue({ episodeCoinPriceMin: 1 });
     prisma.episode.findFirst.mockResolvedValue(episode());
     prisma.subscription.findFirst.mockResolvedValue(null);
     prisma.episodeAccess.findFirst.mockResolvedValue(null);
@@ -62,7 +61,7 @@ describe('PlaybackAccessService.verify', () => {
 
   it('answers 404 when the episode is not listed', async () => {
     prisma.episode.findFirst.mockResolvedValue(null);
-    await expect(service.verify('missing')).rejects.toThrow(NotFoundException);
+    await expect(service.verify('missing', 'u-1')).rejects.toThrow(NotFoundException);
     expect(prisma.episode.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { id: 'missing', OR: [{ status: EpisodeStatus.PUBLISHED }, { revisionStartedAt: { not: null } }] },
@@ -85,9 +84,9 @@ describe('PlaybackAccessService.verify', () => {
     });
   });
 
-  it('opens a Free Starter episode for a guest (steps 1-4)', async () => {
-    prisma.episode.findFirst.mockResolvedValue(episode({ isFreeForGuest: true }));
-    await expect(service.verify('ep-1')).resolves.toMatchObject({
+  it('opens a Member-free episode without requiring a plan', async () => {
+    prisma.episode.findFirst.mockResolvedValue(episode({ isFreeForMember: true }));
+    await expect(service.verify('ep-1', 'u-1')).resolves.toMatchObject({
       episodeId: 'ep-1',
       accessType: PlaybackAccessType.FREE_STARTER,
       planCode: null,
@@ -98,28 +97,26 @@ describe('PlaybackAccessService.verify', () => {
   it("follows the Admin's per-episode flags like Main Flow 2, not the episode number (BR-03)", async () => {
     // Episode 1 is paid unless the Admin freed it.
     prisma.episode.findFirst.mockResolvedValue(episode({ episodeNumber: 1 }));
-    await expect(service.verify('ep-1')).rejects.toThrow(ForbiddenException);
+    await expect(service.verify('ep-1', 'u-1')).rejects.toThrow(ForbiddenException);
 
-    // Free for members only: a guest is refused, a member plays it free.
+    // The explicit Member flag grants access without inferring from episode order.
     prisma.episode.findFirst.mockResolvedValue(episode({ isFreeForMember: true }));
-    await expect(service.verify('ep-1')).rejects.toThrow(ForbiddenException);
     await expect(service.verify('ep-1', 'u-1')).resolves.toMatchObject({ accessType: PlaybackAccessType.FREE_STARTER });
   });
 
   it('hands out no stream URL at all when access is refused (nothing to sign)', async () => {
     // The signed CDN URL is built from what verify() returns, so a refusal here is what
     // keeps a member without entitlement from ever holding a playable link.
-    await expect(service.verify('ep-1')).rejects.not.toHaveProperty('streamUrl');
-    await expect(service.verify('ep-1')).rejects.toThrow(ForbiddenException);
+    await expect(service.verify('ep-1', 'u-1')).rejects.not.toHaveProperty('streamUrl');
+    await expect(service.verify('ep-1', 'u-1')).rejects.toThrow(ForbiddenException);
   });
 
-  it('sends a guest without free access back to Main Flow 2 (steps 3-4)', async () => {
-    await expect(service.verify('ep-1')).rejects.toThrow(ForbiddenException);
-    await expect(service.verify('ep-1')).rejects.toMatchObject({
+  it('sends a Member without free access, a plan or an unlock back to Main Flow 2', async () => {
+    await expect(service.verify('ep-1', 'u-1')).rejects.toThrow(ForbiddenException);
+    await expect(service.verify('ep-1', 'u-1')).rejects.toMatchObject({
       response: expect.objectContaining({ details: expect.objectContaining({ reason: 'PLAYBACK_ACCESS_REQUIRED' }) }),
     });
-    // P4-5: a guest has no plan to look for.
-    expect(prisma.subscription.findFirst).not.toHaveBeenCalled();
+    expect(prisma.subscription.findFirst).toHaveBeenCalled();
   });
 
   it('hands a running plan straight to playback (steps 5-7)', async () => {
@@ -203,12 +200,8 @@ describe('PlaybackAccessService.verify', () => {
       }),
     );
   });
-  it('refuses a T18 episode to a guest and to a member without a date of birth, opens it for an adult (BR-68)', async () => {
-    prisma.episode.findFirst.mockResolvedValue(episode({ isFreeForGuest: true, movie: { ageRating: 'T18' } }));
-    await expect(service.verify('ep-1')).rejects.toMatchObject({
-      status: 403,
-      response: { details: { reason: 'AGE_RESTRICTED' } },
-    });
+  it('refuses T18 without an adult birth date and opens it for an adult (BR-68)', async () => {
+    prisma.episode.findFirst.mockResolvedValue(episode({ isFreeForMember: true, movie: { ageRating: 'T18' } }));
     prisma.user.findUnique.mockResolvedValue({ dateOfBirth: null });
     await expect(service.verify('ep-1', 'u-1')).rejects.toBeInstanceOf(ForbiddenException);
     prisma.user.findUnique.mockResolvedValue({ dateOfBirth: new Date('1990-01-01') });
@@ -233,10 +226,7 @@ describe('PlaybackAccessService.stillEntitled', () => {
     prisma.episodeAccess.findFirst.mockResolvedValue(null);
   });
 
-  it('never checks a guest or free session: it holds no entitlement to lose', async () => {
-    await expect(
-      service.stillEntitled({ userId: null, episodeId: 'ep-1', accessType: PlaybackAccessType.FREE_STARTER }),
-    ).resolves.toBe(true);
+  it('does not re-check entitlement for a Member-free session', async () => {
     await expect(
       service.stillEntitled({ userId: 'u-1', episodeId: 'ep-1', accessType: PlaybackAccessType.FREE_STARTER }),
     ).resolves.toBe(true);

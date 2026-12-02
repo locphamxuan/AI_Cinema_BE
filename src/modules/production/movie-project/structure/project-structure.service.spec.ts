@@ -15,6 +15,7 @@ const SEASON = { id: 's1', movieId: 'p1', releaseStartDate: null, releaseEndDate
 describe('ProjectStructureService', () => {
   const db = {
     $queryRaw: jest.fn(),
+    movieProject: { findUniqueOrThrow: jest.fn() },
     season: {
       aggregate: jest.fn(),
       create: jest.fn(),
@@ -48,6 +49,7 @@ describe('ProjectStructureService', () => {
     jest.clearAllMocks();
     access.project.mockResolvedValue(PROJECT);
     access.episode.mockResolvedValue(episodeRow());
+    db.movieProject.findUniqueOrThrow.mockResolvedValue({ status: 'DRAFT', scriptCompletedAt: null });
     db.season.aggregate.mockResolvedValue({ _max: { seasonNumber: 2 } });
     db.season.create.mockResolvedValue({ id: 's3' });
     db.season.findUnique.mockResolvedValue({ ...SEASON, episodes: [] });
@@ -90,6 +92,35 @@ describe('ProjectStructureService', () => {
     db.season.aggregate.mockResolvedValue({ _max: { seasonNumber: 20 } });
     await expect(service.addSeason('p1', { episodes: [NEW_EPISODE] }, REVIEWER)).rejects.toMatchObject({
       response: { details: { reason: 'SEASON_LIMIT_REACHED' } },
+    });
+    expect(db.season.create).not.toHaveBeenCalled();
+  });
+
+  it('locks season and episode structure after the contract was sent for completed scripts', async () => {
+    db.movieProject.findUniqueOrThrow.mockResolvedValue({ status: 'DRAFT', scriptCompletedAt: new Date() });
+    await expect(service.addSeason('p1', { episodes: [] }, REVIEWER)).rejects.toMatchObject({
+      response: { details: { reason: 'SCRIPT_ALREADY_COMPLETED' } },
+    });
+    db.season.findUnique.mockResolvedValue({ ...SEASON, episodes: [] });
+    await expect(service.updateSeason('s1', { title: 'Mới' }, REVIEWER)).rejects.toMatchObject({
+      response: { details: { reason: 'SCRIPT_ALREADY_COMPLETED' } },
+    });
+    await expect(service.addEpisode('s1', NEW_EPISODE, REVIEWER)).rejects.toMatchObject({
+      response: { details: { reason: 'SCRIPT_ALREADY_COMPLETED' } },
+    });
+    await expect(service.updateEpisode('e1', { script: 'Thay đổi' }, REVIEWER)).rejects.toMatchObject({
+      response: { details: { reason: 'SCRIPT_ALREADY_COMPLETED' } },
+    });
+    expect(db.season.create).not.toHaveBeenCalled();
+    expect(db.season.update).not.toHaveBeenCalled();
+    expect(db.episode.create).not.toHaveBeenCalled();
+    expect(db.episode.update).not.toHaveBeenCalled();
+  });
+
+  it('rechecks project status after acquiring the project lock', async () => {
+    db.movieProject.findUniqueOrThrow.mockResolvedValue({ status: 'CANCELLED', scriptCompletedAt: null });
+    await expect(service.addSeason('p1', { episodes: [] }, REVIEWER)).rejects.toMatchObject({
+      response: { details: { reason: 'PROJECT_STATUS_NOT_ALLOWED' } },
     });
     expect(db.season.create).not.toHaveBeenCalled();
   });

@@ -4,14 +4,11 @@ model Movie {
   id              String   @id @default(uuid()) @db.Uuid
   title           String   @db.VarChar(255)
   synopsis        String?  @db.Text
-  defaultLanguage String   @default("vi") @map("default_language") @db.VarChar(10)
-  /// BR-54: T16 or T18
+  /// BR-54: T18 for an adults-only film, null otherwise (T16 dropped 2026-12-01)
   ageRating       String?  @map("age_rating") @db.VarChar(10)
   releaseYear     Int?     @map("release_year")
   aiGenerated     Boolean  @default(true) @map("ai_generated")
   posterUrl       String?  @map("poster_url") @db.VarChar(500)
-  bannerUrl       String?  @map("banner_url") @db.VarChar(500)
-  trailerUrl      String?  @map("trailer_url") @db.VarChar(500)
   createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 

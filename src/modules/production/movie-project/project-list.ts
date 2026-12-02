@@ -19,7 +19,7 @@ export const PROJECT_PAGE: Pick<
 > = {
   sortableColumns: ['status', 'createdAt', 'updatedAt'],
   defaultSortBy: [['updatedAt', 'DESC']],
-  filterableColumns: { status: ['$eq', '$in'], managerId: ['$eq'] },
+  filterableColumns: { status: ['$eq', '$in'], managerId: ['$eq'], projectType: ['$eq', '$in'] },
 };
 
 /**

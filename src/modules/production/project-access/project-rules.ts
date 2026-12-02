@@ -25,7 +25,18 @@ export const STATUS_REASON = {
   EPISODE: 'EPISODE_STATUS_NOT_ALLOWED',
   /** A concurrent request (double click, another user) changed the row first; the client reloads. */
   CHANGED_MEANWHILE: 'CHANGED_MEANWHILE',
+  SCRIPT_ALREADY_COMPLETED: 'SCRIPT_ALREADY_COMPLETED',
 } as const;
+
+/** A completed script has already defined the scope sent to the studio in its contract. */
+export function assertScriptEditable(scriptCompletedAt: Date | null): void {
+  if (scriptCompletedAt) {
+    throw new ConflictException({
+      message: 'Cannot modify a project after its scripts have been completed',
+      details: { reason: STATUS_REASON.SCRIPT_ALREADY_COMPLETED },
+    });
+  }
+}
 
 /** 409 for a conditional write that found the row already changed by a concurrent request. */
 export function changedMeanwhile(message = 'The episode changed meanwhile; reload it'): ConflictException {

@@ -12,11 +12,10 @@ export const PERMISSION = {
   PROJECT_MANAGE: 'project:manage',
   PROJECT_READ_ALL: 'project:read.all',
   PROJECT_OVERSEE: 'project:oversee',
+  MOVIE_DELETE: 'movie:delete',
   COST_ADJUST: 'cost:adjust',
   CONTRACT_MANAGE: 'contract:manage',
   CONTRACT_DOCUMENT_READ: 'contract:document.read',
-  SCRIPT_WRITE: 'script:write',
-  SCRIPT_APPROVE: 'script:approve',
   STUDIO_PORTAL: 'studio:portal',
   STUDIO_MANAGE: 'studio:manage',
   MEDIA_INGEST: 'media:ingest',
@@ -75,6 +74,11 @@ export const PERMISSION_CATALOG: Record<PermissionKey, { area: string; descripti
     area: 'movie-project',
     description: 'Reassign the Content Manager of a project, cancel or stop a project, as oversight',
   },
+  'movie:delete': {
+    area: 'movie-project',
+    description:
+      'Delete a never-released or fully taken-down movie (Admin, sensitive): hidden everywhere, bought episodes refunded, ledger and audit kept',
+  },
   'cost:adjust': { area: 'movie-project', description: 'Set the production budget (VND) of a project and correct it' },
   'contract:manage': {
     area: 'movie-project',
@@ -83,11 +87,6 @@ export const PERMISSION_CATALOG: Record<PermissionKey, { area: string; descripti
   'contract:document.read': {
     area: 'movie-project',
     description: 'Download the signed contract PDFs of a project',
-  },
-  'script:write': { area: 'movie-project', description: 'Write and submit the script of an assigned project' },
-  'script:approve': {
-    area: 'movie-project',
-    description: 'Approve the Final Script (the system then sends the studio its contract) or send it back',
   },
   'studio:portal': {
     area: 'studio',
@@ -141,12 +140,12 @@ export const PERMISSION_CATALOG: Record<PermissionKey, { area: string; descripti
     description: 'Read profit and the Monthly-plan revenue shared per movie',
   },
   // AI Customer Support
-  'support:chat': { area: 'support', description: 'Member mở chat hỗ trợ' },
-  'watch-party:use': { area: 'playback', description: 'Member xem phim nhóm và kết bạn' },
-  'support:case.read': { area: 'support', description: 'Staff/ADMIN đọc support case' },
+  'support:chat': { area: 'support', description: 'Thành viên mở chat hỗ trợ' },
+  'watch-party:use': { area: 'playback', description: 'Thành viên xem phim nhóm và kết bạn' },
+  'support:case.read': { area: 'support', description: 'Nhân viên hỗ trợ/ADMIN đọc support case' },
   'support:case.manage': { area: 'support', description: 'Staff manage case: claim, reply, resolve, close' },
-  'support:case.assign': { area: 'support', description: 'ADMIN gán case cho Staff' },
-  'support:knowledge.manage': { area: 'support', description: 'Admin quản lý Knowledge Base' },
+  'support:case.assign': { area: 'support', description: 'ADMIN gán case cho Nhân viên hỗ trợ' },
+  'support:knowledge.manage': { area: 'support', description: 'Quản trị viên quản lý Knowledge Base' },
   'member:ops.read': { area: 'administration', description: 'Read member accounts (read-only, BR-20)' },
   'user:read': { area: 'administration', description: 'Read every account, staff included' },
   'user:manage': { area: 'administration', description: 'Create staff accounts, change roles, lock accounts' },
@@ -181,8 +180,6 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<UserRole, PermissionKey[]> = {
   CONTENT_MANAGER: [
     PERMISSION.PROJECT_CREATE,
     PERMISSION.PROJECT_MANAGE,
-    PERMISSION.SCRIPT_WRITE,
-    PERMISSION.SCRIPT_APPROVE,
     PERMISSION.CONTENT_REVIEW,
     PERMISSION.MEDIA_INGEST,
     PERMISSION.CONTRACT_MANAGE,
@@ -210,6 +207,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<UserRole, PermissionKey[]> = {
   ADMIN: [
     PERMISSION.PROJECT_READ_ALL,
     PERMISSION.PROJECT_OVERSEE,
+    PERMISSION.MOVIE_DELETE,
     PERMISSION.STUDIO_MANAGE,
     PERMISSION.CONTRACT_DOCUMENT_READ,
     PERMISSION.USER_READ,

@@ -86,7 +86,7 @@ describe('AiPlaygroundService.previewChat', () => {
 
   it('answers as the Staff assistant when asked for the Staff audience', async () => {
     const { service, agent } = build();
-    await service.previewChat('admin-1', { question: 'Quy trình hoàn Coin?', audience: SupportAudience.STAFF });
+    await service.previewChat('admin-1', { question: 'Quy trình hoàn Xu?', audience: SupportAudience.STAFF });
     expect(agent.reply).toHaveBeenCalledWith(expect.objectContaining({ audience: 'STAFF' }));
   });
 

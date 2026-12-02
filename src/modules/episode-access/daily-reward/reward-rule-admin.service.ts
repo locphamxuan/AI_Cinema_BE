@@ -77,6 +77,37 @@ export class RewardRuleAdminService {
       return rule;
     });
   }
+
+  async remove(id: string, actorId: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const current = await tx.rewardRule.findUnique({ where: { id } });
+      if (!current) {
+        throw new NotFoundException({ message: 'Reward rule not found', details: { reason: 'REWARD_RULE_NOT_FOUND' } });
+      }
+      await tx.rewardRule.delete({ where: { id } });
+      // The ladder stays 1…N without a hole: the days after the removed one move up a day (owner, 2026-12-01).
+      await tx.rewardRule.updateMany({
+        where: { streakDay: { gt: current.streakDay } },
+        data: { streakDay: { decrement: 1 } },
+      });
+      await this.auditLog.record(
+        {
+          action: CONTENT_EVENT.REWARD_RULE_REMOVED,
+          entityType: 'RewardRule',
+          entityId: id,
+          projectId: null,
+          actorId,
+          payload: {
+            code: current.code,
+            streakDay: current.streakDay,
+            bonusCoins: current.bonusCoins,
+            grantsSpin: current.grantsSpin,
+          },
+        },
+        tx,
+      );
+    });
+  }
 }
 
 /** One active rung per streak day, so a check-in never has two rewards to choose from. */

@@ -99,7 +99,7 @@ describe('AI Customer Support E2E (offline AI (test-doubles.ts))', () => {
     const turn = await member.post<SendResult>(
       `/support/conversations/${caseId}/messages`,
       {
-        content: 'Số dư Coin của tôi là bao nhiêu?',
+        content: 'Số dư Xu của tôi là bao nhiêu?',
         clientMessageId: 'balance-1',
       },
       200,
@@ -117,7 +117,7 @@ describe('AI Customer Support E2E (offline AI (test-doubles.ts))', () => {
     const turn = await member.post<SendResult>(
       `/support/conversations/${caseId}/messages`,
       {
-        content: 'Số dư Coin của tôi là bao nhiêu?',
+        content: 'Số dư Xu của tôi là bao nhiêu?',
         clientMessageId: 'balance-1',
       },
       200,
@@ -262,10 +262,10 @@ describe('Admin knowledge base (§5.2 #11)', () => {
 
   it('creates, previews, updates, reindexes and archives articles', async () => {
     const created = await admin.post<Row & { indexStatus: string; status: string }>('/admin/support/knowledge', {
-      title: 'E2E: Số dư Coin',
+      title: 'E2E: Số dư Xu',
       slug,
-      category: 'Coin',
-      contentMarkdown: '# Số dư Coin\nSố dư Coin của bạn hiển thị ở ví chính.',
+      category: 'Xu',
+      contentMarkdown: '# Số dư Xu\nSố dư Xu của bạn hiển thị ở ví chính.',
       status: 'PUBLISHED',
     });
     expect(created.id).toBeDefined();
@@ -276,16 +276,16 @@ describe('Admin knowledge base (§5.2 #11)', () => {
 
     const preview = await admin.post<{ articles: Array<Row & { articleId: string }>; totalFound: number }>(
       '/admin/support/knowledge/preview',
-      { query: 'Số dư Coin' },
+      { query: 'Số dư Xu' },
       200,
     );
     expect(preview.totalFound).toBeGreaterThan(0);
     expect(preview.articles.some((article) => article.articleId === created.id)).toBe(true);
 
     const updated = await admin.patch<Row>(`/admin/support/knowledge/${created.id}`, {
-      title: 'E2E: Số dư Coin (mới)',
+      title: 'E2E: Số dư Xu (mới)',
     });
-    expect(updated.title).toBe('E2E: Số dư Coin (mới)');
+    expect(updated.title).toBe('E2E: Số dư Xu (mới)');
 
     const reindexed = await admin.post<Row>(`/admin/support/knowledge/${created.id}/reindex`, {}, 200);
     expect(reindexed.indexStatus).toBe('PENDING');
@@ -302,7 +302,7 @@ describe('Admin knowledge base (§5.2 #11)', () => {
 
     const previewAfter = await admin.post<{ articles: Array<Row & { articleId: string }> }>(
       '/admin/support/knowledge/preview',
-      { query: 'Số dư Coin' },
+      { query: 'Số dư Xu' },
       200,
     );
     expect(previewAfter.articles.some((article) => article.articleId === created.id)).toBe(false);
@@ -321,7 +321,7 @@ describe('permissions (§5.2 #12)', () => {
       {
         title: 'X',
         slug: `e2e-fail-${Date.now()}`,
-        category: 'Coin',
+        category: 'Xu',
         contentMarkdown: 'x',
       },
       403,
@@ -337,7 +337,7 @@ describe('permissions (§5.2 #12)', () => {
       {
         title: 'X',
         slug: `e2e-fail-2-${Date.now()}`,
-        category: 'Coin',
+        category: 'Xu',
         contentMarkdown: 'x',
       },
       403,

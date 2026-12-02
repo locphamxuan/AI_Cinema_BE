@@ -38,7 +38,9 @@ export class MovieProjectController {
 
   @Get()
   @ApiOperation({ summary: 'Projects the caller may see, newest activity first' })
-  @ApiPaginatedResponse(MovieProjectSummaryDto, { filterableColumns: { status: ['$eq', '$in'], managerId: ['$eq'] } })
+  @ApiPaginatedResponse(MovieProjectSummaryDto, {
+    filterableColumns: { status: ['$eq', '$in'], managerId: ['$eq'], projectType: ['$eq', '$in'] },
+  })
   list(@Paginate() query: PaginateQuery, @CurrentUser() user: AuthenticatedUser) {
     return this.projects.list(query, user);
   }

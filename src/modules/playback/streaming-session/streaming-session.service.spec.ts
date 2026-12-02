@@ -42,17 +42,6 @@ describe('StreamingSessionService.create', () => {
     );
   });
 
-  it('opens a guest session from X-Guest-Key without a device check or plan read (P4-5)', async () => {
-    const guestKey = '123e4567-e89b-4123-a456-426614174000';
-    const view = await service.create({ episodeId: 'ep-1', guestKey });
-
-    expect(access.runningPlanOf).not.toHaveBeenCalled();
-    expect(access.verify).toHaveBeenCalledWith('ep-1', undefined, null);
-    expect(devices.check).not.toHaveBeenCalled();
-    expect(devices.register).not.toHaveBeenCalled();
-    expect(view).toMatchObject({ sessionId: 'sess-1' });
-  });
-
   it('registers the member device before the session transaction and pins it on the row (MF-4, BR-36)', async () => {
     const device = { key: '0f9c8e2a-2f1b-4a53-9d4f-6f0b6a1d2c33', name: 'iPhone 15', platform: 'IOS' };
     await service.create({ episodeId: 'ep-1', userId: 'u-1', device });
@@ -121,15 +110,8 @@ describe('StreamingSessionService.create', () => {
     expect(devices.check).not.toHaveBeenCalled();
   });
 
-  it('requires exactly one owner', async () => {
-    await expect(service.create({ episodeId: 'ep-1' })).rejects.toThrow(BadRequestException);
-    await expect(
-      service.create({ episodeId: 'ep-1', userId: 'u-1', guestKey: '123e4567-e89b-4123-a456-426614174000' }),
-    ).rejects.toThrow(BadRequestException);
-  });
-
-  it('rejects a malformed guest key', async () => {
-    await expect(service.create({ episodeId: 'ep-1', guestKey: 'not-a-uuid' })).rejects.toThrow(BadRequestException);
+  it('requires a signed-in Member before checking access', async () => {
+    await expect(service.create({ episodeId: 'ep-1', userId: '' })).rejects.toThrow(BadRequestException);
     expect(access.verify).not.toHaveBeenCalled();
   });
 
@@ -150,7 +132,6 @@ describe('StreamingSessionService.create', () => {
     const live = (overrides = {}) => ({
       id: 'sess-1',
       userId: 'u-1',
-      guestKey: null,
       episodeId: 'ep-1',
       mediaAssetId: 'asset-1',
       accessType: PlaybackAccessType.SUBSCRIPTION,
@@ -280,11 +261,10 @@ describe('StreamingSessionService.create', () => {
       expect(updateData()).toMatchObject({ endReason: 'COMPLETED' });
     });
 
-    it('stop saves the position and frees the slot without progress for guests (steps 19/21)', async () => {
-      prisma.streamingSession.findUnique.mockResolvedValue(live({ userId: null, guestKey: 'g-1' }));
-      const state = await service.stop('sess-1', { guestKey: 'g-1' }, { positionSeconds: 400 });
+    it('stop saves the final position and updates Member progress (steps 19/21)', async () => {
+      const state = await service.stop('sess-1', { userId: 'u-1' }, { positionSeconds: 400 });
       expect(state).toMatchObject({ positionSeconds: 400, status: 'ENDED' });
-      expect(progress.save).not.toHaveBeenCalled();
+      expect(progress.save).toHaveBeenCalledWith('u-1', 'ep-1', expect.objectContaining({ positionSeconds: 400 }));
     });
 
     it('complete below the threshold closes the session without marking it watched (P3-3)', async () => {
@@ -345,9 +325,6 @@ describe('StreamingSessionService.create', () => {
     it('refuses a caller who does not own the session', async () => {
       await expect(service.heartbeat('sess-1', { userId: 'u-2' }, { positionSeconds: 1 })).rejects.toMatchObject({
         response: expect.objectContaining({ details: expect.objectContaining({ reason: 'SESSION_NOT_OWNER' }) }),
-      });
-      await expect(service.heartbeat('sess-1', { guestKey: 'k' }, { positionSeconds: 1 })).rejects.toMatchObject({
-        status: 401,
       });
     });
 

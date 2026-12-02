@@ -27,7 +27,7 @@ export interface NextEpisodeView {
 /**
  * Main Flow 3: verifies playback access, opens streaming sessions (step 11) and
  * tracks viewing through heartbeats until the viewer stops or finishes (steps
- * 15, 18–21). Guests always start from 0 and keep no progress row.
+ * 15, 18–21). Playback sessions are available to signed-in Members only.
  */
 @Injectable()
 export class StreamingSessionService {
@@ -45,11 +45,11 @@ export class StreamingSessionService {
     assertCreateSessionInput(input);
     const { userId } = input;
 
-    const runningPlan = userId ? await this.access.runningPlanOf(userId) : null;
+    const runningPlan = await this.access.runningPlanOf(userId);
     const verified = await this.access.verify(input.episodeId, userId, runningPlan);
 
-    const memberPlan = userId ? (runningPlan ?? (await this.access.freePlanOf())) : null;
-    const deviceId = userId ? await this.devices.register(userId, input.device, memberPlan) : null;
+    const memberPlan = runningPlan ?? (await this.access.freePlanOf());
+    const deviceId = await this.devices.register(userId, input.device, memberPlan);
 
     const outcome = await openSessionRow(
       { prisma: this.prisma, settings: this.settings, audit: this.audit, devices: this.devices },
@@ -174,9 +174,8 @@ export class StreamingSessionService {
     );
   }
 
-  /** Step 9 hint for the resume-or-restart question; guests always get null. */
-  private async resumeOf(userId: string | undefined, episodeId: string): Promise<number | null> {
-    if (!userId) return null;
+  /** Step 9 hint for the resume-or-restart question. */
+  private async resumeOf(userId: string, episodeId: string): Promise<number | null> {
     const saved = await this.progress.progress(userId, episodeId);
     return saved.found && !saved.completed && saved.positionSeconds > 0 ? saved.positionSeconds : null;
   }

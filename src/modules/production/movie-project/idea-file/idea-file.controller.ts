@@ -36,15 +36,16 @@ export class IdeaFileController {
   @ApiBody({ schema: { type: 'object', properties: { file: { type: 'string', format: 'binary' } } } })
   @ApiOperation({
     summary:
-      'Upload an idea or synopsis file (?purpose=IDEA|SYNOPSIS; documents, TXT, images, video; ≤ 100 MB); same name = new version',
+      'Upload an idea, synopsis or episode script file (?purpose=IDEA|SYNOPSIS|SCRIPT, SCRIPT with &episodeId=; documents, TXT, images, video; ≤ 100 MB); same name = new version',
   })
   upload(
     @Param('projectId', ID) projectId: string,
     @UploadedFile() file: Express.Multer.File | undefined,
     @CurrentUser() user: AuthenticatedUser,
     @Query('purpose', new ParseEnumPipe(IdeaFilePurpose, { optional: true })) purpose?: IdeaFilePurpose,
+    @Query('episodeId', new ParseUUIDPipe({ version: '4', optional: true })) episodeId?: string,
   ) {
-    return this.ideaFiles.upload(projectId, file, user, purpose);
+    return this.ideaFiles.upload(projectId, file, user, purpose, episodeId);
   }
 
   @Get()

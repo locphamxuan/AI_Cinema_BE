@@ -27,17 +27,11 @@ export class SetCoinPriceRequestDto {
   coinPrice: number;
 }
 
-/** BR-03/BR-19: which episodes the Admin opens before publishing; Guest-free implies Member-free. */
+/** "Miễn phí cho thành viên chưa mua gói": free for every signed-in member, with no price (owner, 2026-12-01). */
 export class SetAccessFlagsRequestDto {
-  @ApiPropertyOptional({ example: true })
+  @ApiProperty({ example: true, description: 'True: free for members and the price cleared; false: a price is needed' })
   @IsBoolean()
-  @IsOptional()
-  isFreeForGuest?: boolean;
-
-  @ApiPropertyOptional({ example: true })
-  @IsBoolean()
-  @IsOptional()
-  isFreeForMember?: boolean;
+  isFreeForMember: boolean;
 }
 
 /** Steps 12–14: release now, or at `scheduledAt` (BR-19). */
@@ -68,7 +62,7 @@ export class UnpublishRequestDto {
   reason: UnpublishReason;
 
   @ApiProperty({
-    example: 'Studio báo nhạc nền tập này chưa xử lý xong bản quyền.',
+    example: 'Hãng phim báo nhạc nền tập này chưa xử lý xong bản quyền.',
     description: 'With REVISION it is the feedback the Creator forwards to the studio',
   })
   @Trim()

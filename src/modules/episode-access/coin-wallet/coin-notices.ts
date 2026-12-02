@@ -19,11 +19,11 @@ const RECEIVED_FOR: Partial<Record<CoinEntryType, string>> = {
 };
 
 const coins = (main: number, bonus: number) =>
-  [main ? `${Math.abs(main)} Coin chính` : null, bonus ? `${Math.abs(bonus)} Coin thưởng` : null]
+  [main ? `${Math.abs(main)} Xu chính` : null, bonus ? `${Math.abs(bonus)} Xu thưởng` : null]
     .filter(Boolean)
     .join(' + ');
 
-const balance = (m: CoinMovement) => `Số dư: ${m.mainBalance} Coin chính, ${m.bonusBalance} Coin thưởng.`;
+const balance = (m: CoinMovement) => `Số dư: ${m.mainBalance} Xu chính, ${m.bonusBalance} Xu thưởng.`;
 
 async function ownerOf(tx: PrismaTx, walletId: string): Promise<string> {
   return (await tx.coinWallet.findUniqueOrThrow({ where: { id: walletId }, select: { userId: true } })).userId;
@@ -44,7 +44,7 @@ export async function noticeSpent(
     [userId],
     {
       type: NOTIFICATION_TYPE.COIN_SPENT,
-      title: `Đã trừ ${total} Coin để ${SPENT_FOR[entryType] ?? 'thanh toán'}`,
+      title: `Đã trừ ${total} Xu để ${SPENT_FOR[entryType] ?? 'thanh toán'}`,
       body: `Dùng ${coins(m.mainCoins, m.bonusCoins)}. ${balance(m)}`,
       link: '/wallet',
       payload: { transactionId: m.transactionId, mainCoins: m.mainCoins, bonusCoins: m.bonusCoins },
@@ -57,8 +57,8 @@ export async function noticeSpent(
       [userId],
       {
         type: NOTIFICATION_TYPE.COIN_LOW_BALANCE,
-        title: `Ví chỉ còn ${after} Coin`,
-        body: 'Nạp thêm Coin để tiếp tục mở khoá tập phim.',
+        title: `Ví chỉ còn ${after} Xu`,
+        body: 'Nạp thêm Xu để tiếp tục mở khoá tập phim.',
         link: '/wallet',
         payload: { balance: after },
       },
@@ -101,12 +101,12 @@ export async function noticeRefunded(
     refund.episodeAccessId ? 'Tập phim đã mua được khoá lại.' : null,
     refund.subscriptionEnded ? 'Gói thành viên đã kết thúc.' : null,
   ].filter(Boolean);
-  const after = `Số dư: ${refund.mainBalance} Coin chính, ${refund.bonusBalance} Coin thưởng.`;
+  const after = `Số dư: ${refund.mainBalance} Xu chính, ${refund.bonusBalance} Xu thưởng.`;
   await notifications.notify(
     [await ownerOf(tx, refund.walletId)],
     {
       type: NOTIFICATION_TYPE.COIN_RECEIVED,
-      title: `Đã hoàn ${refund.mainCoins + refund.bonusCoins} Coin`,
+      title: `Đã hoàn ${refund.mainCoins + refund.bonusCoins} Xu`,
       body: [
         `Quản trị viên đã hoàn ${coins(refund.mainCoins, refund.bonusCoins)} đã dùng để ${SPENT_FOR[refund.entryType] ?? 'thanh toán'}.`,
         ...lost,

@@ -200,7 +200,6 @@ export class SupportAiTurnService {
       coinTopUpMinVnd: settings.coinTopUpMinVnd,
       coinTopUpMaxVnd: settings.coinTopUpMaxVnd,
       subscriptionCancelWindowHours: settings.subscriptionCancelWindowHours,
-      freeStarterEpisodeCount: settings.freeStarterEpisodeCount,
       refundOnRemoval: settings.refundOnRemoval,
     };
   }

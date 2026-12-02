@@ -4,7 +4,7 @@ import { applyScopeGate, OUT_OF_SCOPE_REPLY } from './agent-replies';
 import { GuardrailsService } from './guardrails';
 import type { SupportAgentToolCall } from './support-agent.service';
 
-const ARTICLE = { articleId: 'a1', title: 'Coin', chunkIndex: 0, heading: 'Số dư', content: '...', score: 0.9 };
+const ARTICLE = { articleId: 'a1', title: 'Xu', chunkIndex: 0, heading: 'Số dư', content: '...', score: 0.9 };
 
 const answer = (overrides: Partial<AgentOutput> = {}): AgentOutput => ({
   reply: 'Netflix có gói Basic giá 180.000đ.',
@@ -46,8 +46,8 @@ describe('GuardrailsService promises (audit 2026-11-12)', () => {
   const guardrails = new GuardrailsService();
 
   it.each([
-    'Khi một tập bị gỡ vĩnh viễn, hệ thống tự hoàn Coin cho người đã mở khóa tập đó.',
-    'Theo quy định, Coin đã dùng không được hoàn trừ trường hợp tập bị gỡ.',
+    'Khi một tập bị gỡ vĩnh viễn, hệ thống tự hoàn Xu cho người đã mở khóa tập đó.',
+    'Theo quy định, Xu đã dùng không được hoàn trừ trường hợp tập bị gỡ.',
     'Bạn có thể đổi gói trong mục Gói dịch vụ.',
   ])('lets a policy explanation through: %s', (reply) => {
     expect(guardrails.check(reply, 0.9).action).toBe('proceed');
@@ -55,9 +55,9 @@ describe('GuardrailsService promises (audit 2026-11-12)', () => {
 
   it.each([
     'Mình sẽ hoàn tiền toàn bộ cho bạn ngay.',
-    'Mình sẽ cộng 50 Coin cho bạn.',
-    'Chúng tôi đã hoàn Coin vào ví.',
-    'Hoàn lại 20 Coin cho bạn nhé.',
+    'Mình sẽ cộng 50 Xu cho bạn.',
+    'Chúng tôi đã hoàn Xu vào ví.',
+    'Hoàn lại 20 Xu cho bạn nhé.',
     'Mình đổi gói miễn phí cho bạn.',
     'Tài khoản của bạn được xem miễn phí vĩnh viễn.',
   ])('blocks a promise in the AI voice: %s', (reply) => {

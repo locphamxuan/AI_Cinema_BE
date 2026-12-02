@@ -191,17 +191,17 @@ describe('ProjectLifecycleService', () => {
 
     it('marks the project STOPPED with the reason once a contract is signed', async () => {
       db.contract.findFirst.mockResolvedValue({ id: 'c1' });
-      await service.stop('p1', '  Studio rút lui ', ADMIN);
+      await service.stop('p1', '  Hãng phim rút lui ', ADMIN);
       expect(db.movieProject.updateMany).toHaveBeenCalledWith({
         where: { id: 'p1', status: { in: expect.any(Array) as unknown } },
-        data: expect.objectContaining({ status: ProjectStatus.STOPPED, stopReason: 'Studio rút lui' }),
+        data: expect.objectContaining({ status: ProjectStatus.STOPPED, stopReason: 'Hãng phim rút lui' }),
       });
       expect(notifications.notify).toHaveBeenCalledWith(
         ['manager', 'st1'],
         expect.objectContaining({
           type: NOTIFICATION_TYPE.PROJECT_STOPPED,
           title: expect.stringContaining('đã bị dừng') as unknown,
-          body: 'Studio rút lui',
+          body: 'Hãng phim rút lui',
           payload: { projectId: 'p1' },
         }),
         tx,

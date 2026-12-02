@@ -23,8 +23,8 @@ describe('coin notices', () => {
       ['u1'],
       expect.objectContaining({
         type: 'COIN_SPENT',
-        title: 'Đã trừ 3 Coin để mở khoá một tập phim',
-        body: expect.stringContaining('2 Coin chính + 1 Coin thưởng'),
+        title: 'Đã trừ 3 Xu để mở khoá một tập phim',
+        body: expect.stringContaining('2 Xu chính + 1 Xu thưởng'),
       }),
       tx,
     );

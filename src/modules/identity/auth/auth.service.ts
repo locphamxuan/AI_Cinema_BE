@@ -114,7 +114,7 @@ export class AuthService {
     const profile = await this.google.verify(dto.idToken);
     const user =
       (await this.prisma.user.findUnique({ where: { googleId: profile.sub }, select: USER_PROFILE_SELECT })) ??
-      (await this.openForGuest(profile, dto.acceptedTerms === true));
+      (await this.resolveGoogleMember(profile, dto.acceptedTerms === true));
     assertGoogleMember(user);
     return this.session(user);
   }
@@ -179,8 +179,8 @@ export class AuthService {
     return this.session(user);
   }
 
-  /** Google is how a guest signs up: an email that already has an account signs in with its password instead. */
-  private async openForGuest(profile: GoogleProfile, acceptedTerms: boolean): Promise<UserProfile> {
+  /** Resolve the Google identity to an existing Member or create a new Member after terms are accepted. */
+  private async resolveGoogleMember(profile: GoogleProfile, acceptedTerms: boolean): Promise<UserProfile> {
     const email = normalizeEmail(profile.email);
     const existing = await this.prisma.user.findUnique({
       where: { email },
