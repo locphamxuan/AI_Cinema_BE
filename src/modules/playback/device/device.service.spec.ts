@@ -3,6 +3,7 @@ import { StreamingEndReason, StreamingSessionStatus } from '@prisma/client';
 import type { PrismaService } from 'src/infrastructure/prisma/prisma.service';
 import type { AuditLogService } from 'src/modules/platform/audit-log/audit-log.service';
 import type { PlatformSettingService } from 'src/modules/platform/platform-setting/platform-setting.service';
+import type { DeviceEligibilityPort } from '../playback-access/device-eligibility.port';
 import type { PlaybackAccessService } from '../playback-access/playback-access.service';
 import { DeviceService } from './device.service';
 
@@ -15,12 +16,23 @@ describe('DeviceService (MF-4)', () => {
   const settings = { get: jest.fn().mockResolvedValue({ playbackHeartbeatTimeoutSeconds: 90 }) };
   const access = { runningPlanOf: jest.fn(), freePlanOf: jest.fn() };
   const audit = { recordMany: jest.fn() };
+  const eligibility = { register: jest.fn() };
   const service = new DeviceService(
     prisma as unknown as PrismaService,
     settings as unknown as PlatformSettingService,
     access as unknown as PlaybackAccessService,
     audit as unknown as AuditLogService,
+    eligibility as unknown as DeviceEligibilityPort,
   );
+
+  it('registers the phone a member just signed in on against the plan it is on (Free when none runs)', async () => {
+    access.runningPlanOf.mockResolvedValueOnce(null);
+    access.freePlanOf.mockResolvedValueOnce({ code: 'free', features: { maxDevices: 1 } });
+    eligibility.register.mockResolvedValueOnce('d-2');
+    const device = { key: '0f8fad5b-d9cb-469f-a165-70867728950e', name: 'Máy 2', platform: 'ANDROID' };
+    await expect(service.registerThis('u-1', device)).resolves.toEqual({ deviceId: 'd-2' });
+    expect(eligibility.register).toHaveBeenCalledWith('u-1', device, { code: 'free', features: { maxDevices: 1 } });
+  });
   const live = {
     id: 's-1',
     userId: 'u-1',

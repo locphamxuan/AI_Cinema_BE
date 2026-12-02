@@ -3,7 +3,7 @@ import { StreamingEndReason, StreamingSessionStatus, type StreamingSession } fro
 import { PrismaService, type PrismaTx } from 'src/infrastructure/prisma/prisma.service';
 import { AuditLogService } from 'src/modules/platform/audit-log/audit-log.service';
 import { PlatformSettingService } from 'src/modules/platform/platform-setting/platform-setting.service';
-import { deviceLimitsOf } from '../playback-access/device-eligibility.port';
+import { DeviceEligibilityPort, deviceLimitsOf, type DeviceIdentity } from '../playback-access/device-eligibility.port';
 import { PlaybackAccessService } from '../playback-access/playback-access.service';
 import { sessionEnded } from '../streaming-session/playback-events';
 
@@ -29,7 +29,18 @@ export class DeviceService {
     private readonly settings: PlatformSettingService,
     private readonly access: PlaybackAccessService,
     private readonly audit: AuditLogService,
+    private readonly eligibility: DeviceEligibilityPort,
   ) {}
+
+  /**
+   * Registers the install a member just signed in on (BR-34), so every phone of the account shows in the device list
+   * from the start, not only after its first play. Over the plan's limit it is refused with DEVICE_LIMIT_REACHED.
+   */
+  async registerThis(userId: string, device: DeviceIdentity | undefined) {
+    const memberPlan = (await this.access.runningPlanOf(userId)) ?? (await this.access.freePlanOf());
+    const deviceId = await this.eligibility.register(userId, device, memberPlan);
+    return { deviceId };
+  }
 
   /** `deviceKey` is the caller's X-Device-Id, so the list can say which device is this one. */
   async overview(userId: string, deviceKey?: string) {

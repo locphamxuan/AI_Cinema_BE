@@ -1,10 +1,13 @@
 import type { PrismaTx } from 'src/infrastructure/prisma/prisma.service';
 import type { RunningPlanSnapshot } from 'src/modules/episode-access/subscription/running-plan';
 
-/** Fallback when the Admin left the member's plan without a stream limit. */
-export const DEFAULT_MAX_CONCURRENT_STREAMS = 2;
-/** Fallback when the Admin left the member's plan without a device limit. */
-export const DEFAULT_MAX_REGISTERED_DEVICES = 2;
+/**
+ * Last resort when the plan sets no limit at all (no Free plan, or a plan saved without features): one device, the
+ * strictest, never a number the Admin did not choose. Limits come from the plan the Admin edits (BR-34).
+ */
+export const DEFAULT_MAX_CONCURRENT_STREAMS = 1;
+/** Same last resort for registered devices; a plan with a stream limit but no device limit uses its stream limit. */
+export const DEFAULT_MAX_REGISTERED_DEVICES = 1;
 
 /** The install the member plays on: the UUID v4 it keeps (X-Device-Id) and how it names itself. */
 export interface DeviceIdentity {
@@ -69,10 +72,14 @@ export function maxRegisteredDevicesOf(features: unknown): number | null {
   return positiveInteger((features as { maxRegisteredDevices?: unknown }).maxRegisteredDevices);
 }
 
-/** The two limits of the plan a member is on, with the defaults filled in. */
+/**
+ * The two limits of the plan a member is on. A plan saved before the split (only `maxDevices`) or without a device
+ * limit registers as many devices as it may stream on, so the number always comes from the plan itself.
+ */
 export function deviceLimitsOf(memberPlan: RunningPlanSnapshot | null) {
+  const streams = maxConcurrentStreamsOf(memberPlan?.features);
   return {
-    maxRegisteredDevices: maxRegisteredDevicesOf(memberPlan?.features) ?? DEFAULT_MAX_REGISTERED_DEVICES,
-    maxConcurrentStreams: maxConcurrentStreamsOf(memberPlan?.features) ?? DEFAULT_MAX_CONCURRENT_STREAMS,
+    maxRegisteredDevices: maxRegisteredDevicesOf(memberPlan?.features) ?? streams ?? DEFAULT_MAX_REGISTERED_DEVICES,
+    maxConcurrentStreams: streams ?? DEFAULT_MAX_CONCURRENT_STREAMS,
   };
 }
