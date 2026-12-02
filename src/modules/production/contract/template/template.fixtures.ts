@@ -34,8 +34,8 @@ export const DRAFT: ContractDraft = {
   genre: 'Tâm lý',
   ageRating: 'T13',
   episodes: [
-    { number: 1, title: 'Khởi động', minutes: 12, dueDate: '25/11/2026' },
-    { number: 2, title: 'Dữ liệu lạc', minutes: 12, dueDate: '-' },
+    { season: null, number: 1, title: 'Khởi động', minutes: 12, dueDate: '25/11/2026' },
+    { season: null, number: 2, title: 'Dữ liệu lạc', minutes: 12, dueDate: '-' },
   ],
   costVnd: 200_000_000,
   budgetVnd: 200_000_000,
