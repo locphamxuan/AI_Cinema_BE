@@ -11,6 +11,7 @@ import {
   HANDOFF_FEE_VND,
   inDays,
   newStudio,
+  PROJECT_BUDGET_VND,
   type ProjectDetail,
   studioAccount,
 } from './support/projects';
@@ -112,9 +113,9 @@ describe('Studio contract and hand-off (e2e)', () => {
     await adminSign(manager, template.id, 409);
     await proposeCost(studio, template.id, 45_000_500, 400);
     await proposeCost(studio, template.id, 45_000_000);
-    // Since 2026-12-01 a counter above the budget is allowed (signing it raises the budget); this one fits it.
-    const countered = (await adminCounter(manager, template.id, 35_000_000)) as Contract;
-    expect(countered).toMatchObject({ round: 2, status: 'ADMIN_COUNTERED' });
+    // Since 2026-12-01 a counter above the budget is allowed: signing it raises the budget.
+    const countered = (await adminCounter(manager, template.id, PROJECT_BUDGET_VND + 5_000_000)) as Contract;
+    expect(countered).toMatchObject({ round: 2, status: 'ADMIN_COUNTERED', costVnd: PROJECT_BUDGET_VND + 5_000_000 });
     const again = (await studioCounter(studio, countered.id, HANDOFF_FEE_VND)) as Contract;
     expect(again).toMatchObject({ round: 3, status: 'STUDIO_SIGNED' });
     const signed = (await adminSign(manager, again.id)) as Contract;
