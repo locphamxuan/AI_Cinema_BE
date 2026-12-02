@@ -7,6 +7,7 @@ import { CONTENT_EVENT } from 'src/modules/platform/audit-log/content-events';
 import { ProjectAccessService } from 'src/modules/production/project-access/project-access.service';
 import {
   assertEpisodeStatus,
+  assertFormatAllows,
   assertProjectStatus,
   assertScriptEditable,
   EPISODE_STATUSES_BEFORE_APPROVAL,
@@ -38,6 +39,10 @@ export class ProjectStructureService {
       await this.lockMovie(tx, projectId);
       await this.assertProjectEditable(tx, projectId, 'add a season');
       const last = await tx.season.aggregate({ where: { movieId: projectId }, _max: { seasonNumber: true } });
+      assertFormatAllows(project.projectType, {
+        seasons: (last._max.seasonNumber ?? 0) + 1,
+        episodesInSeason: dto.episodes.length,
+      });
       if ((last._max.seasonNumber ?? 0) >= MAX_SEASONS_PER_MOVIE) {
         throw new ConflictException({
           message: `A movie has at most ${MAX_SEASONS_PER_MOVIE} seasons`,
@@ -85,6 +90,7 @@ export class ProjectStructureService {
       await this.lockMovie(tx, project.id);
       await this.assertProjectEditable(tx, project.id, 'add an episode');
       const inSeason = await tx.episode.count({ where: { seasonId } });
+      assertFormatAllows(project.projectType, { seasons: 1, episodesInSeason: inSeason + 1 });
       if (inSeason >= MAX_EPISODES_PER_SEASON) {
         throw new ConflictException({
           message: `A season has at most ${MAX_EPISODES_PER_SEASON} episodes`,

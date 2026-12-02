@@ -9,7 +9,11 @@ import { ProductionCostService } from 'src/modules/production/production-cost/pr
 import { CreateMovieProjectRequestDto } from './dto/create-movie-project.request.dto';
 import { UpdateMovieProjectRequestDto } from './dto/update-movie-project.request.dto';
 import { ProjectAccessService } from 'src/modules/production/project-access/project-access.service';
-import { assertProjectStatus, OPEN_PROJECT_STATUSES } from 'src/modules/production/project-access/project-rules';
+import {
+  assertFormatAllows,
+  assertProjectStatus,
+  OPEN_PROJECT_STATUSES,
+} from 'src/modules/production/project-access/project-rules';
 import { revisionSummary } from './revision-summary';
 import { resolveGenreIds } from './genre-resolver';
 import { deadlineDay, seasonRelease } from './episode-schedule';
@@ -84,6 +88,9 @@ export class MovieProjectService {
    */
   async create(dto: CreateMovieProjectRequestDto, user: AuthenticatedUser) {
     const studio = dto.studioId ? await this.studios.assertUsable(dto.studioId) : null;
+    for (const season of dto.seasons ?? []) {
+      assertFormatAllows(dto.projectType, { seasons: dto.seasons!.length, episodesInSeason: season.episodes.length });
+    }
     const seasons = (dto.seasons ?? []).map((season) => {
       return {
         season,
