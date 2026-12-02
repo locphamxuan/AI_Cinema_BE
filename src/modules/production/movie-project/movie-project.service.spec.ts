@@ -16,6 +16,7 @@ jest.mock('@nestarc/pagination', () => ({ paginate: jest.fn() }));
 const ADMIN = { id: 'admin', role: UserRole.ADMIN };
 const QUERY = { path: '', page: 1, limit: 10 } as PaginateQuery;
 const NEW_PROJECT = {
+  projectType: 'FEATURE_FILM',
   title: ' Căn Hộ 13 ',
   ideaDescription: ' Kinh dị ',
   managerId: 'rev',
@@ -77,7 +78,14 @@ describe('MovieProjectService', () => {
       expect(db.movie.create).toHaveBeenCalledWith({
         data: expect.objectContaining({
           title: 'Căn Hộ 13',
-          project: { create: { ideaDescription: 'Kinh dị', studioId: undefined, managerId: 'admin' } },
+          project: {
+            create: {
+              ideaDescription: 'Kinh dị',
+              projectType: 'FEATURE_FILM',
+              studioId: undefined,
+              managerId: 'admin',
+            },
+          },
         }),
       });
       expect(db.season.create).not.toHaveBeenCalled();

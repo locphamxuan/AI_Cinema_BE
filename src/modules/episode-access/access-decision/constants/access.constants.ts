@@ -1,6 +1,6 @@
 export const ACCESS_SOURCE = {
   NONE: 'NONE',
-  FREE_STARTER: 'FREE_STARTER',
+  FREE_MEMBER: 'FREE_MEMBER',
   FREE: 'FREE',
   PLAN: 'PLAN',
   EPISODE_PURCHASE: 'EPISODE_PURCHASE',
@@ -10,14 +10,12 @@ export const ACCESS_SOURCE = {
 export type AccessSourceName = (typeof ACCESS_SOURCE)[keyof typeof ACCESS_SOURCE];
 
 export const ACTOR_TYPE = {
-  GUEST: 'GUEST',
   MEMBER: 'MEMBER',
 } as const;
 
 export type ActorType = (typeof ACTOR_TYPE)[keyof typeof ACTOR_TYPE];
 
 export const ACCESS_METHOD = {
-  REGISTER_OR_LOGIN: 'REGISTER_OR_LOGIN',
   MONTHLY_PLAN: 'MONTHLY_PLAN',
   UNLOCK_EPISODE: 'UNLOCK_EPISODE',
   OBTAIN_COIN: 'OBTAIN_COIN',
@@ -26,7 +24,6 @@ export const ACCESS_METHOD = {
 export type AccessMethod = (typeof ACCESS_METHOD)[keyof typeof ACCESS_METHOD];
 
 export const NEXT_ACTION = {
-  REGISTER_OR_LOGIN: 'REGISTER_OR_LOGIN',
   OBTAIN_COIN: 'OBTAIN_COIN',
   UNLOCK_EPISODE: 'UNLOCK_EPISODE',
   MONTHLY_PLAN: 'MONTHLY_PLAN',

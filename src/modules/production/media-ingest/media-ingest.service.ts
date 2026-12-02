@@ -216,7 +216,7 @@ export class MediaIngestService {
         [movie.project?.managerId].filter((id) => id !== user.id),
         {
           type: NOTIFICATION_TYPE.MEDIA_SUBMITTED,
-          title: `${studio ? 'Studio' : 'Content Manager'} vừa nộp tập ${asset.episode.episodeNumber} của phim "${movie.title}"`,
+          title: `${studio ? 'Hãng phim' : 'Quản lý nội dung'} vừa nộp tập ${asset.episode.episodeNumber} của phim "${movie.title}"`,
           body: `Bản ${asset.version}, đang được xử lý.`,
           link: `/projects/${asset.episode.movieId}/episodes/${episodeId}`,
           payload: { projectId: asset.episode.movieId, episodeId, mediaAssetId: asset.id },

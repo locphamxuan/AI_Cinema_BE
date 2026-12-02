@@ -54,8 +54,8 @@ export class ProjectLifecycleService {
       [project.managerId],
       {
         type: NOTIFICATION_TYPE.STUDIO_SELECTED,
-        title: `Dự án "${project.movie.title}" làm việc với Studio "${studio.name}"`,
-        body: 'Studio sản xuất của dự án đã được chọn; hợp đồng gửi Studio sau khi kịch bản được chốt.',
+        title: `Dự án "${project.movie.title}" làm việc với Hãng phim "${studio.name}"`,
+        body: 'Hãng phim sản xuất của dự án đã được chọn; hợp đồng gửi Hãng phim sau khi kịch bản được chốt.',
         link: projectLink(projectId),
         payload: { projectId, studioId: studio.id },
       },

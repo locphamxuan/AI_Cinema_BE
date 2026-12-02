@@ -28,13 +28,6 @@ const PIPELINE_ROW = {
       },
     },
   },
-  script: {
-    select: {
-      status: true,
-      currentVersion: true,
-      versions: { orderBy: { version: 'desc' }, take: 1, select: { createdAt: true } },
-    },
-  },
   // At most one round is being negotiated at a time.
   contracts: {
     where: { status: { in: OPEN_CONTRACT_STATUSES } },
@@ -49,7 +42,6 @@ type PipelineRow = Prisma.MovieProjectGetPayload<{ include: typeof PIPELINE_ROW 
 function pipelineView(row: PipelineRow, lastActivityAt: Date | undefined) {
   const {
     movie: { _count: movieCount, genres, episodes, ...movie },
-    script,
     contracts,
     ...project
   } = row;
@@ -59,11 +51,6 @@ function pipelineView(row: PipelineRow, lastActivityAt: Date | undefined) {
     _count: { episodes: movieCount.episodes },
     lastActivityAt: lastActivityAt ?? project.updatedAt,
     genres: genres.map(({ genre }) => genre),
-    script: script && {
-      status: script.status,
-      currentVersion: script.currentVersion,
-      latestVersionAt: script.versions[0]?.createdAt ?? null,
-    },
     episodes,
     contract: contracts[0] ?? null,
   };
@@ -71,7 +58,7 @@ function pipelineView(row: PipelineRow, lastActivityAt: Date | undefined) {
 
 /**
  * Where each project stands, for the role dashboards: the same projects and paging as `GET /projects`, each with
- * its script, episodes and open contract round, so a dashboard reads one page instead of two requests per project.
+ * when its scripts were completed, its episodes and open contract round, so a dashboard reads one page instead of two requests per project.
  */
 @Injectable()
 export class ProjectPipelineService {

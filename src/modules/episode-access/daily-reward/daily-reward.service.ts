@@ -4,7 +4,7 @@ import { businessDay } from 'src/common/time/business-day';
 import { PrismaService } from 'src/infrastructure/prisma/prisma.service';
 import { CoinSpendService } from '../coin-wallet/coin-spend.service';
 import { WalletService } from '../coin-wallet/wallet.service';
-import { LADDER_LENGTH } from './reward-ladder';
+import { ladderLength, nextStreakDay } from './reward-ladder';
 
 const DAY_MS = 86_400_000;
 
@@ -46,7 +46,7 @@ export class DailyRewardService {
       checkedInToday: Boolean(todayCheckIn),
       streakDay,
       streakContinued: this.isYesterday(lastCheckIn?.checkInDate, today) && !todayCheckIn,
-      reward: this.rewardOf(rules, this.nextStreakDay(streakDay)),
+      reward: this.rewardOf(rules, nextStreakDay(streakDay, ladderLength(rules))),
       ladder: rules.map((rule) => ({
         streakDay: rule.streakDay,
         bonusCoins: rule.bonusCoins,
@@ -73,7 +73,8 @@ export class DailyRewardService {
     if (todayCheckIn) throw this.alreadyToday(today);
 
     const streakOn = lastCheckIn && this.isYesterday(lastCheckIn.checkInDate, today) ? lastCheckIn.streakDay : 0;
-    const streakDay = (streakOn % LADDER_LENGTH) + 1;
+    const active = await this.prisma.rewardRule.findMany({ where: { isActive: true }, select: { streakDay: true } });
+    const streakDay = nextStreakDay(streakOn, ladderLength(active));
     const reward = await this.rewardOfStreakDay(streakDay);
     if (reward.bonusCoins <= 0) {
       // No ladder for today: nothing to pay, so nothing is written.
@@ -143,11 +144,6 @@ export class DailyRewardService {
   private rewardOf(rules: { streakDay: number; bonusCoins: number; grantsSpin: boolean }[], streakDay: number) {
     const rule = rules.find((row) => row.streakDay === streakDay);
     return { streakDay, bonusCoins: rule?.bonusCoins ?? 0, grantsSpin: rule?.grantsSpin ?? false };
-  }
-
-  /** The streak number a check-in today would carry: yesterday's plus one, or 1 after a gap. */
-  private nextStreakDay(streakDay: number): number {
-    return (streakDay % LADDER_LENGTH) + 1;
   }
 
   /** A streak continues only when the previous check-in was the business day before today. */

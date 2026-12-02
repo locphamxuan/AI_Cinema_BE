@@ -14,6 +14,13 @@ export class HistoryItemDto {
   @ApiProperty({ example: null, nullable: true })
   thumbnailUrl: string | null;
 
+  @ApiProperty({
+    example: '/uploads/movies/poster.jpg',
+    nullable: true,
+    description: 'Poster of the movie; clients fall back to it when the episode has no thumbnail.',
+  })
+  posterUrl: string | null;
+
   @ApiProperty({ example: '3a71f0d4-9c22-4c6b-8f31-1a2b3c4d5e6f' })
   movieId: string;
 
@@ -34,6 +41,12 @@ export class HistoryItemDto {
     description: 'False when the episode was taken down; the row stays in history but must not be opened.',
   })
   available: boolean;
+
+  @ApiProperty({
+    example: false,
+    description: 'The episode was taken down for good: kept in the history, left out of "Đang xem dở".',
+  })
+  removed: boolean;
 
   @ApiProperty({
     example: null,

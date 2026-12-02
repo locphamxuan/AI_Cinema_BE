@@ -60,17 +60,20 @@ describe('Pricing and publishing (e2e)', () => {
     expect(await reviewer.patch<PriceResult>(path, { coinPrice: 10 })).toMatchObject({ coinPrice: 10, inRange: true });
   });
 
-  it('lets only the Content Manager flag an episode free; free for Guests always means free for Members', async () => {
+  it('lets only the Content Manager make an episode free for members, which clears its price', async () => {
     const path = `/episodes/${episodeId(0)}/access-flags`;
-    await admin.patch(path, { isFreeForGuest: true }, 403);
-    expect(await reviewer.patch(path, { isFreeForGuest: true, isFreeForMember: false })).toMatchObject({
-      isFreeForGuest: true,
+    await admin.patch(path, { isFreeForMember: true }, 403);
+    await reviewer.patch(path, {}, 400);
+    expect(await reviewer.patch(path, { isFreeForMember: true })).toMatchObject({
       isFreeForMember: true,
+      coinPrice: 0,
     });
-    expect(await reviewer.patch(path, { isFreeForGuest: false, isFreeForMember: false })).toMatchObject({
-      isFreeForGuest: false,
+    expect(await reviewer.patch(path, { isFreeForMember: false })).toMatchObject({
       isFreeForMember: false,
+      coinPrice: null,
     });
+    // Paid again: the next test prices it before releasing.
+    await reviewer.patch(`/episodes/${episodeId(0)}/coin-price`, { coinPrice: 10 });
   });
 
   it('refuses to release an episode that misses anything of BR-19, and says what', async () => {
@@ -81,11 +84,10 @@ describe('Pricing and publishing (e2e)', () => {
 
     await compliantEpisode(reviewer, creator, episodeId(0));
     const blocked = await release<Refusal>(reviewer, path, {}, 409);
-    expect(blocked.error.details).toEqual(['the movie synopsis', 'the movie age rating']);
+    expect(blocked.error.details).toEqual(['the movie synopsis']);
 
     await reviewer.patch(`/projects/${project.id}`, {
       synopsis: 'Một thám tử AI điều tra chuỗi vụ mất tích ở Đà Lạt.',
-      ageRating: 'T16',
     });
     await release(reviewer, `/episodes/${episodeId(0)}/publications`, { scheduledAt: '2020-01-01T00:00:00Z' }, 400);
   });

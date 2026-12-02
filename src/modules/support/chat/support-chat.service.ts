@@ -37,7 +37,7 @@ export interface SendSupportMessageInput {
 }
 
 /** What Staff is told when a member reopens a resolved case. */
-const REOPENED_PREVIEW = 'Member cho biết vẫn cần hỗ trợ sau khi case được giải quyết.';
+const REOPENED_PREVIEW = 'Thành viên cho biết vẫn cần hỗ trợ sau khi case được giải quyết.';
 
 @Injectable()
 export class SupportChatService {

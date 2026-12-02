@@ -78,7 +78,7 @@ describe('KnowledgeService.create — index trigger', () => {
     });
 
     const result = await service.create(
-      { title: 'Số dư', slug: 'so-du', category: 'Coin', contentMarkdown: '# Số dư\nSố dư là 100.' },
+      { title: 'Số dư', slug: 'so-du', category: 'Xu', contentMarkdown: '# Số dư\nSố dư là 100.' },
       ACTOR_ID,
     );
 
@@ -120,7 +120,7 @@ describe('KnowledgeService.create — index trigger', () => {
       {
         title: 'Số dư',
         slug: 'so-du',
-        category: 'Coin',
+        category: 'Xu',
         contentMarkdown: '# Số dư',
         status: KnowledgeArticleStatus.PUBLISHED,
       },

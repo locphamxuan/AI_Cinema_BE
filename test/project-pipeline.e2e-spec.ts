@@ -9,7 +9,7 @@ interface PipelineRow extends Row {
   status: string;
   genres: { id: string; name: string }[];
   lastActivityAt: string;
-  script: { status: string; currentVersion: number; latestVersionAt: string | null } | null;
+  scriptCompletedAt: string | null;
   episodes: {
     id: string;
     episodeNumber: number;
@@ -57,7 +57,7 @@ describe('Project pipeline (e2e)', () => {
   it('lists the project with its episodes, before any script or contract', async () => {
     const detail = await reviewer.get<Parameters<typeof episodesOf>[0]>(`/projects/${project.id}`);
     const row = (await rowOf(reviewer))!;
-    expect(row).toMatchObject({ title, status: 'DRAFT', script: null, contract: null });
+    expect(row).toMatchObject({ title, status: 'DRAFT', scriptCompletedAt: null, contract: null });
     expect(row.genres.length).toBeGreaterThan(0);
     expect(row.episodes.map((e) => [e.id, e.episodeNumber])).toEqual(episodesOf(detail).map((e, i) => [e.id, i + 1]));
     expect(row.episodes[0]).toMatchObject({ status: 'DRAFT', finalConfirmedAt: null, coinPrice: null });
@@ -85,8 +85,7 @@ describe('Project pipeline (e2e)', () => {
   it('follows the script and the open contract round, and drops the contract once signed', async () => {
     await finalScript(reviewer, project.id);
     let row = (await rowOf(admin))!;
-    expect(row.script).toMatchObject({ status: 'FINAL', currentVersion: 1 });
-    expect(row.script?.latestVersionAt).toEqual(expect.any(String));
+    expect(row.scriptCompletedAt).toEqual(expect.any(String));
     expect(row.contract).toMatchObject({ status: 'SENT', round: 1, costVnd: null });
     expect(row.contract?.studio.name).toEqual(expect.any(String));
 

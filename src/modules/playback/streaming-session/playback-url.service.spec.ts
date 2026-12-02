@@ -132,7 +132,7 @@ describe('PlaybackUrlService', () => {
   });
 
   it('routes a rendition added to the shared ladder without touching playback code (P2-7)', async () => {
-    const added: QualityRung = { name: '480p', height: 480, bitrate: '1400k' };
+    const added: QualityRung = { name: '480p', height: 480, width: 854, bitrate: '1400k' };
     (HLS_LADDER as QualityRung[]).push(added);
     try {
       prisma.streamingSession.findUnique.mockResolvedValue(liveSession('480p'));

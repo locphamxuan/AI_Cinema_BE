@@ -33,11 +33,11 @@ describe('ChunkingService — headings', () => {
   });
 
   it('prefixes every chunk with the root heading', () => {
-    const chunks = chunking.chunk(['# Gói Tháng', 'Quyền lợi.'].join('\n'), 'Hướng dẫn Coin');
+    const chunks = chunking.chunk(['# Gói Tháng', 'Quyền lợi.'].join('\n'), 'Hướng dẫn Xu');
 
     expect(chunks).toHaveLength(1);
-    expect(chunks[0].heading).toBe('Hướng dẫn Coin > Gói Tháng');
-    expect(chunks[0].content).toBe('Hướng dẫn Coin > Gói Tháng\n\nQuyền lợi.');
+    expect(chunks[0].heading).toBe('Hướng dẫn Xu > Gói Tháng');
+    expect(chunks[0].content).toBe('Hướng dẫn Xu > Gói Tháng\n\nQuyền lợi.');
   });
 
   it('strips closed-ATX markers but ignores # inside fenced code blocks', () => {
@@ -77,7 +77,7 @@ describe('ChunkingService — empty content', () => {
 
 describe('ChunkingService — long sections and overlap', () => {
   it('keeps short sections whole (up to 1200 characters) with heading-aware content', () => {
-    const body = 'Số dư Coin của bạn là 100.';
+    const body = 'Số dư Xu của bạn là 100.';
     const chunks = chunking.chunk(['# Số dư', body].join('\n'));
 
     expect(chunks).toHaveLength(1);
@@ -99,9 +99,9 @@ describe('ChunkingService — long sections and overlap', () => {
   });
 
   it('cuts near sentence boundaries instead of mid-word when separators exist', () => {
-    const firstSentence = `Đây là câu thứ nhất về ví Coin của thành viên.`;
+    const firstSentence = `Đây là câu thứ nhất về ví Xu của thành viên.`;
     const secondSentence = `Số dư được hiển thị ngay trên màn hình ví.`;
-    const thirdSentence = `Khi nạp tiền, Coin sẽ vào ví sau vài phút.`;
+    const thirdSentence = `Khi nạp tiền, Xu sẽ vào ví sau vài phút.`;
     const body = [firstSentence, secondSentence, thirdSentence]
       .map((sentence) => `${sentence} `.repeat(12))
       .join('')
@@ -128,12 +128,12 @@ describe('ChunkingService — long sections and overlap', () => {
 describe('ChunkingService — Vietnamese text', () => {
   it('preserves diacritics end to end', () => {
     const chunks = chunking.chunk(
-      ['# Số dư Coin', 'Số dư Coin chính và Coin thưởng của thành viên được hiển thị trong ví.'].join('\n'),
+      ['# Số dư Xu', 'Số dư Xu chính và Xu thưởng của thành viên được hiển thị trong ví.'].join('\n'),
     );
 
     expect(chunks).toHaveLength(1);
-    expect(chunks[0].content).toContain('Số dư Coin chính và Coin thưởng của thành viên được hiển thị trong ví.');
-    expect(chunks[0].heading).toBe('Số dư Coin');
+    expect(chunks[0].content).toContain('Số dư Xu chính và Xu thưởng của thành viên được hiển thị trong ví.');
+    expect(chunks[0].heading).toBe('Số dư Xu');
   });
 
   it('counts roughly four characters per token for Vietnamese', () => {

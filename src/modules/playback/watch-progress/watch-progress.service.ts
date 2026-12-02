@@ -15,7 +15,6 @@ interface ProgressSaveInput {
 
 /**
  * Saved resume positions (flow 3, steps 8–10, 20): one row per (member, episode).
- * Guests have no row and always restart from 0.
  */
 @Injectable()
 export class WatchProgressService {
@@ -138,7 +137,7 @@ export class WatchProgressService {
             // P3-4: enough to answer whether the row can still be opened.
             status: true,
             revisionStartedAt: true,
-            movie: { select: { title: true } },
+            movie: { select: { title: true, posterUrl: true } },
           },
         },
       },
@@ -162,7 +161,7 @@ type HistoryRow = {
     movieId: string;
     status: EpisodeStatus;
     revisionStartedAt: Date | null;
-    movie: { title: string };
+    movie: { title: string; posterUrl: string | null };
   };
 };
 
@@ -174,6 +173,7 @@ export function historyItem(row: HistoryRow): HistoryItemDto {
     episodeTitle: row.episode.title,
     episodeNumber: row.episode.episodeNumber,
     thumbnailUrl: row.episode.thumbnailUrl,
+    posterUrl: row.episode.movie.posterUrl,
     movieId: row.episode.movieId,
     movieTitle: row.episode.movie.title,
     positionSeconds: row.positionSeconds,
@@ -181,6 +181,7 @@ export function historyItem(row: HistoryRow): HistoryItemDto {
     completed: row.completed,
     lastWatchedAt: row.lastWatchedAt,
     available,
+    removed: !available && row.episode.revisionStartedAt === null,
     notice,
   };
 }

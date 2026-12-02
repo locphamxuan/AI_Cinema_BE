@@ -82,7 +82,7 @@ function annex(doc: PDFKit.PDFDocument, c: ContractDraft, text: Text): void {
       .stroke();
   doc.text(
     text(
-      `Tổng số tập: ${c.episodes.length}. Giá trị Hợp đồng: ${money(c.costVnd)}. Ngân sách trần: ${money(c.budgetVnd)}.`,
+      `Tổng số tập: ${c.episodes.length}. Giá trị Hợp đồng: ${money(c.costVnd)}. Giá trị đề nghị: ${money(c.budgetVnd)}.`,
     ),
     LEFT,
     y + 34,

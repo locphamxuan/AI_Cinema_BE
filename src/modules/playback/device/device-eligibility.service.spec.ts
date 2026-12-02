@@ -129,7 +129,6 @@ describe('DeviceEligibilityService.check (hardening #13, P4-5)', () => {
     const playing = {
       id: 's-old',
       userId: 'u-1',
-      guestKey: null,
       episodeId: 'ep-1',
       lastPositionSeconds: 40,
       totalWatchedSeconds: 40,

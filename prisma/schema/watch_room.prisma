@@ -47,8 +47,6 @@ model RoomParticipant {
     role          RoomParticipantRole @default(PARTICIPANT)
     /// When the member joined; the Host is the first.
     joinedAt      DateTime  @default(now()) @map("joined_at") @db.Timestamptz(6)
-    /// The last sync the member acknowledged; used to detect drift and dead members.
-    lastPingAt    DateTime? @map("last_ping_at") @db.Timestamptz(6)
     /// Cleared when the member's entitlement is revoked mid-session.
     leftAt        DateTime? @map("left_at") @db.Timestamptz(6)
 

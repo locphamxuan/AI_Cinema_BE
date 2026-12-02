@@ -18,7 +18,7 @@ export class GuardrailsService {
   /** "mình/chúng tôi/em sẽ|đã|có thể <action>", or the action addressed to the member ("… cho bạn"). */
   private readonly forbiddenPromises = [
     /(mình|chúng\s*tôi|em|tôi|ai\s*cinema)\s+(sẽ|đã|có\s*thể|xin)\s+(hoàn|tặng|cộng|đổi|bù)/i,
-    /(hoàn|tặng|cộng|bù)\s+(lại\s+)?(tiền|coin|\d+\s*coin)[^.]{0,30}\s+cho\s+bạn/i,
+    /(hoàn|tặng|cộng|bù)\s+(lại\s+)?(tiền|coin|xu|\d+\s*(?:coin|xu))\b[^.]{0,30}\s+cho\s+bạn/i,
     /đổi\s*gói\s+(miễn\s*phí\s+)?cho\s+bạn/i,
     /miễn\s*phí\s*vĩnh\s*viễn/i,
   ];

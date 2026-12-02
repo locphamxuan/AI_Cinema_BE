@@ -74,7 +74,7 @@ describe('Content review, AI label and compliance (e2e)', () => {
 
     const sheet = await reviewer.post<Sheet>(
       path,
-      { decision: 'CHANGES_REQUESTED', comments: 'Phút 0:30 mặt nhân vật bị méo, nhờ studio làm lại.' },
+      { decision: 'CHANGES_REQUESTED', comments: 'Phút 0:30 mặt nhân vật bị méo, nhờ hãng phim làm lại.' },
       200,
     );
     expect(sheet.episode.status).toBe('CHANGES_REQUESTED');

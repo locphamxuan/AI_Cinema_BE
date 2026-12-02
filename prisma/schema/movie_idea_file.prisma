@@ -1,7 +1,8 @@
-/// What an attached file is for: the idea for the studio, or the viewer-facing synopsis.
+/// What an attached file is for: the idea for the studio, the viewer-facing synopsis, or an episode's script.
 enum IdeaFilePurpose {
     IDEA
     SYNOPSIS
+    SCRIPT
 }
 
 /// Idea files the Reviewer uploads (BR-12); a re-upload adds a version, never overwrites.
@@ -10,6 +11,8 @@ model MovieIdeaFile {
     projectId      String   @map("project_id") @db.Uuid
     fileName     String   @map("file_name") @db.VarChar(255)
     purpose      IdeaFilePurpose @default(IDEA)
+    /// The episode a SCRIPT file belongs to; null for idea and synopsis files.
+    episodeId    String?  @map("episode_id") @db.Uuid
     version      Int
     storageKey   String   @map("storage_key") @db.VarChar(500)
     mimeType     String   @map("mime_type") @db.VarChar(100)
@@ -19,7 +22,9 @@ model MovieIdeaFile {
 
     project      MovieProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
     uploadedBy User  @relation(fields: [uploadedById], references: [id], onDelete: Restrict)
+    episode    Episode? @relation(fields: [episodeId], references: [id], onDelete: Cascade)
 
     @@unique([projectId, fileName, version])
+    @@index([episodeId])
     @@map("movie_idea_files")
 }

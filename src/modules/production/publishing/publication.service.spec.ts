@@ -52,7 +52,13 @@ describe('PublicationService', () => {
       update: jest.fn(),
       updateMany: jest.fn(),
     },
-    episode: { findUniqueOrThrow: jest.fn(), update: jest.fn(), updateMany: jest.fn() },
+    episode: { findUniqueOrThrow: jest.fn(), update: jest.fn(), updateMany: jest.fn(), count: jest.fn() },
+    movieProject: { updateMany: jest.fn() },
+    user: { findMany: jest.fn() },
+    watchProgress: { findMany: jest.fn() },
+    episodeAccess: { findMany: jest.fn() },
+    movieLike: { findMany: jest.fn() },
+    savedMovie: { findMany: jest.fn() },
     aiContentLabel: { count: jest.fn() },
     complianceCheck: { count: jest.fn() },
   };
@@ -91,6 +97,12 @@ describe('PublicationService', () => {
     db.publication.findMany.mockResolvedValue([]);
     db.episode.updateMany.mockResolvedValue({ count: 1 });
     db.episode.findUniqueOrThrow.mockResolvedValue(episode());
+    // The film keeps other watchable episodes and other episodes in work unless a test says otherwise.
+    db.episode.count.mockResolvedValue(2);
+    db.movieProject.updateMany.mockResolvedValue({ count: 0 });
+    db.user.findMany.mockResolvedValue([]);
+    for (const rows of [db.watchProgress, db.episodeAccess, db.movieLike, db.savedMovie])
+      rows.findMany.mockResolvedValue([]);
     settings.get.mockResolvedValue({ refundOnRemoval: true });
     revisions.sendBack.mockResolvedValue('mail-1');
   });
@@ -112,7 +124,6 @@ describe('PublicationService', () => {
         'the Final Film confirmation of the Reviewer',
         'a Coin price (BR-29)',
         'the movie synopsis',
-        'the movie age rating',
       ]);
       expect(db.aiContentLabel.count).not.toHaveBeenCalled();
     });

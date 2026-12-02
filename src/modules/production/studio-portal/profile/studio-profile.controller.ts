@@ -22,7 +22,7 @@ export class StudioProfileController {
   }
 
   @Put()
-  @ApiOperation({ summary: 'Fill in or correct the legal profile of this studio (Bên B of its contracts)' })
+  @ApiOperation({ summary: 'Fill in or correct the legal profile of this hãng phim (Bên B of its contracts)' })
   update(@Body() dto: UpdateStudioLegalProfileRequestDto, @CurrentUser() user: AuthenticatedUser) {
     return this.profiles.update(user, dto);
   }

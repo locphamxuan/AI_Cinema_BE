@@ -106,7 +106,7 @@ describe('NotificationService', () => {
   it('reaches the Admins even with no other recipient, and leaves other notifications alone', async () => {
     prisma.user.findMany.mockResolvedValue([{ id: 'admin-1' }]);
     await service.notify([], { type: NOTIFICATION_TYPE.EPISODE_OVERDUE, title: 'Tập trễ hạn' });
-    await service.notify(['m1'], { type: NOTIFICATION_TYPE.COIN_SPENT, title: 'Trừ Coin' });
+    await service.notify(['m1'], { type: NOTIFICATION_TYPE.COIN_SPENT, title: 'Trừ Xu' });
     const calls = prisma.notification.createMany.mock.calls as [{ data: { userId: string }[] }][];
     expect(calls[0][0].data.map((row) => row.userId)).toEqual(['admin-1']);
     expect(calls[1][0].data.map((row) => row.userId)).toEqual(['m1']);

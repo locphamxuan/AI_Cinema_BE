@@ -55,7 +55,7 @@ describe('Studio catalog (e2e)', () => {
   });
 
   it('lists active studios on request and deletes only a studio nobody used', async () => {
-    const unused = await admin.post<Studio>('/studios', { name: 'Studio chưa dùng', email: `u-${email}` });
+    const unused = await admin.post<Studio>('/studios', { name: 'Hãng phim chưa dùng', email: `u-${email}` });
     await admin.patch(`/studios/${unused.id}`, { isActive: false });
     const active = await reviewer.get<Studio[]>('/studios?active=true');
     const inactive = await reviewer.get<Studio[]>('/studios?active=false');

@@ -98,6 +98,8 @@ describe('DailyRewardService.checkIn', () => {
     wallets.walletOf.mockResolvedValue({ id: 'w1' });
     prisma.dailyCheckIn.findUnique.mockResolvedValue(null);
     prisma.rewardRule.findFirst.mockResolvedValue(rule);
+    // A seven-day ladder unless a test says otherwise.
+    prisma.rewardRule.findMany.mockResolvedValue([1, 2, 3, 4, 5, 6, 7].map((streakDay) => ({ streakDay })));
     coins.credit.mockResolvedValue(movement);
     tx.dailyCheckIn.create.mockImplementation(({ data }: { data: Record<string, unknown> }) => ({
       id: 'ci-1',

@@ -38,8 +38,6 @@ model StudioHandoff {
     statusNote          String?               @map("status_note") @db.Text
     /// When the studio accepted or declined.
     respondedAt         DateTime?             @map("responded_at") @db.Timestamptz(6)
-    /// Required when the studio declines.
-    declineReason       String?               @map("decline_reason") @db.Text
     createdById        String                @map("created_by_id") @db.Uuid
     createdAt           DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
     updatedAt           DateTime              @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -53,7 +51,6 @@ model StudioHandoff {
     materials       StudioHandoffMaterial[]
     milestoneEvents StudioMilestoneEvent[]
     deliveries      MediaAsset[]
-    costRequests    ProductionCostRequest[]
     contracts       Contract[]
 
     @@index([projectId, createdAt])

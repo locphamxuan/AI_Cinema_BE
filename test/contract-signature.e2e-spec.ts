@@ -121,7 +121,7 @@ describe('Contract signing by signature image (e2e)', () => {
     // Another Content Manager does not see the project at all.
     await creator.get(`/contracts/${contractId}/documents/FINAL/content`, 404);
 
-    const stranger = await studioAccount(manager, (await newStudio(manager, 'Studio lạ')).id);
+    const stranger = await studioAccount(manager, (await newStudio(manager, 'Hãng phim lạ')).id);
     await stranger.get(`/studio-portal/contracts/${contractId}/documents/FINAL/content`, 404);
     await stranger.get(`/contracts/${contractId}/documents/FINAL/content`, 403);
   });

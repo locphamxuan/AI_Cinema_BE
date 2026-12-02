@@ -40,7 +40,6 @@ export async function loadCandidates(prisma: PrismaService): Promise<CandidateMo
       genres: { select: { genre: { select: { name: true } } } },
       episodes: {
         select: {
-          isFreeForGuest: true,
           isFreeForMember: true,
           status: true,
           revisionStartedAt: true,
@@ -62,7 +61,7 @@ export async function loadCandidates(prisma: PrismaService): Promise<CandidateMo
         asset?.ingestStatus === 'READY' &&
         asset?.isSelfHosted === true &&
         asset?.streamUrl != null &&
-        (episode.isFreeForGuest || episode.isFreeForMember)
+        episode.isFreeForMember
       );
     });
     const { ...rest } = movie;

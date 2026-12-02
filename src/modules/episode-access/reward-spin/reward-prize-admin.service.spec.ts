@@ -125,9 +125,9 @@ describe('RewardPrizeAdminService', () => {
     tx.rewardPrize.findUnique.mockResolvedValue(prize);
     othersOn(1);
 
-    await service.update('p1', 'admin-1', { name: '50 Coin thưởng' });
+    await service.update('p1', 'admin-1', { name: '50 Xu thưởng' });
 
-    expect(tx.rewardPrize.update).toHaveBeenCalledWith({ where: { id: 'p1' }, data: { name: '50 Coin thưởng' } });
+    expect(tx.rewardPrize.update).toHaveBeenCalledWith({ where: { id: 'p1' }, data: { name: '50 Xu thưởng' } });
     expect(auditLog.record).toHaveBeenCalledWith(
       expect.objectContaining({ action: CONTENT_EVENT.REWARD_PRIZE_UPDATED }),
       tx,

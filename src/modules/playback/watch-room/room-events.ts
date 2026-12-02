@@ -13,6 +13,7 @@ export const ROOM_EVENT = {
   // Shared screen (13/11/2026): chat, the Host's quality, and the catch-up snapshot.
   CHAT: 'ROOM_CHAT',
   QUALITY: 'ROOM_QUALITY',
+  RATE: 'ROOM_RATE',
   SCREEN_STATE: 'ROOM_SCREEN_STATE',
   // Server → clients
   JOINED: 'ROOM_JOINED',
@@ -37,6 +38,7 @@ export const ROOM_EVENT = {
   CHAT_MESSAGE: 'ROOM_CHAT_MESSAGE',
   CHAT_REJECTED: 'ROOM_CHAT_REJECTED',
   QUALITY_CHANGED: 'ROOM_QUALITY_CHANGED',
+  RATE_CHANGED: 'ROOM_RATE_CHANGED',
   SCREEN: 'ROOM_SCREEN',
   ERROR: 'ROOM_ERROR',
 } as const;

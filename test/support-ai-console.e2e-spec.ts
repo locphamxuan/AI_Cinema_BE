@@ -116,7 +116,7 @@ describe('AI answer log and feedback', () => {
     const conversation = await member.post<Row & { id: string }>('/support/conversations');
     const turn = await member.post<Row & { aiMessage: { id: string }; memberMessage: { id: string } }>(
       `/support/conversations/${conversation.id}/messages`,
-      { content: 'Làm sao để nạp Coin?', clientMessageId: `${RUN}-1` },
+      { content: 'Làm sao để nạp Xu?', clientMessageId: `${RUN}-1` },
       200,
     );
     const answerId = turn.aiMessage.id;
@@ -125,13 +125,13 @@ describe('AI answer log and feedback', () => {
       `/admin/support/ai/answers?filter.conversationId=$eq:${conversation.id}`,
     );
     const row = log.data.find((answer) => answer.id === answerId)!;
-    expect(row.question).toBe('Làm sao để nạp Coin?');
+    expect(row.question).toBe('Làm sao để nạp Xu?');
     expect(row.feedback).toBeNull();
     expect(row.conversation.member.email).toBe(MEMBER_EMAIL);
 
     const rated = await admin.post<Row & { aiFeedback: string; aiFeedbackNote: string }>(
       `/admin/support/ai/answers/${answerId}/feedback`,
-      { rating: 'NOT_HELPFUL', note: 'Thiếu bài hướng dẫn nạp Coin qua VNPay' },
+      { rating: 'NOT_HELPFUL', note: 'Thiếu bài hướng dẫn nạp Xu qua VNPay' },
       200,
     );
     expect(rated.aiFeedback).toBe('NOT_HELPFUL');

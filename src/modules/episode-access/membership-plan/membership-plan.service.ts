@@ -65,7 +65,7 @@ export class MembershipPlanService {
     private readonly auditLog: AuditLogService,
   ) {}
 
-  /** The plans on sale, free plan first order; a Guest sees the same list as a Member. */
+  /** The plans currently on sale, with the free plan first. */
   listPublic() {
     return this.prisma.membershipPlan
       .findMany({

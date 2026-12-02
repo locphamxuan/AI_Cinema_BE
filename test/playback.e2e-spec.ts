@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import type { App } from 'supertest/types';
@@ -27,16 +26,6 @@ describe('Playback viewing experience (e2e)', () => {
   let project: ProjectDetail;
 
   const episodeId = (i: number) => episodesOf(project)[i].id;
-  const guestKey = randomUUID();
-
-  /** A Guest: no token, only X-Guest-Key. */
-  const guest = async <T>(method: 'get' | 'post' | 'patch', path: string, body?: object, status = 200): Promise<T> => {
-    const res = await request(app.getHttpServer())[method](`/api${path}`).set('X-Guest-Key', guestKey).send(body);
-    if (res.status !== status)
-      throw new Error(`${method.toUpperCase()} ${path} -> ${res.status}: ${JSON.stringify(res.body)}`);
-    return res.body as T;
-  };
-
   beforeAll(async () => {
     app = await bootApp();
     [reviewer, creator, member] = await Promise.all([
@@ -52,45 +41,26 @@ describe('Playback viewing experience (e2e)', () => {
     // The release gate asks for both before an episode goes out (BR-19).
     await reviewer.patch(`/projects/${project.id}`, {
       synopsis: 'Một nhóm bạn đi tìm tín hiệu lạ phát ra từ trạm vũ trụ bỏ hoang.',
-      ageRating: 'T16',
     });
     for (let i = 0; i < 3; i += 1) {
       await compliantEpisode(reviewer, creator, episodeId(i));
       // The Admin frees the first two episodes for everyone; the third stays paid (BR-03).
-      await priceEpisode(reviewer, episodeId(i), 10, { isFreeForGuest: i < 2 });
+      await priceEpisode(reviewer, episodeId(i), 10, i < 2 ? { isFreeForMember: true } : undefined);
       await release(reviewer, `/episodes/${episodeId(i)}/publications`, {});
     }
   }, 120000);
 
   afterAll(() => app.close());
 
-  it('guest plays a free starter episode end to end: access, session, heartbeat, stop', async () => {
-    const access = await guest<{ accessGranted: boolean; source: string }>('get', `/episodes/${episodeId(0)}/access`);
-    expect(access).toMatchObject({ accessGranted: true, source: 'FREE_STARTER' });
-
-    const session = await guest<SessionView>('post', '/playback/sessions', { episodeId: episodeId(0) }, 201);
-    expect(session).toMatchObject({ episodeId: episodeId(0), status: 'ACTIVE', startPositionSeconds: 0 });
-    expect(session.stream.masterUrl).toContain('/media/');
-    expect(session.aiLabel).toMatchObject({ type: 'AI_GENERATED' });
-
-    const beating = await guest<SessionView & { positionSeconds: number }>(
-      'patch',
-      `/playback/sessions/${session.sessionId}/heartbeat`,
-      { positionSeconds: 30, watchedSeconds: 12 },
-    );
-    expect(beating).toMatchObject({ positionSeconds: 30 });
-
-    const stopped = await guest<{ status: string; positionSeconds: number }>(
-      'post',
-      `/playback/sessions/${session.sessionId}/stop`,
-      { positionSeconds: 40 },
-      201,
-    );
-    expect(stopped).toMatchObject({ status: 'ENDED', positionSeconds: 40 });
-  });
-
-  it('guest without access is sent back to Main Flow 2', async () => {
-    await guest('post', '/playback/sessions', { episodeId: episodeId(2) }, 403);
+  it('refuses the access check and playback without sign-in (2026-12-01)', async () => {
+    const server = app.getHttpServer();
+    await request(server)
+      .get(`/api/episodes/${episodeId(0)}/access`)
+      .expect(401);
+    await request(server)
+      .post('/api/playback/sessions')
+      .send({ episodeId: episodeId(0) })
+      .expect(401);
   });
 
   it('member switches episodes mid-way on one device, sees it registered and frees a stream elsewhere (MF-4)', async () => {

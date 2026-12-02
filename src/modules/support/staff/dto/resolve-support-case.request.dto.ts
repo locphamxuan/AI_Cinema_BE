@@ -3,7 +3,7 @@ import { IsOptional, IsString, MaxLength } from 'class-validator';
 import { BlankAsNull } from 'src/common/validation/trim';
 
 export class ResolveSupportCaseRequestDto {
-  @ApiPropertyOptional({ example: 'Đã hoàn Coin và xác nhận với thành viên.' })
+  @ApiPropertyOptional({ example: 'Đã hoàn Xu và xác nhận với thành viên.' })
   @BlankAsNull()
   @IsOptional()
   @IsString()

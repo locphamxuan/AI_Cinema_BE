@@ -47,6 +47,7 @@ describe('Movie projects (e2e)', () => {
 
   const newProject = (episodes: object[]) => ({
     title: 'Căn Hộ Số 13',
+    projectType: 'MULTI_SEASON',
     ideaDescription: 'Phim kinh dị tâm lý về một căn hộ không ai dám thuê.',
     genreIds: [genreId],
     seasons: [
@@ -87,11 +88,10 @@ describe('Movie projects (e2e)', () => {
         genreNames: [name],
         synopsis: 'Tóm tắt cho người xem.',
         releaseYear: 2026,
-        ageRating: 'T16',
       },
     );
     expect(project.genres.map((g) => g.name)).toContain(name);
-    expect(project).toMatchObject({ synopsis: 'Tóm tắt cho người xem.', releaseYear: 2026, ageRating: 'T16' });
+    expect(project).toMatchObject({ synopsis: 'Tóm tắt cho người xem.', releaseYear: 2026 });
     const listed = await reviewer.get<{ data: Row[] }>(`/genres?search=${encodeURIComponent(name)}`);
     expect(listed.data).toHaveLength(1);
   });
@@ -156,15 +156,6 @@ describe('Movie projects (e2e)', () => {
     });
   });
 
-  it('lets the Admin and the Content Manager leave notes on the project', async () => {
-    await admin.post(`/projects/${projectId}/notes`, { message: 'Giữ không khí u tối, kết mở.' });
-    const notes = await reviewer.post<{ message: string; author: { id: string } }[]>(`/projects/${projectId}/notes`, {
-      message: 'Đồng ý, kịch bản sẽ theo hướng đó.',
-    });
-    expect(notes.map((n) => n.author.id)).toEqual([admin.id, reviewer.id]);
-    await otherReviewer.post(`/projects/${projectId}/notes`, { message: 'Xin chào' }, 404);
-  });
-
   it('versions idea files and checks their content, not their name', async () => {
     const file = { field: 'file', name: 'kich-ban.pdf', content: PDF };
     const first = await reviewer.upload<{ version: number }>(`/projects/${projectId}/idea-files`, file);
@@ -225,9 +216,9 @@ describe('Movie projects (e2e)', () => {
 
   it('cancels a project with a reason, once (BR-39)', async () => {
     const admin = await reviewer.signInAs('admin@aicinema.com');
-    await creator.post(`/projects/${projectId}/cancel`, { reason: 'Studio không nhận dự án.' }, 404);
+    await creator.post(`/projects/${projectId}/cancel`, { reason: 'Hãng phim không nhận dự án.' }, 404);
     await admin.post(`/projects/${projectId}/cancel`, { reason: '' }, 400);
-    await admin.post(`/projects/${projectId}/cancel`, { reason: 'Studio không nhận dự án.' }, 204);
+    await admin.post(`/projects/${projectId}/cancel`, { reason: 'Hãng phim không nhận dự án.' }, 204);
     await admin.post(`/projects/${projectId}/cancel`, { reason: 'Again please.' }, 409);
     expect((await reviewer.get<Project>(`/projects/${projectId}`)).status).toBe('CANCELLED');
   });

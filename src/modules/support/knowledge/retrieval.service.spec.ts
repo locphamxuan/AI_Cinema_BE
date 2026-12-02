@@ -100,9 +100,9 @@ describe('RetrievalService.retrieve — topK / minScore / dedupe (vector path)',
   it('embeds the query, runs vector search once and keeps the topK hits above minScore', async () => {
     const { service, prisma, embeddings } = vectorSetup();
 
-    const result = await service.retrieve('Số dư Coin', { topK: 3 });
+    const result = await service.retrieve('Số dư Xu', { topK: 3 });
 
-    expect(embeddings.embed).toHaveBeenCalledWith(['Số dư Coin']);
+    expect(embeddings.embed).toHaveBeenCalledWith(['Số dư Xu']);
     expect(prisma.$queryRaw).toHaveBeenCalledTimes(1);
     expect(result).toHaveLength(3);
     expect(result[0]).toMatchObject({ articleId: 'a', chunkIndex: 0, score: 0.95 });
@@ -113,7 +113,7 @@ describe('RetrievalService.retrieve — topK / minScore / dedupe (vector path)',
     const { service, prisma } = vectorSetup();
     prisma.$queryRaw.mockResolvedValue([vectorRow('a', 0, 0.35), vectorRow('a', 1, 0.3499), vectorRow('b', 0, 0.9)]);
 
-    const result = await service.retrieve('Số dư Coin', { topK: 10 });
+    const result = await service.retrieve('Số dư Xu', { topK: 10 });
 
     expect(result.map((row) => row.score)).toEqual([0.9, 0.35]);
   });
@@ -127,7 +127,7 @@ describe('RetrievalService.retrieve — topK / minScore / dedupe (vector path)',
       vectorRow('a', 3, 0.8),
     ]);
 
-    const result = await service.retrieve('Số dư Coin');
+    const result = await service.retrieve('Số dư Xu');
 
     expect(result).toHaveLength(1);
     expect(result[0].score).toBe(0.8);
@@ -143,7 +143,7 @@ describe('RetrievalService.retrieve — topK / minScore / dedupe (vector path)',
       vectorRow('b', 0, 0.7),
     ]);
 
-    const result = await service.retrieve('Số dư Coin', { topK: 10 });
+    const result = await service.retrieve('Số dư Xu', { topK: 10 });
 
     expect(result).toHaveLength(3);
     expect(result.filter((row) => row.articleId === 'a')).toHaveLength(2);
@@ -154,7 +154,7 @@ describe('RetrievalService.retrieve — topK / minScore / dedupe (vector path)',
     const { service, prisma } = vectorSetup();
     prisma.$queryRaw.mockResolvedValue([vectorRow('a', 0, 0.9), vectorRow('a', 1, 0.8), vectorRow('b', 0, 0.7)]);
 
-    const result = await service.retrieve('Số dư Coin', { topK: 10, maxPerArticle: 1 });
+    const result = await service.retrieve('Số dư Xu', { topK: 10, maxPerArticle: 1 });
 
     expect(result.filter((row) => row.articleId === 'a')).toHaveLength(1);
     expect(result).toHaveLength(2);
@@ -171,7 +171,7 @@ describe('RetrievalService.retrieve — published / locale / audience filters', 
     const { service, prisma } = buildService(embeddings);
     prisma.$queryRaw.mockResolvedValue([]);
 
-    await service.retrieve('Số dư Coin', { audience: SupportAudience.MEMBER, locale: 'vi' });
+    await service.retrieve('Số dư Xu', { audience: SupportAudience.MEMBER, locale: 'vi' });
 
     const queryCall = prisma.$queryRaw.mock.calls[0] as [TemplateStringsArray] | undefined;
 
@@ -199,7 +199,7 @@ describe('RetrievalService.retrieve — published / locale / audience filters', 
     const { service, prisma } = buildService(embeddings);
     prisma.$queryRaw.mockResolvedValue([]);
 
-    await service.retrieve('Số dư Coin', { audience: SupportAudience.STAFF });
+    await service.retrieve('Số dư Xu', { audience: SupportAudience.STAFF });
 
     const queryCall = prisma.$queryRaw.mock.calls[0] as [TemplateStringsArray] | undefined;
 
@@ -249,11 +249,11 @@ describe('RetrievalService.retrieve — keyword fallback', () => {
   it('uses keyword search when no embedding client is configured', async () => {
     const { service, prisma } = buildService(null);
     prisma.supportKnowledgeChunk.findMany.mockResolvedValue([
-      textRow('a', 0, 'Số dư Coin của tôi là bao nhiêu'),
+      textRow('a', 0, 'Số dư Xu của tôi là bao nhiêu'),
       textRow('b', 0, 'Không liên quan, nhưng vẫn trả'),
     ]);
 
-    const result = await service.retrieve('Số dư Coin', { topK: 5 });
+    const result = await service.retrieve('Số dư Xu', { topK: 5 });
 
     expect(prisma.supportKnowledgeChunk.findMany).toHaveBeenCalledTimes(1);
     expect(prisma.$queryRaw).not.toHaveBeenCalled();
@@ -270,7 +270,7 @@ describe('RetrievalService.retrieve — keyword fallback', () => {
     const { service, prisma } = buildService(embeddings);
     prisma.supportKnowledgeChunk.findMany.mockResolvedValue([]);
 
-    await service.retrieve('Số dư Coin');
+    await service.retrieve('Số dư Xu');
 
     expect(prisma.$queryRaw).not.toHaveBeenCalled();
     expect(prisma.supportKnowledgeChunk.findMany).toHaveBeenCalledTimes(1);
@@ -285,7 +285,7 @@ describe('RetrievalService.retrieve — keyword fallback', () => {
     const { service, prisma } = buildService(embeddings);
     prisma.supportKnowledgeChunk.findMany.mockResolvedValue([]);
 
-    await service.retrieve('Số dư Coin');
+    await service.retrieve('Số dư Xu');
 
     expect(prisma.$queryRaw).not.toHaveBeenCalled();
     expect(prisma.supportKnowledgeChunk.findMany).toHaveBeenCalledTimes(1);
@@ -294,10 +294,10 @@ describe('RetrievalService.retrieve — keyword fallback', () => {
   it('clips keyword hits at topK', async () => {
     const { service, prisma } = buildService(null);
     prisma.supportKnowledgeChunk.findMany.mockResolvedValue(
-      Array.from({ length: 10 }, (_, index) => textRow(`a-${index}`, 0, 'Số dư Coin')),
+      Array.from({ length: 10 }, (_, index) => textRow(`a-${index}`, 0, 'Số dư Xu')),
     );
 
-    const result = await service.retrieve('Số dư Coin', { topK: 3 });
+    const result = await service.retrieve('Số dư Xu', { topK: 3 });
 
     expect(result).toHaveLength(3);
   });
@@ -307,14 +307,14 @@ describe('RetrievalService.preview', () => {
   it('groups chunks per article with the admin-friendly limits', async () => {
     const { service, prisma } = buildService(null);
     prisma.supportKnowledgeChunk.findMany.mockResolvedValue([
-      textRow('a', 0, 'Số dư Coin là bao nhiêu'),
-      textRow('a', 1, 'Số dư Coin là bao nhiêu'),
-      textRow('a', 2, 'Số dư Coin là bao nhiêu'),
-      textRow('a', 3, 'Số dư Coin là bao nhiêu'),
-      textRow('b', 0, 'Số dư Coin là bao nhiêu'),
+      textRow('a', 0, 'Số dư Xu là bao nhiêu'),
+      textRow('a', 1, 'Số dư Xu là bao nhiêu'),
+      textRow('a', 2, 'Số dư Xu là bao nhiêu'),
+      textRow('a', 3, 'Số dư Xu là bao nhiêu'),
+      textRow('b', 0, 'Số dư Xu là bao nhiêu'),
     ]);
 
-    const preview = await service.preview('Số dư Coin', {});
+    const preview = await service.preview('Số dư Xu', {});
 
     expect(preview.totalFound).toBe(4); // 3 chunks of a (maxPerArticle) + 1 of b
     expect(preview.articles).toHaveLength(2);

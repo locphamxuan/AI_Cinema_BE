@@ -12,7 +12,7 @@ const AUTHOR = { userId: 'u1', fullName: 'An' };
 
 describe('RoomSharedScreen', () => {
   it('starts every room on auto quality and an empty chat', () => {
-    expect(new RoomSharedScreen().snapshot('r1')).toEqual({ quality: 'auto', chat: [] });
+    expect(new RoomSharedScreen().snapshot('r1')).toEqual({ quality: 'auto', rate: 1, chat: [] });
   });
 
   it('stores trimmed chat lines and refuses empty or too long ones', () => {
@@ -50,6 +50,14 @@ describe('RoomSharedScreen', () => {
     expect(screen.setQuality('r1', 'https://evil')).toBeNull();
     expect(screen.setQuality('r1', 7)).toBeNull();
     expect(screen.snapshot('r1').quality).toBe('auto');
+  });
+
+  it('accepts only a speed the players offer as the room speed', () => {
+    const screen = new RoomSharedScreen();
+    expect(screen.setRate('r1', 1.5)).toBe(1.5);
+    expect(screen.setRate('r1', 3)).toBeNull();
+    expect(screen.setRate('r1', '2')).toBeNull();
+    expect(screen.snapshot('r1').rate).toBe(1.5);
   });
 
   it('forgets rooms idle past the TTL and on demand', () => {

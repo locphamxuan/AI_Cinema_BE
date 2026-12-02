@@ -82,7 +82,7 @@ describe('default permission matrix', () => {
       expect(DEFAULT_ROLE_PERMISSIONS.ADMIN).not.toContain(key);
     }
     expect(DEFAULT_ROLE_PERMISSIONS.ADMIN).toEqual(
-      expect.arrayContaining([PERMISSION.PROJECT_OVERSEE, PERMISSION.PROJECT_READ_ALL]),
+      expect.arrayContaining([PERMISSION.PROJECT_OVERSEE, PERMISSION.PROJECT_READ_ALL, PERMISSION.MOVIE_DELETE]),
     );
     expect(DEFAULT_ROLE_PERMISSIONS.STUDIO).toEqual([PERMISSION.STUDIO_PORTAL]);
   });

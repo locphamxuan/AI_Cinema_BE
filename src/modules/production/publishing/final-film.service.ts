@@ -64,8 +64,8 @@ export class FinalFilmService {
         [episode.project.managerId],
         {
           type: NOTIFICATION_TYPE.FINAL_FILM_REJECTED,
-          title: `Admin yêu cầu sửa Phim Final tập ${episode.episodeNumber} của "${episode.movie.title}"`,
-          body: `Trao đổi với Studio để sửa phim: ${note}`,
+          title: `Phim bản cuối tập ${episode.episodeNumber} của "${episode.movie.title}" cần sửa lại`,
+          body: `Trao đổi với Hãng phim để sửa phim: ${note}`,
           link: `/projects/${episode.movieId}/episodes/${episode.id}`,
           payload: { projectId: episode.movieId, episodeId },
         },

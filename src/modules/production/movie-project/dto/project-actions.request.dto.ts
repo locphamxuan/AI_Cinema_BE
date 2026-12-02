@@ -3,7 +3,7 @@ import { IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength } f
 import { IfSent } from 'src/common/validation/if-sent';
 import { Trim } from 'src/common/validation/trim';
 import { IsCalendarDay } from './calendar-day';
-import { MAX_TARGET_DURATION_SECONDS } from './create-movie-project.request.dto';
+import { MAX_TARGET_DURATION_SECONDS, SCRIPT_MAX_LENGTH } from './create-movie-project.request.dto';
 
 export class ReasonRequestDto {
   @ApiProperty({ example: 'The studio closed down and no replacement fits the budget.' })
@@ -30,12 +30,12 @@ export class UpdateEpisodeRequestDto {
   @MaxLength(255)
   title?: string;
 
-  @ApiPropertyOptional({ nullable: true })
+  @ApiPropertyOptional({ nullable: true, description: 'The episode script, for the studio only (2026-12-01).' })
   @Trim()
   @IsString()
-  @MaxLength(5000)
+  @MaxLength(SCRIPT_MAX_LENGTH)
   @IsOptional()
-  synopsis?: string | null;
+  script?: string | null;
 
   @ApiPropertyOptional({ description: 'Can change until the episode is approved (BR-31).' })
   @IfSent()
