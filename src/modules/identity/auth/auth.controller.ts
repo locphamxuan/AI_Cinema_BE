@@ -1,4 +1,5 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, HttpStatus, Patch, Post } from '@nestjs/common';
+import { isUUID } from 'class-validator';
 import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import type { AuthenticatedUser } from 'src/common/auth/authenticated-user';
@@ -35,8 +36,8 @@ export class AuthController {
   @Post('register')
   @ApiOperation({ summary: 'Create a member account (18+, BR-54) and sign it in' })
   @ApiOkResponse({ type: AuthSessionDto })
-  register(@Body() dto: RegisterRequestDto) {
-    return this.authService.register(dto);
+  register(@Body() dto: RegisterRequestDto, @Headers('x-device-id') device?: string) {
+    return this.authService.register(dto, deviceKeyOf(device));
   }
 
   @Public()
@@ -44,8 +45,8 @@ export class AuthController {
   @Post('login')
   @HttpCode(HttpStatus.OK)
   @ApiOkResponse({ type: AuthSessionDto })
-  login(@Body() dto: LoginRequestDto) {
-    return this.authService.login(dto);
+  login(@Body() dto: LoginRequestDto, @Headers('x-device-id') device?: string) {
+    return this.authService.login(dto, deviceKeyOf(device));
   }
 
   @Public()
@@ -54,8 +55,8 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Sign in or sign up with a Google ID token' })
   @ApiOkResponse({ type: AuthSessionDto })
-  google(@Body() dto: GoogleLoginRequestDto) {
-    return this.authService.googleLogin(dto);
+  google(@Body() dto: GoogleLoginRequestDto, @Headers('x-device-id') device?: string) {
+    return this.authService.googleLogin(dto, deviceKeyOf(device));
   }
 
   @Public()
@@ -120,4 +121,9 @@ export class AuthController {
   changePassword(@CurrentUser() user: AuthenticatedUser, @Body() dto: ChangeMyPasswordRequestDto) {
     return this.authService.changePassword(user.id, dto);
   }
+}
+
+/** The member's install (X-Device-Id, a UUID v4) a session is opened on; anything else is ignored. */
+function deviceKeyOf(header?: string): string | undefined {
+  return header && isUUID(header, 4) ? header : undefined;
 }

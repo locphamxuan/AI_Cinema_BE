@@ -57,7 +57,7 @@ export class AuthService {
     private readonly passwordReset: PasswordResetService,
   ) {}
 
-  async register(dto: RegisterRequestDto): Promise<AuthSessionDto> {
+  async register(dto: RegisterRequestDto, deviceKey?: string): Promise<AuthSessionDto> {
     const dateOfBirth = new Date(dto.dateOfBirth);
     assertBirthDate(dateOfBirth);
     if (!isAdult(dateOfBirth)) throw new ForbiddenException(ADULTS_ONLY);
@@ -84,10 +84,10 @@ export class AuthService {
       await this.wallets.openForNewAccount(tx, created.id);
       return created;
     });
-    return this.session(user);
+    return this.session(user, deviceKey);
   }
 
-  async login(dto: LoginRequestDto): Promise<AuthSessionDto> {
+  async login(dto: LoginRequestDto, deviceKey?: string): Promise<AuthSessionDto> {
     const found = await this.prisma.user.findUnique({
       where: { email: normalizeEmail(dto.email) },
       select: { ...USER_PROFILE_SELECT, passwordHash: true },
@@ -101,7 +101,7 @@ export class AuthService {
     if (!found.isActive) throw new ForbiddenException('This account has been deactivated');
 
     const { passwordHash: _hash, ...user } = found;
-    return this.session(user);
+    return this.session(user, deviceKey);
   }
 
   /**
@@ -110,13 +110,13 @@ export class AuthService {
    * password (GOOGLE_EMAIL_REGISTERED). Staff accounts sign in with their password. A new account opens only
    * once the member accepted the terms of use, as on email sign-up (GOOGLE_TERMS_REQUIRED otherwise).
    */
-  async googleLogin(dto: GoogleLoginRequestDto): Promise<AuthSessionDto> {
+  async googleLogin(dto: GoogleLoginRequestDto, deviceKey?: string): Promise<AuthSessionDto> {
     const profile = await this.google.verify(dto.idToken);
     const user =
       (await this.prisma.user.findUnique({ where: { googleId: profile.sub }, select: USER_PROFILE_SELECT })) ??
       (await this.resolveGoogleMember(profile, dto.acceptedTerms === true));
     assertGoogleMember(user);
-    return this.session(user);
+    return this.session(user, deviceKey);
   }
 
   async refresh(refreshToken: string): Promise<AuthSessionDto> {
@@ -231,8 +231,8 @@ export class AuthService {
     });
   }
 
-  private async session(user: UserProfile): Promise<AuthSessionDto> {
-    return { ...(await this.tokens.issue(user)), user: await this.withPermissions(user) };
+  private async session(user: UserProfile, deviceKey?: string): Promise<AuthSessionDto> {
+    return { ...(await this.tokens.issue(user, deviceKey)), user: await this.withPermissions(user) };
   }
 
   // The web portal shows each account only the screens and actions its role may use.

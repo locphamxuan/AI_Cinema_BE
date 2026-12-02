@@ -5,11 +5,13 @@ import type { AuditLogService } from 'src/modules/platform/audit-log/audit-log.s
 import type { PlatformSettingService } from 'src/modules/platform/platform-setting/platform-setting.service';
 import type { DeviceEligibilityPort } from '../playback-access/device-eligibility.port';
 import type { PlaybackAccessService } from '../playback-access/playback-access.service';
+import type { NotificationRealtimeGateway } from 'src/modules/platform/notification/notification-realtime.gateway';
 import { DeviceService } from './device.service';
 
 describe('DeviceService (MF-4)', () => {
   const tx = {
     userDevice: { findFirst: jest.fn(), findMany: jest.fn(), delete: jest.fn() },
+    refreshToken: { updateMany: jest.fn(), findMany: jest.fn() },
     streamingSession: { findFirst: jest.fn(), findMany: jest.fn(), updateMany: jest.fn() },
   };
   const prisma = { ...tx, $transaction: jest.fn((work: (db: typeof tx) => Promise<unknown>) => work(tx)) };
@@ -17,15 +19,18 @@ describe('DeviceService (MF-4)', () => {
   const access = { runningPlanOf: jest.fn(), freePlanOf: jest.fn() };
   const audit = { recordMany: jest.fn() };
   const eligibility = { register: jest.fn() };
+  const realtime = { publishDeviceSignedOut: jest.fn() };
   const service = new DeviceService(
     prisma as unknown as PrismaService,
     settings as unknown as PlatformSettingService,
     access as unknown as PlaybackAccessService,
     audit as unknown as AuditLogService,
     eligibility as unknown as DeviceEligibilityPort,
+    realtime as unknown as NotificationRealtimeGateway,
   );
 
   it('registers the phone a member just signed in on against the plan it is on (Free when none runs)', async () => {
+    tx.refreshToken.findMany.mockResolvedValueOnce([{ revokedAt: null, expiresAt: new Date(Date.now() + 60_000) }]);
     access.runningPlanOf.mockResolvedValueOnce(null);
     access.freePlanOf.mockResolvedValueOnce({ code: 'free', features: { maxDevices: 1 } });
     eligibility.register.mockResolvedValueOnce('d-2');
@@ -94,10 +99,17 @@ describe('DeviceService (MF-4)', () => {
   });
 
   it('removes a device after ending what it plays as KICKED', async () => {
-    tx.userDevice.findFirst.mockResolvedValue({ id: 'd-1' });
+    tx.userDevice.findFirst.mockResolvedValue({ id: 'd-1', deviceKey: 'key-b' });
     tx.streamingSession.findMany.mockResolvedValue([live]);
 
     await service.remove('u-1', 'd-1');
+
+    // The removed phone is signed out: its sessions are revoked and its app is told at once.
+    expect(tx.refreshToken.updateMany).toHaveBeenCalledWith({
+      where: { userId: 'u-1', deviceKey: 'key-b', revokedAt: null },
+      data: { revokedAt: expect.any(Date) },
+    });
+    expect(realtime.publishDeviceSignedOut).toHaveBeenCalledWith('u-1', 'key-b');
 
     expect(tx.streamingSession.updateMany).toHaveBeenCalledWith({
       where: { id: { in: ['s-1'] }, status: StreamingSessionStatus.ACTIVE },
@@ -126,5 +138,16 @@ describe('DeviceService (MF-4)', () => {
       where: { id: 's-1', userId: 'u-1', status: StreamingSessionStatus.ACTIVE },
     });
     expect(tx.streamingSession.updateMany).toHaveBeenCalled();
+  });
+
+  it('refuses to register again a phone whose sessions were signed out by a removal', async () => {
+    tx.refreshToken.findMany.mockResolvedValueOnce([
+      { revokedAt: new Date(), expiresAt: new Date(Date.now() + 60_000) },
+    ]);
+    eligibility.register.mockClear();
+    await expect(
+      service.registerThis('u-1', { key: '0f8fad5b-d9cb-469f-a165-70867728950e', platform: 'ANDROID' }),
+    ).rejects.toMatchObject({ response: expect.objectContaining({ details: { reason: 'DEVICE_SIGNED_OUT' } }) });
+    expect(eligibility.register).not.toHaveBeenCalled();
   });
 });

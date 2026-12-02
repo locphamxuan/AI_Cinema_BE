@@ -104,6 +104,8 @@ model RefreshToken {
   /// client and may only be refreshed there, with the scopes it was granted (never at /auth/refresh).
   oauthClientId String?   @map("oauth_client_id") @db.Uuid
   scope         String?   @db.VarChar(500)
+  /// The member's install (X-Device-Id) the session was opened on; removing that device revokes it (MF-4).
+  deviceKey     String?   @map("device_key") @db.VarChar(64)
   createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
 
   user        User           @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -114,4 +116,6 @@ model RefreshToken {
   @@index([userId])
   @@index([oauthClientId])
   @@map("refresh_tokens")
+
+  @@index([userId, deviceKey])
 }

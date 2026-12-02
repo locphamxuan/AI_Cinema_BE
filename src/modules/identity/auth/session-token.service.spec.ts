@@ -45,6 +45,19 @@ describe('SessionTokenService.rotate', () => {
   const tx = { refreshToken: { create: jest.fn(), updateMany: jest.fn() } };
   const runTx = () => prisma.$transaction.mockImplementation((work: (db: typeof tx) => Promise<unknown>) => work(tx));
 
+  it('keeps the install a session was opened on through every refresh, so removing that device signs it out', async () => {
+    prisma.refreshToken.create.mockResolvedValue({ id: 'rt-0' });
+    await service.issue({ id: 'u1', role: 'MEMBER' }, 'key-b');
+    expect(prisma.refreshToken.create).toHaveBeenCalledWith({ data: expect.objectContaining({ deviceKey: 'key-b' }) });
+
+    runTx();
+    tx.refreshToken.create.mockResolvedValue({ id: 'rt-2' });
+    tx.refreshToken.updateMany.mockResolvedValue({ count: 1 });
+    prisma.refreshToken.findUnique.mockResolvedValue(row({ deviceKey: 'key-b' }));
+    await service.rotate('current');
+    expect(tx.refreshToken.create).toHaveBeenCalledWith({ data: expect.objectContaining({ deviceKey: 'key-b' }) });
+  });
+
   it('lets a refresh retried right after a lost answer carry on from the token that replaced it', async () => {
     runTx();
     tx.refreshToken.create.mockResolvedValue({ id: 'rt-3' });
