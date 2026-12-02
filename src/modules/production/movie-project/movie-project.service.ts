@@ -12,7 +12,7 @@ import { ProjectAccessService } from 'src/modules/production/project-access/proj
 import { assertProjectStatus, OPEN_PROJECT_STATUSES } from 'src/modules/production/project-access/project-rules';
 import { revisionSummary } from './revision-summary';
 import { resolveGenreIds } from './genre-resolver';
-import { newEpisodeSchedule, seasonWindow } from './episode-schedule';
+import { deadlineDay, seasonRelease } from './episode-schedule';
 import { StudioService } from 'src/modules/production/studio/studio.service';
 import { ProjectLifecycleService } from './project-lifecycle.service';
 import { studioPosterOf } from 'src/modules/production/studio-portal/poster/studio-poster.view';
@@ -85,11 +85,13 @@ export class MovieProjectService {
   async create(dto: CreateMovieProjectRequestDto, user: AuthenticatedUser) {
     const studio = dto.studioId ? await this.studios.assertUsable(dto.studioId) : null;
     const seasons = (dto.seasons ?? []).map((season) => {
-      const window = seasonWindow(season);
       return {
         season,
-        window,
-        episodes: season.episodes.map((episode) => ({ episode, ...newEpisodeSchedule(episode, window) })),
+        release: seasonRelease(season),
+        episodes: season.episodes.map((episode) => ({
+          episode,
+          deliveryDeadline: deadlineDay(episode.deliveryDeadline),
+        })),
       };
     });
     const projectId = await this.prisma.$transaction(async (tx) => {
@@ -112,17 +114,17 @@ export class MovieProjectService {
         },
       });
       let episodeNumber = 1;
-      for (const [index, { season, window, episodes }] of seasons.entries()) {
+      for (const [index, { season, release, episodes }] of seasons.entries()) {
         const created = await tx.season.create({
           data: {
             movieId: movie.id,
             seasonNumber: index + 1,
             title: season.title,
-            ...window,
+            ...release,
           },
         });
         await tx.episode.createMany({
-          data: episodes.map(({ episode, deliveryDeadline, expectedReleaseDate }) => ({
+          data: episodes.map(({ episode, deliveryDeadline }) => ({
             movieId: movie.id,
             seasonId: created.id,
             episodeNumber: episodeNumber++,
@@ -130,7 +132,6 @@ export class MovieProjectService {
             script: episode.script,
             targetDurationSeconds: episode.targetDurationSeconds,
             deliveryDeadline,
-            expectedReleaseDate,
           })),
         });
       }
