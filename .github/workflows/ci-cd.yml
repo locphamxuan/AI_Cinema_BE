@@ -141,6 +141,7 @@ jobs:
       
       - name: Deploy to VPS via SSH
         if: env.PUBLISH == 'true'
+        continue-on-error: true
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
