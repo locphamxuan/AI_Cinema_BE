@@ -3,7 +3,7 @@ import type { App } from 'supertest/types';
 import { PrismaService } from 'src/infrastructure/prisma/prisma.service';
 import { PublicationService } from 'src/modules/production/publishing/publication.service';
 import { type Actor, bootApp, signIn } from './support/api';
-import { compliantEpisode, priceEpisode, release, unpublish } from './support/media';
+import { compliantEpisode, readyEpisode, release, unpublish } from './support/media';
 import { episodesOf, projectInProduction, type ProjectDetail } from './support/projects';
 
 interface Publication {
@@ -92,6 +92,13 @@ describe('Pricing and publishing (e2e)', () => {
     await release(reviewer, `/episodes/${episodeId(0)}/publications`, { scheduledAt: '2020-01-01T00:00:00Z' }, 400);
   });
 
+  it('releases nothing while another episode of the project is unfinished (03/12/2026)', async () => {
+    type Refusal = { error: { details: { reason: string; episodeNumbers: number[] } } };
+    const refused = await release<Refusal>(reviewer, `/episodes/${episodeId(0)}/publications`, {}, 409);
+    expect(refused.error.details.reason).toBe('PROJECT_NOT_COMPLETE');
+    await readyEpisode(reviewer, creator, episodeId(1), 5);
+  });
+
   it('schedules, reschedules and publishes when the time comes (step 14)', async () => {
     const path = `/episodes/${episodeId(0)}/publications`;
     await release(reviewer, path, { scheduledAt: inHours(1) });
@@ -147,11 +154,10 @@ describe('Pricing and publishing (e2e)', () => {
   });
 
   it('cancels a scheduled release, and completes the project once every episode is out (BR-38)', async () => {
-    await compliantEpisode(reviewer, creator, episodeId(1));
-    await priceEpisode(reviewer, episodeId(1), 5);
     // MF-1 §5–6: the Content Manager publishes only a Final Film it confirmed, and may withdraw the confirmation.
     const path = `/episodes/${episodeId(1)}/publications`;
     await admin.post(path, {}, 403);
+    await reviewer.post(`/episodes/${episodeId(1)}/final-rejection`, { reason: 'Cần xem lại màu.' }, 200);
     const early = await reviewer.post<{ error: { details: string[] } }>(path, {}, 409);
     expect(early.error.details.length).toBeGreaterThan(0);
     await admin.post(`/episodes/${episodeId(1)}/final-confirmation`, {}, 403);

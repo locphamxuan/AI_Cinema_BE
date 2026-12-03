@@ -4,7 +4,7 @@ import { PrismaClient } from '@prisma/client';
 import request from 'supertest';
 import type { App } from 'supertest/types';
 import { type Actor, bootApp, signIn } from './support/api';
-import { compliantEpisode, priceEpisode, release } from './support/media';
+import { readyEpisode, release } from './support/media';
 import { giveMonthlyPlan, registerMember } from './support/members';
 import { episodesOf, projectInProduction, type ProjectDetail } from './support/projects';
 
@@ -41,10 +41,11 @@ describe('Watch party and recommendations (e2e)', () => {
     await reviewer.patch(`/projects/${project.id}`, {
       synopsis: 'Hai người bạn cùng xem lại những thước phim cũ của thành phố.',
     });
+    // Episode 1 is free (no price); episode 2 is paid until the Content Manager frees it for members.
     for (let i = 0; i < 2; i += 1) {
-      await compliantEpisode(reviewer, creator, episodeId(i));
-      // Episode 1 is free (no price); episode 2 is paid until the Content Manager frees it for members.
-      await priceEpisode(reviewer, episodeId(i), 10, i === 0 ? { isFreeForMember: true } : undefined);
+      await readyEpisode(reviewer, creator, episodeId(i), 10, i === 0 ? { isFreeForMember: true } : undefined);
+    }
+    for (let i = 0; i < 2; i += 1) {
       await release(reviewer, `/episodes/${episodeId(i)}/publications`, {});
     }
   }, 120000);

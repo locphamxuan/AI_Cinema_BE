@@ -3,7 +3,7 @@ import type { App } from 'supertest/types';
 import type { ApiErrorBody } from 'src/common/http/api-exception.filter';
 import { PrismaService } from 'src/infrastructure/prisma/prisma.service';
 import { type Actor, bootApp, signIn } from './support/api';
-import { compliantEpisode, deliver, priceEpisode, release, unpublish } from './support/media';
+import { compliantEpisode, readyEpisode, deliver, release, unpublish } from './support/media';
 import { fundWallet, registerMember } from './support/members';
 import { episodesOf, projectInProduction, type ProjectDetail, studioOf } from './support/projects';
 
@@ -39,8 +39,9 @@ describe('Episode taken down to be fixed (BR-56)', () => {
       synopsis: 'Hai chị em đi tìm người cha mất tích trong thành phố tương lai.',
     });
     for (const episode of episodesOf(project)) {
-      await compliantEpisode(reviewer, creator, episode.id);
-      await priceEpisode(reviewer, episode.id, 10);
+      await readyEpisode(reviewer, creator, episode.id, 10);
+    }
+    for (const episode of episodesOf(project)) {
       await release(reviewer, `/episodes/${episode.id}/publications`, {});
     }
   });
