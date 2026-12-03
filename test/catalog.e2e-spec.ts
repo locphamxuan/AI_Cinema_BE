@@ -1,8 +1,9 @@
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import type { App } from 'supertest/types';
+import { PrismaService } from 'src/infrastructure/prisma/prisma.service';
 import { type Actor, bootApp, signIn } from './support/api';
-import { compliantEpisode, priceEpisode, release, unpublish } from './support/media';
+import { readyEpisode, release, unpublish } from './support/media';
 import { episodesOf, projectInProduction, type ProjectDetail } from './support/projects';
 
 interface Card {
@@ -50,11 +51,12 @@ describe('Catalog (e2e)', () => {
       title: `Thành phố không ngủ ${Date.now()}`,
       synopsis: 'Một thám tử AI truy tìm kẻ đánh cắp ký ức.',
     });
+    // The Content Manager frees the first two episodes: no price, free to watch.
     for (let i = 0; i < 4; i += 1) {
-      await compliantEpisode(reviewer, creator, episodeId(i));
-      // The Content Manager frees the first two episodes: no price, free to watch.
-      await priceEpisode(reviewer, episodeId(i), 10 + i, i < 2 ? { isFreeForMember: true } : undefined);
-      // Episodes 1–3 are out, episode 4 is only scheduled.
+      await readyEpisode(reviewer, creator, episodeId(i), 10 + i, i < 2 ? { isFreeForMember: true } : undefined);
+    }
+    // Episodes 1–3 are out, episode 4 is only scheduled.
+    for (let i = 0; i < 4; i += 1) {
       await release(reviewer, `/episodes/${episodeId(i)}/publications`, i < 3 ? {} : { scheduledAt: inHours(24) });
     }
   });
@@ -157,5 +159,16 @@ describe('Catalog (e2e)', () => {
     });
     expect(await asMember<EpisodeView>(`/episodes/${episodeId(1)}`)).toMatchObject({ availability: 'UNDER_REVISION' });
     await asMember(`/episodes/${episodeId(2)}`, 404);
+  });
+  it('lets only the Admin delete a genre, which leaves every released film without it (03/12/2026)', async () => {
+    const genre = await reviewer.post<{ id: string }>('/genres', { name: `Thể loại tạm ${Date.now()}` });
+    await app.get(PrismaService).movieGenre.create({ data: { movieId: listed.id, genreId: genre.id } });
+    expect((await asMember<Card>(`/movies/${listed.id}`)).genres.map((g) => g.id)).toContain(genre.id);
+
+    await reviewer.call('delete', `/genres/${genre.id}`, undefined, 403);
+    const admin = await reviewer.signInAs('admin@aicinema.com');
+    await admin.call('delete', `/genres/${genre.id}`, undefined, 204);
+    await admin.call('delete', `/genres/${genre.id}`, undefined, 404);
+    expect((await asMember<Card>(`/movies/${listed.id}`)).genres.map((g) => g.id)).not.toContain(genre.id);
   });
 });
