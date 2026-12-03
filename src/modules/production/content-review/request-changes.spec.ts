@@ -5,7 +5,7 @@ function setup() {
     episode: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
     contentReview: { create: jest.fn().mockResolvedValue({ id: 'r1' }) },
     studioMilestoneEvent: { create: jest.fn().mockResolvedValue({ id: 'ms1' }) },
-    studioHandoff: { 
+    studioHandoff: {
       findUnique: jest.fn().mockResolvedValue({ id: 'h1', milestoneStatus: 'DELIVERED' }),
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
@@ -15,12 +15,7 @@ function setup() {
     studioAccountIds: jest.fn().mockResolvedValue(['studio-user']),
   };
   const auditLog = { record: jest.fn().mockResolvedValue(undefined) };
-  const service = new ContentReviewService(
-    {} as never,
-    {} as never,
-    auditLog as never,
-    notifications as never,
-  );
+  const service = new ContentReviewService({} as never, {} as never, auditLog as never, notifications as never);
   const asset = {
     id: 'a1',
     version: 2,

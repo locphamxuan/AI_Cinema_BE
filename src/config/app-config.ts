@@ -57,7 +57,6 @@ export interface AppConfig {
     /** MF-2: subscription auto-renew, top-up expiry and reconciliation. */
     subscriptionRenewalSweepMs: number;
     coinTopUpSweepMs: number;
-    emailRedeliverySweepMs: number;
     paymentReconcileSweepMs: number;
     /** MF-5: shares last month's Monthly-plan revenue once the month is over (BR-48). */
     revenueAllocationSweepMs: number;
@@ -222,7 +221,6 @@ export function loadConfig(env: Env = process.env): AppConfig {
       hlsCheckMs: read.int('HLS_CHECK_MS', 6 * 60 * 60_000),
       subscriptionRenewalSweepMs: read.int('SUBSCRIPTION_RENEWAL_SWEEP_MS', 60_000),
       coinTopUpSweepMs: read.int('COIN_TOPUP_SWEEP_MS', 5 * 60_000),
-      emailRedeliverySweepMs: read.int('EMAIL_REDELIVERY_SWEEP_MS', 15 * 60_000),
       paymentReconcileSweepMs: read.int('PAYMENT_RECONCILE_SWEEP_MS', 10 * 60_000),
       revenueAllocationSweepMs: read.int('REVENUE_ALLOCATION_SWEEP_MS', 6 * 60 * 60_000),
       /** MF-3: sessions whose heartbeat timed out are closed and their progress saved. */

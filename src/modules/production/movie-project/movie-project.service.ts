@@ -51,8 +51,7 @@ const PROJECT_DETAIL = {
   studio: true,
   studioHandoffs: {
     orderBy: { createdAt: 'desc' },
-    // The email status tells whether a studio change would cost the old studio's fee (BR-59).
-    include: { createdBy: PERSON, studio: true, emailMessage: { select: { status: true } } },
+    include: { createdBy: PERSON, studio: true },
   },
 } satisfies Prisma.MovieProjectInclude;
 

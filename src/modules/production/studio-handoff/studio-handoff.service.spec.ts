@@ -5,7 +5,6 @@ import type { PrismaService } from 'src/infrastructure/prisma/prisma.service';
 import type { ObjectStorage } from 'src/infrastructure/storage/object-storage';
 import type { AuditLogService } from 'src/modules/platform/audit-log/audit-log.service';
 import { CONTENT_EVENT } from 'src/modules/platform/audit-log/content-events';
-import { EMAIL_TEMPLATE } from 'src/modules/platform/email/email-outbox.service';
 import { NOTIFICATION_TYPE } from 'src/modules/platform/notification/notification-types';
 import type { NotificationService } from 'src/modules/platform/notification/notification.service';
 import type { ContractService } from 'src/modules/production/contract/contract.service';
@@ -19,7 +18,7 @@ const ADMIN = { id: 'admin', role: UserRole.ADMIN };
 const PROJECT = { id: 'p1', status: ProjectStatus.IN_PRODUCTION, managerId: 'rev', movie: { title: 'Phim' } };
 const STUDIO = { id: 'st2', name: 'Lumen' };
 const DTO = { reason: ' Trễ hạn ', offeredFeeVnd: 30_000_000, forfeitedVnd: 5_000_000 };
-const BRIEF = { subject: 'Brief', lines: ['a'], attachments: [], offeredFeeVnd: 30_000_000, briefKey: 'briefs/1.pdf' };
+const BRIEF = { offeredFeeVnd: 30_000_000, briefKey: 'briefs/1.pdf' };
 const OLD = { id: 'h1', offeredFeeVnd: 20_000_000n, milestoneStatus: StudioMilestoneStatus.IN_PROGRESS };
 
 describe('StudioHandoffService', () => {

@@ -47,13 +47,11 @@ describe('ContentReviewService.review: only the version under review is judged',
     };
     const access = { mediaAsset: jest.fn().mockResolvedValue(asset('IN_REVIEW')) };
     const notifications = { notify: jest.fn(), studioAccountIds: jest.fn().mockResolvedValue([]) };
-    const mails = { queue: jest.fn().mockResolvedValue(null), dispatch: jest.fn() };
     const service = new ContentReviewService(
       prisma as never,
       access as never,
       { record: jest.fn() } as never,
       notifications as never,
-      mails as never,
     );
     jest.spyOn(service, 'sheet').mockResolvedValue({} as never);
     return { service, tx, prisma };

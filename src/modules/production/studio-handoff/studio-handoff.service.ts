@@ -5,7 +5,6 @@ import { PrismaService, type PrismaTx } from 'src/infrastructure/prisma/prisma.s
 import { ObjectStorage } from 'src/infrastructure/storage/object-storage';
 import { AuditLogService } from 'src/modules/platform/audit-log/audit-log.service';
 import { CONTENT_EVENT } from 'src/modules/platform/audit-log/content-events';
-import { EMAIL_TEMPLATE } from 'src/modules/platform/email/email-outbox.service';
 import { NOTIFICATION_TYPE } from 'src/modules/platform/notification/notification-types';
 import { NotificationService } from 'src/modules/platform/notification/notification.service';
 import { ProjectAccessService, type TitledProject } from 'src/modules/production/project-access/project-access.service';
@@ -27,7 +26,6 @@ const HISTORY_INCLUDE = {
   studio: { select: { id: true, name: true, email: true } },
   season: { select: { id: true, seasonNumber: true, title: true } },
   createdBy: { select: { id: true, fullName: true } },
-  emailMessage: { select: { status: true, sentAt: true, errorMessage: true } },
   materials: { orderBy: { createdAt: 'asc' } },
   // A studio change waits for its contract: the rounds tell whether the new studio signed yet.
   contracts: { orderBy: { round: 'asc' }, select: { id: true, round: true, status: true, costVnd: true } },
@@ -90,7 +88,7 @@ export class StudioHandoffService {
     });
     const handoff: NewHandoff = { studio, seasonId, brief, reason: dto.reason.trim(), forfeitedVnd };
 
-    const mailId = await this.prisma.$transaction(async (tx) => {
+    await this.prisma.$transaction(async (tx) => {
       // Two studio changes at once would both replace the same hand-off: the second one finds it superseded.
       await this.costs.lock(tx, projectId);
       for (const { id, forfeitedVnd: kept } of forfeited) {
@@ -173,7 +171,6 @@ export class StudioHandoffService {
       handoffId: created.id,
       actorId: user.id,
     });
-    await tx.studioHandoff.update({ where: { id: created.id }, data: { emailMessageId: null } });
     await this.auditLog.record(
       {
         action: CONTENT_EVENT.STUDIO_CHANGED,

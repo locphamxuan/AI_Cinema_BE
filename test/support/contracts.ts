@@ -8,6 +8,7 @@ const file = (content: Buffer = SIGNATURE_PNG, name = 'chu-ky.png') => ({ field:
 
 /** A legal profile that passes every check, as the studio fills it in on Studio Web. */
 export const LEGAL_PROFILE = {
+  phone: '028 3822 1234',
   address: '12 Nguyễn Huệ, Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh',
   taxCode: '0312345678',
   bankAccount: '0123456789',

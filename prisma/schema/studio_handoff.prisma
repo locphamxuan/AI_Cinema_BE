@@ -32,7 +32,6 @@ model StudioHandoff {
     /// Required when the studio is changed.
     changeReason        String?               @map("change_reason") @db.Text
     briefFileKey        String?               @map("brief_file_key") @db.VarChar(500)
-    emailMessageId      String?               @map("email_message_id") @db.Uuid
     milestoneStatus     StudioMilestoneStatus @default(BRIEF_SENT) @map("milestone_status")
     /// Note of the latest milestone change.
     statusNote          String?               @map("status_note") @db.Text
@@ -46,7 +45,6 @@ model StudioHandoff {
     studio          Studio                  @relation(fields: [studioId], references: [id], onDelete: Restrict)
     /// Plain key: Prisma cannot make (season_id, movie_id) optional; the service checks the season's movie.
     season          Season?                 @relation(fields: [seasonId], references: [id], onDelete: Restrict)
-    emailMessage    EmailMessage?           @relation(fields: [emailMessageId], references: [id], onDelete: SetNull)
     createdBy       User                    @relation(fields: [createdById], references: [id], onDelete: Restrict)
     materials       StudioHandoffMaterial[]
     milestoneEvents StudioMilestoneEvent[]

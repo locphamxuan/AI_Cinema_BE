@@ -23,11 +23,7 @@ export class ContractCompletionService {
     private readonly auditLog: AuditLogService,
   ) {}
 
-  async complete(
-    tx: PrismaTx,
-    contractId: string,
-    actorId: string | null,
-  ): Promise<Detailed> {
+  async complete(tx: PrismaTx, contractId: string, actorId: string | null): Promise<Detailed> {
     const signed = await reloadContract(tx, contractId);
     await this.handoffs.open(tx, signed);
     await recordContractEvent(this.auditLog, tx, signed, CONTENT_EVENT.CONTRACT_SIGNED, actorId, {

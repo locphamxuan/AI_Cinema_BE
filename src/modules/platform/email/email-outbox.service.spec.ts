@@ -3,7 +3,6 @@ import type { MailerService } from 'src/infrastructure/mailer/mailer.service';
 import type { PrismaService } from 'src/infrastructure/prisma/prisma.service';
 import type { JobQueue } from 'src/infrastructure/queue/job-queue.service';
 import type { ObjectStorage } from 'src/infrastructure/storage/object-storage';
-import type { NotificationService } from 'src/modules/platform/notification/notification.service';
 import { EMAIL_TEMPLATE, EmailOutboxService } from './email-outbox.service';
 
 type Handler = (data: { emailMessageId: string }) => Promise<void>;
@@ -12,7 +11,6 @@ describe('EmailOutboxService', () => {
   const prisma = { emailMessage: { findUnique: jest.fn(), update: jest.fn() } };
   const mailer = { send: jest.fn() };
   const storage = { read: jest.fn() };
-  const notifications = { notify: jest.fn() };
   let handler: Handler;
   let onFailed: (data: { emailMessageId: string }, error: Error) => Promise<void>;
   const queue = {
@@ -27,7 +25,6 @@ describe('EmailOutboxService', () => {
     mailer as unknown as MailerService,
     storage as unknown as ObjectStorage,
     queue as unknown as JobQueue,
-    notifications as unknown as NotificationService,
   );
   const stored = {
     id: 'e1',
@@ -38,8 +35,6 @@ describe('EmailOutboxService', () => {
     payload: {
       text: 'Hello studio',
       attachments: [{ fileName: 'brief.pdf', contentType: 'application/pdf' }],
-      notifyOnFailureId: 'creator-1',
-      link: '/projects/m1',
     },
   };
 
@@ -50,11 +45,10 @@ describe('EmailOutboxService', () => {
     const tx = { emailMessage: { create: jest.fn().mockResolvedValue({ id: 'e1' }) } };
     const id = await service.create(tx as never, {
       to: 'studio@example.com',
-      template: EMAIL_TEMPLATE.STUDIO_BRIEF,
+      template: EMAIL_TEMPLATE.PASSWORD_RESET_OTP,
       subject: 'Brief',
       text: 'Hello studio',
       attachments: [{ key: 'movies/m1/brief.pdf', fileName: 'brief.pdf', contentType: 'application/pdf' }],
-      notifyOnFailureId: 'creator-1',
     });
     expect(id).toBe('e1');
     expect(tx.emailMessage.create).toHaveBeenCalledWith(
@@ -116,19 +110,11 @@ describe('EmailOutboxService', () => {
     );
   });
 
-  it('marks the message FAILED and tells the sender once retries are exhausted', async () => {
-    prisma.emailMessage.update.mockResolvedValue(stored);
+  it('marks the message FAILED once retries are exhausted', async () => {
     await onFailed({ emailMessageId: 'e1' }, new Error('SMTP down'));
-    expect(notifications.notify).toHaveBeenCalledWith(['creator-1'], expect.objectContaining({ link: '/projects/m1' }));
-  });
-
-  it('marks a password-reset code FAILED without an in-app notice to a signed-out member', async () => {
-    const { notifyOnFailureId: _none, ...payload } = stored.payload;
-    prisma.emailMessage.update.mockResolvedValue({ ...stored, template: EMAIL_TEMPLATE.PASSWORD_RESET_OTP, payload });
-    await onFailed({ emailMessageId: 'e1' }, new Error('SMTP down'));
-    expect(prisma.emailMessage.update).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ status: EmailStatus.FAILED }) }),
-    );
-    expect(notifications.notify).not.toHaveBeenCalled();
+    expect(prisma.emailMessage.update).toHaveBeenCalledWith({
+      where: { id: 'e1' },
+      data: { status: EmailStatus.FAILED, errorMessage: 'SMTP down' },
+    });
   });
 });
