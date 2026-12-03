@@ -118,11 +118,15 @@ describe('Pricing and publishing (e2e)', () => {
   });
 
   it('is blocked by the database too: no code path can publish around the gate (BR-19)', async () => {
+    // Episode 1 is ready (the project releases only when every episode is finished), so the write also drops its
+    // Coin price: the trigger must still refuse it and leave the row as it was.
     const prisma = app.get(PrismaService);
-    await expect(prisma.episode.update({ where: { id: episodeId(1) }, data: { status: 'PUBLISHED' } })).rejects.toThrow(
-      /BR-19/,
-    );
-    expect(await statusOf(1)).toBe('AWAITING_MEDIA');
+    const before = await statusOf(1);
+    await expect(
+      prisma.episode.update({ where: { id: episodeId(1) }, data: { status: 'PUBLISHED', coinPrice: null } }),
+    ).rejects.toThrow(/BR-19/);
+    expect(await statusOf(1)).toBe(before);
+    expect(before).not.toBe('PUBLISHED');
   });
 
   it('takes an episode down with a reason and releases it again', async () => {
