@@ -61,6 +61,23 @@ export async function priceEpisode(
   if (flags) await manager.patch(`/episodes/${episodeId}/access-flags`, flags);
 }
 
+/**
+ * Owner, 03/12/2026: no episode goes out before every episode of the project is finished. Compliant, priced and
+ * confirmed as the Final Film: what each episode needs before any release of its project.
+ */
+export async function readyEpisode(
+  manager: Actor,
+  creator: Actor,
+  episodeId: string,
+  coinPrice: number,
+  flags?: { isFreeForMember: boolean },
+) {
+  const asset = await compliantEpisode(manager, creator, episodeId);
+  await priceEpisode(manager, episodeId, coinPrice, flags);
+  await manager.attempt(`/episodes/${episodeId}/final-confirmation`);
+  return asset;
+}
+
 /** The Content Manager takes a release down or cancels it. */
 export async function unpublish<T = Row>(manager: Actor, path: string, body: object, status?: number): Promise<T> {
   return manager.post<T>(path, body, status);

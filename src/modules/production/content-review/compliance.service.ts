@@ -89,7 +89,6 @@ export class ComplianceService {
     assertProjectStatus(asset.episode.project.status, DELIVERY_PROJECT_STATUSES, 'check compliance');
     this.reviews.assertUnderReview(asset, [EpisodeStatus.LABELED]);
 
-    let mailId: string | null = null;
     await this.prisma.$transaction(async (tx) => {
       // Claims the episode row: a second run at once (double click, other verdicts) waits here, then finds the
       // episode no longer LABELED and is refused instead of recording a second, conflicting verdict.

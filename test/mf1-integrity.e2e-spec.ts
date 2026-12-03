@@ -3,7 +3,7 @@ import type { App } from 'supertest/types';
 import { PrismaService } from 'src/infrastructure/prisma/prisma.service';
 import { PublicationService } from 'src/modules/production/publishing/publication.service';
 import { type Actor, bootApp, signIn } from './support/api';
-import { compliantEpisode, deliver, priceEpisode, release as releaseEpisode } from './support/media';
+import { compliantEpisode, readyEpisode, deliver, priceEpisode, release as releaseEpisode } from './support/media';
 import { episodesOf, projectInProduction, type ProjectDetail } from './support/projects';
 
 interface Publication {
@@ -52,6 +52,8 @@ describe('MF-1 integrity (e2e)', () => {
 
   it('withdraws scheduled releases when the project is cancelled, so the scheduler skips them (BR-39)', async () => {
     await priceEpisode(reviewer, episodeId(0), 5);
+    // Nothing goes out before every episode of the project is finished (03/12/2026).
+    await readyEpisode(reviewer, creator, episodeId(1), 5);
     await releaseEpisode(reviewer, `/episodes/${episodeId(0)}/publications`, { scheduledAt: inHours(1) });
 
     const admin = await reviewer.signInAs('admin@aicinema.com');

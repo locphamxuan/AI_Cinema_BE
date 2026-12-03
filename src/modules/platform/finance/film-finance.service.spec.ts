@@ -23,21 +23,12 @@ describe('financeOf', () => {
       planShareVnd: 30_000_000,
       revenueVnd: 120_000_000,
       profitVnd: -30_000_000,
-      breakEven: 'NOT_YET',
       studioName: 'Studio A',
     });
   });
 
-  it('calls a film without production cost NO_COST, never broken even', () => {
-    expect(financeOf(row())).toMatchObject({ profitVnd: 0, breakEven: 'NO_COST' });
-    expect(financeOf(row({ sales_vnd: 5_000n })).breakEven).toBe('NO_COST');
-  });
-
-  it('marks a film whose revenue covers its cost as broken even', () => {
-    expect(financeOf(row({ cost_vnd: 10_000_000n, sales_vnd: 15_000_000n }))).toMatchObject({
-      profitVnd: 5_000_000,
-      breakEven: 'BROKE_EVEN',
-    });
+  it('has no profit to speak of without cost or revenue', () => {
+    expect(financeOf(row())).toMatchObject({ profitVnd: 0, revenueVnd: 0 });
   });
 });
 
@@ -56,7 +47,6 @@ describe('totalsOf', () => {
       profitVnd: -25_000_000,
       marginPercent: -18.52,
       costedMovies: 2,
-      brokeEvenMovies: 1,
     });
   });
 
@@ -78,6 +68,16 @@ describe('FilmFinanceService', () => {
       orderBy: { period: 'desc' },
       select: { period: true },
     });
+  });
+
+  it('leaves out films taken off the platform for good or deleted (03/12/2026)', async () => {
+    const prisma = {
+      $queryRaw: jest.fn().mockResolvedValue([]),
+      revenueAllocation: { findFirst: jest.fn().mockResolvedValue(null) },
+    };
+    await new FilmFinanceService(prisma as never).films();
+    const [query] = prisma.$queryRaw.mock.calls[0] as [{ sql: string }];
+    expect(query.sql).toContain("mp.status NOT IN ('REMOVED', 'DELETED')");
   });
 
   it('has no shared month before the first allocation', async () => {

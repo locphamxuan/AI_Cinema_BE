@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Post } from '@nestjs/common';
 import { PERMISSION } from 'src/common/auth/permissions';
 import { RequirePermission } from 'src/common/decorators/require-permission.decorator';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
@@ -28,5 +28,18 @@ export class GenreController {
   })
   async create(@Body() dto: CreateGenreRequestDto) {
     return this.genreService.create(dto);
+  }
+
+  @Delete(':id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiBearerAuth()
+  @RequirePermission(PERMISSION.PLATFORM_SETTINGS_MANAGE)
+  @ApiOperation({
+    summary: 'Admin: delete a genre for good',
+    description:
+      'Every film loses the genre, released ones included, and members stop following it; nobody is notified (03/12/2026).',
+  })
+  async remove(@Param('id', ParseUUIDPipe) id: string): Promise<void> {
+    await this.genreService.remove(id);
   }
 }

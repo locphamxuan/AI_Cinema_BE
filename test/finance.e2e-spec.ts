@@ -21,7 +21,7 @@ describe('Finance (e2e)', () => {
     const body = await admin.get<{
       currentPeriod: string;
       totals: { productionCostVnd: number; episodeSalesVnd: number; planShareVnd: number };
-      films: { profitVnd: number; breakEven: string }[];
+      films: { profitVnd: number }[];
     }>('/admin/finance/films');
     expect(body.currentPeriod).toMatch(/^\d{4}-\d{2}$/);
     expect(body.totals.productionCostVnd).toEqual(expect.any(Number));

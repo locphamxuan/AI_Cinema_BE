@@ -74,15 +74,10 @@ export class ContentReviewService {
   /**
    * Sends the version back: the episode waits for a new delivery and loses its approved version,
    * so a later delivery is reviewed, labeled and checked again (BR-18). Also used by a failed
-   * compliance check (BR-42) and by a published episode taken down to be fixed (BR-56). Returns the email telling
-   * the studio: pass it to announce() once the transaction committed.
+   * compliance check (BR-42) and by a published episode taken down to be fixed (BR-56). The studio is told
+   * in the app only.
    */
-  async requestChanges(
-    tx: PrismaTx,
-    asset: ReviewedAsset,
-    reviewerId: string,
-    comments: string,
-  ): Promise<void> {
+  async requestChanges(tx: PrismaTx, asset: ReviewedAsset, reviewerId: string, comments: string): Promise<void> {
     const { episode } = asset;
     const { count } = await tx.episode.updateMany({
       where: {
@@ -131,16 +126,6 @@ export class ContentReviewService {
       },
       tx,
     );
-    await this.mailStudio(tx, asset, `Yêu cầu sửa tập ${episode.episodeNumber} của phim "${episode.movie.title}"`, [
-      `AI Cinema yêu cầu sửa tập ${episode.episodeNumber} (bản ${asset.version}) của phim "${episode.movie.title}":`,
-      comments,
-      'Sau khi sửa, vui lòng nộp lại bản mới trên Cổng hãng phim.',
-    ]);
-  }
-
-  /** The Reviewer in charge is the studio's contact on the films, whoever triggered the message. */
-  private mailStudio(tx: PrismaTx, asset: ReviewedAsset, subject: string, lines: string[]): Promise<void> {
-    return Promise.resolve();
   }
 
   /** Everything the Reviewer looks at for one version: disclosure, length, history, label, compliance. */
@@ -238,10 +223,6 @@ export class ContentReviewService {
       },
       tx,
     );
-    await this.mailStudio(tx, asset, `Tập ${episode.episodeNumber} của phim "${episode.movie.title}" đã được duyệt`, [
-      `AI Cinema đã duyệt bản ${asset.version} của tập ${episode.episodeNumber}, phim "${episode.movie.title}".`,
-      'Tập phim chuyển sang gắn nhãn AI và kiểm tra tuân thủ.',
-    ]);
   }
 }
 

@@ -14,9 +14,6 @@ interface FinanceRow {
   plan_vnd: bigint;
 }
 
-/** NO_COST: no production cost recorded yet, so break-even means nothing. */
-export type BreakEvenStatus = 'NO_COST' | 'BROKE_EVEN' | 'NOT_YET';
-
 export interface FilmFinance {
   movieId: string;
   title: string;
@@ -32,7 +29,6 @@ export interface FilmFinance {
   planShareVnd: number;
   revenueVnd: number;
   profitVnd: number;
-  breakEven: BreakEvenStatus;
 }
 
 const percent = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 10000) / 100 : null);
@@ -56,7 +52,6 @@ export function financeOf(row: FinanceRow): FilmFinance {
     planShareVnd: plan,
     revenueVnd: revenue,
     profitVnd: profit,
-    breakEven: cost <= 0 ? 'NO_COST' : profit >= 0 ? 'BROKE_EVEN' : 'NOT_YET',
   };
 }
 
@@ -73,8 +68,7 @@ export function totalsOf(films: FilmFinance[]) {
     revenueVnd: revenue,
     profitVnd: profit,
     marginPercent: percent(profit, revenue),
-    costedMovies: films.filter((f) => f.breakEven !== 'NO_COST').length,
-    brokeEvenMovies: films.filter((f) => f.breakEven === 'BROKE_EVEN').length,
+    costedMovies: films.filter((f) => f.productionCostVnd > 0).length,
   };
 }
 
@@ -83,7 +77,8 @@ export function totalsOf(films: FilmFinance[]) {
  * from two sources: (a) main Coins spent unlocking its episodes, less the main Coins refunded when an episode was
  * taken down (BR-49, BR-52; bonus Coins are promotion cost, never revenue), both at the rate of the purchase
  * (BR-50); (b) its share of the Monthly-plan revenue (BR-48), which the monthly job shares once a month is over,
- * so the running month is not in it yet (`currentPeriod`, `lastSharedPeriod`).
+ * so the running month is not in it yet (`currentPeriod`, `lastSharedPeriod`). Films taken off the platform for
+ * good (REMOVED) or deleted are left out.
  */
 @Injectable()
 export class FilmFinanceService {
@@ -116,6 +111,8 @@ export class FilmFinanceService {
           COALESCE(refund.vnd, 0)::bigint AS refund_vnd, COALESCE(plan.vnd, 0)::bigint AS plan_vnd
         FROM movies m
         JOIN movie_projects mp ON mp.id = m.id
+          -- Owner, 03/12/2026: a film taken off the platform for good, or deleted, leaves the finance tab.
+          AND mp.status NOT IN ('REMOVED', 'DELETED')
         LEFT JOIN studios s ON s.id = mp.studio_id
         LEFT JOIN cost ON cost.movie_id = m.id
         LEFT JOIN sales ON sales.movie_id = m.id

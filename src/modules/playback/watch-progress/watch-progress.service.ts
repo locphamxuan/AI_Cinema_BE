@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { paginate, type PaginateQuery } from '@nestarc/pagination';
-import { Prisma, type EpisodeStatus } from '@prisma/client';
+import { EpisodeStatus, Prisma, type MovieProjectType } from '@prisma/client';
 import { PrismaService, type PrismaTx } from 'src/infrastructure/prisma/prisma.service';
+import { EPISODE_PLACE_SELECT, episodePlace, type EpisodePlaceRow } from 'src/modules/catalog/episode-place';
 import { playbackAvailability } from 'src/modules/catalog/episode-visibility';
 import { HistoryItemDto } from 'src/modules/playback/watch-progress/dto/history-item.dto';
 import { ProgressViewDto } from 'src/modules/playback/watch-progress/dto/progress.view.dto';
@@ -119,10 +120,13 @@ export class WatchProgressService {
     });
   }
 
-  /** Continue-watching list, newest first. Removed episodes stay, flagged unavailable (P3-4). */
+  /**
+   * Continue-watching list, newest first. Owner, 03/12/2026: an episode taken off the platform for good (or a removed
+   * project) leaves the history; one taken down for revision stays, flagged unavailable with a notice (P3-4).
+   */
   async history(userId: string, query: PaginateQuery) {
     const page = await paginate(query, this.prisma.watchProgress, {
-      where: { userId },
+      where: { userId, episode: STILL_ON_PLATFORM },
       // P3-5: the page only needs these columns; the rest of the row never leaves the database.
       // `id` stays because the paginator builds its cursor links from it.
       select: ['id', 'positionSeconds', 'durationSeconds', 'completed', 'lastWatchedAt'],
@@ -132,12 +136,13 @@ export class WatchProgressService {
             id: true,
             title: true,
             episodeNumber: true,
+            ...EPISODE_PLACE_SELECT,
             thumbnailUrl: true,
             movieId: true,
             // P3-4: enough to answer whether the row can still be opened.
             status: true,
             revisionStartedAt: true,
-            movie: { select: { title: true, posterUrl: true } },
+            movie: { select: { title: true, posterUrl: true, project: { select: { projectType: true } } } },
           },
         },
       },
@@ -148,6 +153,9 @@ export class WatchProgressService {
   }
 }
 
+/** Published, or down only while the studio revises it: everything else was removed from the platform. */
+const STILL_ON_PLATFORM = { OR: [{ status: EpisodeStatus.PUBLISHED }, { revisionStartedAt: { not: null } }] };
+
 type HistoryRow = {
   positionSeconds: number;
   durationSeconds: number | null;
@@ -157,11 +165,12 @@ type HistoryRow = {
     id: string;
     title: string;
     episodeNumber: number;
+    season: EpisodePlaceRow['season'];
     thumbnailUrl: string | null;
     movieId: string;
     status: EpisodeStatus;
     revisionStartedAt: Date | null;
-    movie: { title: string; posterUrl: string | null };
+    movie: { title: string; posterUrl: string | null; project: { projectType: MovieProjectType } | null };
   };
 };
 
@@ -172,6 +181,8 @@ export function historyItem(row: HistoryRow): HistoryItemDto {
     episodeId: row.episode.id,
     episodeTitle: row.episode.title,
     episodeNumber: row.episode.episodeNumber,
+    ...episodePlace(row.episode),
+    projectType: row.episode.movie.project?.projectType ?? null,
     thumbnailUrl: row.episode.thumbnailUrl,
     posterUrl: row.episode.movie.posterUrl,
     movieId: row.episode.movieId,

@@ -4,8 +4,7 @@ import { APP_CONFIG, type AppConfig } from 'src/config/app-config';
 import { PrismaService } from 'src/infrastructure/prisma/prisma.service';
 import { unicodeFontPath } from 'src/infrastructure/pdf/unicode-font';
 import { ObjectStorage } from 'src/infrastructure/storage/object-storage';
-import type { EmailAttachment } from 'src/modules/platform/email/email-outbox.service';
-import { type BriefContent, formatVnd, renderBriefPdf } from './brief-pdf';
+import { type BriefContent, renderBriefPdf } from './brief-pdf';
 
 export interface BriefStudio {
   name: string;
@@ -23,17 +22,12 @@ export interface BriefContext {
 export interface PreparedBrief {
   briefKey: string;
   offeredFeeVnd: number;
-  subject: string;
-  /** Body of the email; StudioMailService adds the greeting, the Studio Web link and the contact. */
-  lines: string[];
-  /** The brief PDF alone. */
-  attachments: EmailAttachment[];
 }
 
 /**
  * Builds the brief a new studio receives when the Admin changes the studio: the Admin is its contact. The PDF is
- * generated from the project as it is now, stored privately and is the only attachment: scripts, idea files and
- * films never leave the platform by email (MF-1, 08/11/2026).
+ * generated from the project as it is now and stored privately; the new studio reads it on Studio Web, since no
+ * email goes to studios any more (03/12/2026).
  */
 @Injectable()
 export class BriefService {
@@ -100,17 +94,6 @@ export class BriefService {
     const briefKey = `movies/${projectId}/briefs/${randomUUID()}.pdf`;
     await this.storage.putBuffer(briefKey, await renderBriefPdf(content, this.fontPath), 'application/pdf', 'private');
 
-    return {
-      briefKey,
-      offeredFeeVnd: context.offeredFeeVnd,
-      subject: `[AI Cinema] Đơn đặt hàng sản xuất phim "${movie.title}" (${content.scope})`,
-      lines: [
-        `AI Cinema gửi đơn đặt hàng sản xuất phim "${movie.title}" (${content.scope}) gồm ${movie.episodes.length} tập.`,
-        `Phí sản xuất đề xuất: ${formatVnd(context.offeredFeeVnd)} (trọn gói, không chia doanh thu).`,
-        'Chi tiết từng tập và hạn giao nằm trong brief PDF đính kèm.',
-        'Kịch bản và việc nộp phim được thực hiện trên Cổng hãng phim sau khi hai bên thống nhất hợp đồng.',
-      ],
-      attachments: [{ key: briefKey, fileName: `brief-${projectId}.pdf`, contentType: 'application/pdf' }],
-    };
+    return { briefKey, offeredFeeVnd: context.offeredFeeVnd };
   }
 }

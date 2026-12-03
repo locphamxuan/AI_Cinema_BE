@@ -28,6 +28,7 @@ const PREPARED: PreparedSignature = {
 
 const PROFILE = {
   contactName: 'Lan',
+  phone: '028 3822 1234',
   address: '12 Nguyễn Huệ, Quận 1',
   taxCode: '0312345678-001',
   bankAccount: '0123456789',
@@ -71,7 +72,13 @@ describe('StudioContractService', () => {
     $queryRaw: jest.fn(),
   };
   const prisma = { ...db, $transaction: jest.fn((work: (tx: unknown) => Promise<unknown>) => work(db)) };
-  const signatures = { prepare: jest.fn(), attach: jest.fn(), discard: jest.fn(), assertCounterpartSigned: jest.fn() };
+  const signatures = {
+    prepare: jest.fn(),
+    render: jest.fn(),
+    attach: jest.fn(),
+    discard: jest.fn(),
+    assertCounterpartSigned: jest.fn(),
+  };
   const completion = { complete: jest.fn() };
   const notifications = { notify: jest.fn(), adminIds: jest.fn(), studioAccountIds: jest.fn() };
   const auditLog = { record: jest.fn() };

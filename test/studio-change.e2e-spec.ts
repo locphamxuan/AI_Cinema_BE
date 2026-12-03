@@ -78,12 +78,10 @@ describe('Studio change with a new contract (e2e)', () => {
     ]);
     expect(rounds[1].handoffId).toBe(pending.id);
 
-    // The brief goes out with the invitation to sign; the studio accounts are told in the app.
+    // No email any more (03/12/2026): the studio accounts are told in the app, the brief waits on Studio Web.
     const prisma = app.get(PrismaService);
     const { email } = await prisma.studio.findUniqueOrThrow({ where: { id: studioB.id } });
-    const [mail] = await prisma.emailMessage.findMany({ where: { toEmail: email } });
-    expect(mail).toMatchObject({ template: 'STUDIO_BRIEF' });
-    expect(mail.attachmentKeys).toHaveLength(1);
+    expect(await prisma.emailMessage.count({ where: { toEmail: email } })).toBe(0);
     const bell = await accountB.get<{ data: { type: string; link: string }[] }>('/notifications');
     expect(bell.data).toContainEqual(expect.objectContaining({ type: 'CONTRACT_UPDATED', link: '/contracts' }));
   });
