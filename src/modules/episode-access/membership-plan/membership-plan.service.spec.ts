@@ -271,3 +271,31 @@ describe('assertPlanFeatures (BR-34)', () => {
     });
   });
 });
+
+describe('MembershipPlanService.create (code from the name)', () => {
+  const tx = { membershipPlan: { findMany: jest.fn(), create: jest.fn() } };
+  const prisma = { $transaction: jest.fn((work: (t: typeof tx) => Promise<unknown>) => work(tx)) };
+  const auditLog = { record: jest.fn() };
+  const service = new MembershipPlanService(prisma as unknown as PrismaService, auditLog as unknown as AuditLogService);
+  const dto = { name: 'Gói Tháng Đặc Biệt', period: PlanPeriod.MONTHLY, durationDays: 30 };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    tx.membershipPlan.create.mockImplementation(({ data }: { data: object }) => Promise.resolve({ id: 'p9', ...data }));
+  });
+
+  it('generates the code from the name, numbered when it is taken', async () => {
+    tx.membershipPlan.findMany.mockResolvedValue([{ code: 'goi_thang_dac_biet' }]);
+    const plan = await service.create(dto, 'admin');
+    expect(tx.membershipPlan.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { code: { startsWith: 'goi_thang_dac_biet' } } }),
+    );
+    expect(plan.code).toBe('goi_thang_dac_biet_2');
+  });
+
+  it('keeps a code the caller sends', async () => {
+    const plan = await service.create({ ...dto, code: 'vip_month' }, 'admin');
+    expect(tx.membershipPlan.findMany).not.toHaveBeenCalled();
+    expect(plan.code).toBe('vip_month');
+  });
+});

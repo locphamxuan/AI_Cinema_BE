@@ -64,5 +64,17 @@ describe('maxRegisteredDevicesOf and deviceLimitsOf (BR-34)', () => {
       maxRegisteredDevices: DEFAULT_MAX_REGISTERED_DEVICES,
       maxConcurrentStreams: DEFAULT_MAX_CONCURRENT_STREAMS,
     });
+    expect(DEFAULT_MAX_REGISTERED_DEVICES).toBe(1);
+  });
+
+  it('takes the device limit from the plan itself, never a fixed 2 (Free plan saved with maxDevices only)', () => {
+    expect(deviceLimitsOf({ code: 'free', features: { maxDevices: 1, maxQuality: '720p' } })).toEqual({
+      maxRegisteredDevices: 1,
+      maxConcurrentStreams: 1,
+    });
+    expect(deviceLimitsOf({ code: 'monthly', features: { maxDevices: 3 } })).toEqual({
+      maxRegisteredDevices: 3,
+      maxConcurrentStreams: 3,
+    });
   });
 });

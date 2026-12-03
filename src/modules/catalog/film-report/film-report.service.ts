@@ -43,7 +43,7 @@ export class FilmReportService {
         episodes: {
           where: VISIBLE_EPISODE,
           orderBy: { episodeNumber: 'asc' },
-          select: { id: true, episodeNumber: true, title: true, coinPrice: true, status: true },
+          select: { id: true, episodeNumber: true, title: true, coinPrice: true, isFreeForMember: true, status: true },
         },
       },
     });

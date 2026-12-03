@@ -44,7 +44,13 @@ describe('DeviceEligibilityService.check (hardening #13, P4-5)', () => {
 
     // The snapshot already carries the plan: this check performs no subscription read.
     expect(prisma.streamingSession.count).toHaveBeenCalledWith({
-      where: { userId: 'u-1', status: StreamingSessionStatus.ACTIVE, lastHeartbeatAt: { gt: expect.any(Date) } },
+      where: {
+        userId: 'u-1',
+        status: StreamingSessionStatus.ACTIVE,
+        lastHeartbeatAt: { gt: expect.any(Date) },
+        // Only streams that played in the last two minutes hold a slot: a long pause frees it.
+        OR: [{ lastPlayedAt: { gt: expect.any(Date) } }, { lastPlayedAt: null, startedAt: { gt: expect.any(Date) } }],
+      },
     });
   });
 
@@ -119,7 +125,13 @@ describe('DeviceEligibilityService.check (hardening #13, P4-5)', () => {
     await service.check('u-1', runningPlan({ maxConcurrentStreams: 2 }), tx as unknown as PrismaTx);
 
     expect(tx.streamingSession.count).toHaveBeenCalledWith({
-      where: { userId: 'u-1', status: StreamingSessionStatus.ACTIVE, lastHeartbeatAt: { gt: expect.any(Date) } },
+      where: {
+        userId: 'u-1',
+        status: StreamingSessionStatus.ACTIVE,
+        lastHeartbeatAt: { gt: expect.any(Date) },
+        // Only streams that played in the last two minutes hold a slot: a long pause frees it.
+        OR: [{ lastPlayedAt: { gt: expect.any(Date) } }, { lastPlayedAt: null, startedAt: { gt: expect.any(Date) } }],
+      },
     });
     // The tx client answers the read; the top-level client is not touched.
     expect(prisma.streamingSession.count).not.toHaveBeenCalled();

@@ -51,14 +51,6 @@ export class NewEpisodeDto {
   deliveryDeadline: string;
 
   @ApiPropertyOptional({
-    example: '2026-12-10',
-    description: "Expected release day: within the season's release window, not before the deadline (BR-60).",
-  })
-  @IsCalendarDay()
-  @IsOptional()
-  expectedReleaseDate?: string;
-
-  @ApiPropertyOptional({
     example: 'Cảnh 1. Một cô gái nhận được cuộc gọi lạ…',
     description: 'The episode script, for the studio only.',
   })
@@ -77,15 +69,10 @@ export class NewSeasonDto {
   @IsOptional()
   title?: string;
 
-  @ApiPropertyOptional({ example: '2026-12-01', description: 'First day of the release window (BR-60).' })
+  @ApiPropertyOptional({ example: '2026-12-01', description: 'The day the season is released (BR-60).' })
   @IsCalendarDay()
   @IsOptional()
   releaseStartDate?: string;
-
-  @ApiPropertyOptional({ example: '2026-12-31', description: 'Last day of the release window (BR-60).' })
-  @IsCalendarDay()
-  @IsOptional()
-  releaseEndDate?: string;
 
   @ApiProperty({ type: [NewEpisodeDto] })
   @IsArray()

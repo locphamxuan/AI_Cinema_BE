@@ -8,6 +8,6 @@ import { NotificationService } from './notification.service';
 @Module({
   controllers: [NotificationController],
   providers: [NotificationService, NotificationRealtimeGateway, NotificationRealtimeDispatcher],
-  exports: [NotificationService],
+  exports: [NotificationService, NotificationRealtimeGateway],
 })
 export class NotificationModule {}

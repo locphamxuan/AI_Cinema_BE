@@ -1,5 +1,5 @@
 import { Inject, Injectable, NotFoundException, StreamableFile } from '@nestjs/common';
-import type { Prisma } from '@prisma/client';
+import { MovieProjectType, type Prisma } from '@prisma/client';
 import type { AuthenticatedUser } from 'src/common/auth/authenticated-user';
 import { APP_CONFIG, type AppConfig } from 'src/config/app-config';
 import { unicodeFontPath } from 'src/infrastructure/pdf/unicode-font';
@@ -7,7 +7,7 @@ import { PrismaService, type PrismaTx } from 'src/infrastructure/prisma/prisma.s
 import { PlatformSettingService } from 'src/modules/platform/platform-setting/platform-setting.service';
 import { ProjectAccessService } from 'src/modules/production/project-access/project-access.service';
 import { ContractHandoffService } from '../contract-handoff.service';
-import { BLANK, type ContractDraft } from './contract-clauses';
+import { BLANK, type ContractDraft, type ContractEpisode } from './contract-clauses';
 import { platformParty, studioParty } from './contract-parties';
 import {
   contractKeywords,
@@ -41,6 +41,7 @@ const TEMPLATE_SOURCE = {
   },
   project: {
     select: {
+      projectType: true,
       movie: {
         select: {
           title: true,
@@ -48,7 +49,13 @@ const TEMPLATE_SOURCE = {
           genres: { select: { genre: { select: { name: true } } } },
           episodes: {
             orderBy: { episodeNumber: 'asc' },
-            select: { episodeNumber: true, title: true, targetDurationSeconds: true, deliveryDeadline: true },
+            select: {
+              episodeNumber: true,
+              title: true,
+              targetDurationSeconds: true,
+              deliveryDeadline: true,
+              season: { select: { seasonNumber: true } },
+            },
           },
         },
       },
@@ -144,12 +151,7 @@ export class ContractTemplateService {
       movieTitle: movie.title,
       genre: movie.genres.map(({ genre }) => genre.name).join(', ') || 'chưa phân loại',
       ageRating: movie.ageRating ?? 'chưa phân loại',
-      episodes: movie.episodes.map((e) => ({
-        number: e.episodeNumber,
-        title: e.title,
-        minutes: Math.round(e.targetDurationSeconds / 60),
-        dueDate: e.deliveryDeadline ? vnDay(e.deliveryDeadline) : '-',
-      })),
+      episodes: contractEpisodes(movie.episodes, contract.project.projectType === MovieProjectType.MULTI_SEASON),
       costVnd: contract.costVnd === null ? budgetVnd : Number(contract.costVnd),
       budgetVnd,
       partyA: platformParty(settings),
@@ -164,4 +166,20 @@ export class ContractTemplateService {
  */
 export function contractNo(contract: Pick<Source, 'id' | 'round' | 'createdAt'>): string {
   return `AIC-${contract.createdAt.getUTCFullYear()}-${contract.id.slice(0, 8).toUpperCase()}-R${contract.round}`;
+}
+
+/** Episodes are numbered across the film in the database; the annex counts them within their season. */
+function contractEpisodes(episodes: Source['project']['movie']['episodes'], multiSeason: boolean): ContractEpisode[] {
+  const seen = new Map<number, number>();
+  return episodes.map((e) => {
+    const number = (seen.get(e.season.seasonNumber) ?? 0) + 1;
+    seen.set(e.season.seasonNumber, number);
+    return {
+      season: multiSeason ? e.season.seasonNumber : null,
+      number,
+      title: e.title,
+      minutes: Math.round(e.targetDurationSeconds / 60),
+      dueDate: e.deliveryDeadline ? vnDay(e.deliveryDeadline) : '-',
+    };
+  });
 }

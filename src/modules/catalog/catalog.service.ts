@@ -40,7 +40,8 @@ const RANKING_SIZE = 20;
 const MAX_SEASON_NUMBER = 1000;
 
 const EPISODE_DETAIL = {
-  season: { select: { seasonNumber: true, title: true } },
+  // Every episode number of the season, published or not, so a viewer sees the number the episode has in its season.
+  season: { select: { seasonNumber: true, title: true, episodes: { select: { episodeNumber: true } } } },
   approvedMediaAsset: {
     select: {
       durationSeconds: true,
@@ -210,6 +211,8 @@ export function episodeView(episode: EpisodeRow) {
     seasonNumber: episode.season.seasonNumber,
     seasonTitle: episode.season.title,
     episodeNumber: episode.episodeNumber,
+    // Episode numbers run across the film; viewers of a multi-season film count them within the season.
+    numberInSeason: episode.season.episodes.filter((other) => other.episodeNumber <= episode.episodeNumber).length,
     title: episode.title,
     thumbnailUrl: episode.thumbnailUrl,
     availability: underRevision ? EPISODE_AVAILABILITY.UNDER_REVISION : EPISODE_AVAILABILITY.AVAILABLE,

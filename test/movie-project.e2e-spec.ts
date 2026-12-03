@@ -10,13 +10,11 @@ interface Project extends Row {
     id: string;
     seasonNumber: number;
     releaseStartDate: string | null;
-    releaseEndDate: string | null;
     episodes: {
       id: string;
       episodeNumber: number;
       status: string;
       deliveryDeadline: string | null;
-      expectedReleaseDate: string | null;
     }[];
   }[];
 }
@@ -54,7 +52,6 @@ describe('Movie projects (e2e)', () => {
       {
         title: 'Mùa 1',
         releaseStartDate: inDays(40),
-        releaseEndDate: inDays(80),
         episodes: episodes.slice(0, 2),
       },
       { episodes: episodes.slice(2) },
@@ -65,7 +62,7 @@ describe('Movie projects (e2e)', () => {
     const project = await reviewer.post<Project>(
       '/projects',
       newProject([
-        { title: 'Tập 1', targetDurationSeconds: 900, deliveryDeadline: inDays(20), expectedReleaseDate: inDays(45) },
+        { title: 'Tập 1', targetDurationSeconds: 900, deliveryDeadline: inDays(20) },
         { title: 'Tập 2', targetDurationSeconds: 2700, deliveryDeadline: inDays(27) },
         { title: 'Tập 3', targetDurationSeconds: 600, deliveryDeadline: inDays(34) },
       ]),
@@ -74,7 +71,7 @@ describe('Movie projects (e2e)', () => {
     expect(project.status).toBe('DRAFT');
     expect(project.seasons.map((s) => s.episodes.map((e) => e.episodeNumber))).toEqual([[1, 2], [3]]);
     expect(project.seasons[0].episodes[0].deliveryDeadline).toContain(inDays(20));
-    expect(project.seasons[0].releaseEndDate).toContain(inDays(80));
+    expect(project.seasons[0].releaseStartDate).toContain(inDays(40));
   });
 
   it('adds a genre the list does not have yet when the project names it', async () => {
@@ -111,21 +108,17 @@ describe('Movie projects (e2e)', () => {
     await creator.patch(`/episodes/${first.id}`, { deliveryDeadline: inDays(40) }, 404);
   });
 
-  it('keeps the expected release date inside the season window and after the deadline (BR-60)', async () => {
+  it('moves or clears the one release day of a season (BR-60)', async () => {
     const [season] = (await reviewer.get<Project>(`/projects/${projectId}`)).seasons;
-    const [first, second] = season.episodes;
-    await reviewer.patch(`/episodes/${first.id}`, { expectedReleaseDate: inDays(10) }, 400);
-    await reviewer.patch(`/episodes/${first.id}`, { expectedReleaseDate: inDays(100) }, 400);
-    await reviewer.patch(`/episodes/${first.id}`, { expectedReleaseDate: inDays(50) });
-    await reviewer.patch(`/episodes/${second.id}`, { expectedReleaseDate: inDays(55) });
-
-    await reviewer.patch(`/seasons/${season.id}`, { releaseEndDate: inDays(52) }, 400);
-    await reviewer.patch(`/episodes/${second.id}`, { expectedReleaseDate: null });
-    const shorter = await reviewer.patch<{ releaseEndDate: string }>(`/seasons/${season.id}`, {
-      releaseEndDate: inDays(52),
+    const moved = await reviewer.patch<{ releaseStartDate: string }>(`/seasons/${season.id}`, {
+      releaseStartDate: inDays(60),
     });
-    expect(shorter.releaseEndDate).toContain(inDays(52));
-    await reviewer.patch(`/seasons/${season.id}`, { releaseStartDate: inDays(60) }, 400);
+    expect(moved.releaseStartDate).toContain(inDays(60));
+    await reviewer.patch(`/seasons/${season.id}`, { releaseEndDate: inDays(90) }, 400);
+    const cleared = await reviewer.patch<{ releaseStartDate: string | null }>(`/seasons/${season.id}`, {
+      releaseStartDate: null,
+    });
+    expect(cleared.releaseStartDate).toBeNull();
   });
 
   it('gives a project one active studio from the catalog (BR-59)', async () => {

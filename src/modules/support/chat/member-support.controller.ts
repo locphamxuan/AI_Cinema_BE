@@ -6,6 +6,7 @@ import { PERMISSION } from 'src/common/auth/permissions';
 import { CurrentUser } from 'src/common/decorators/current-user.decorator';
 import { RequirePermission } from 'src/common/decorators/require-permission.decorator';
 import { SupportChatService } from './support-chat.service';
+import { SupportRealtimeGateway } from '../realtime/support-realtime.gateway';
 import { CloseSupportConversationRequestDto } from 'src/modules/support/chat/dto/close-support-conversation.request.dto';
 import { ConfirmResolvedSupportCaseRequestDto } from 'src/modules/support/chat/dto/confirm-resolved-support-case.request.dto';
 import { ListSupportMessagesQueryDto } from './dto/list-support-messages.query.dto';
@@ -19,13 +20,16 @@ const ID = new ParseUUIDPipe({ version: '4' });
 @ApiBearerAuth()
 @Controller('support/conversations')
 export class MemberSupportController {
-  constructor(private readonly chat: SupportChatService) {}
+  constructor(
+    private readonly chat: SupportChatService,
+    private readonly desk: SupportRealtimeGateway,
+  ) {}
 
   @Post()
   @RequirePermission(PERMISSION.SUPPORT_CHAT)
   @ApiOperation({ summary: 'Open a support case, or return the one already open' })
   start(@CurrentUser('id') memberId: string) {
-    return this.chat.start(memberId);
+    return this.desk.after((c) => (c as { id?: string })?.id, this.chat.start(memberId));
   }
 
   @Get()
@@ -59,7 +63,7 @@ export class MemberSupportController {
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
   @ApiOperation({ summary: 'Send a message; the AI answers while the case is AI_HANDLING' })
   send(@CurrentUser('id') memberId: string, @Param('id', ID) id: string, @Body() dto?: SendSupportMessageRequestDto) {
-    return this.chat.send(memberId, id, dto ?? {});
+    return this.desk.after(id, this.chat.send(memberId, id, dto ?? {}));
   }
 
   @Post(':id/confirm-resolved')
@@ -71,7 +75,7 @@ export class MemberSupportController {
     @Param('id', ID) id: string,
     @Body() dto?: ConfirmResolvedSupportCaseRequestDto,
   ) {
-    return this.chat.confirmResolved(memberId, id, dto?.rating, dto?.comment);
+    return this.desk.after(id, this.chat.confirmResolved(memberId, id, dto?.rating, dto?.comment));
   }
 
   @Post(':id/request-staff')
@@ -80,7 +84,7 @@ export class MemberSupportController {
   @RequirePermission(PERMISSION.SUPPORT_CHAT)
   @ApiOperation({ summary: 'Ask for a human; the case moves to WAITING_FOR_STAFF' })
   requestStaff(@CurrentUser('id') memberId: string, @Param('id', ID) id: string, @Body() dto?: RequestStaffRequestDto) {
-    return this.chat.requestStaff(memberId, id, dto?.note);
+    return this.desk.after(id, this.chat.requestStaff(memberId, id, dto?.note));
   }
 
   @Post(':id/close')
@@ -92,7 +96,7 @@ export class MemberSupportController {
     @Param('id', ID) id: string,
     @Body() dto?: CloseSupportConversationRequestDto,
   ) {
-    return this.chat.close(memberId, id, dto?.note);
+    return this.desk.after(id, this.chat.close(memberId, id, dto?.note));
   }
 
   @Post(':id/read')
