@@ -108,7 +108,7 @@ export class RecommendationService {
       .map((s) => RecommendationResponseDto.from(s.movie, s.score, 'trending', TRENDING_REASON));
   }
 
-  /** "Phim tương tự" on a movie page: shared genres (Jaccard), same country and popularity. */
+  /** "Phim tương tự" on a movie page: shared genres (Jaccard) and popularity. */
   async similar(movieId: string, viewerId: string, query?: PaginateQuery): Promise<RecommendationResponseDto[]> {
     const target = await this.target(movieId);
     const adult = await this.isAdultViewer(viewerId);
@@ -132,7 +132,7 @@ export class RecommendationService {
   }
 
   /**
-   * "AI đề xuất" under the player once a movie ends: close to the movie just watched and to the member's own
+   * "Đề xuất cho bạn" under the player once a movie ends: close to the movie just watched and to the member's own
    * behavior, without what they already opened.
    */
   async after(movieId: string, userId: string, query?: PaginateQuery): Promise<RecommendationResponseDto[]> {
