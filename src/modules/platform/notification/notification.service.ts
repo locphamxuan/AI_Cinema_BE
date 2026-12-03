@@ -78,6 +78,20 @@ export class NotificationService {
     return accounts.map(({ id }) => id);
   }
 
+  /**
+   * The studio's accounts hear about a project only once a contract was sent to that studio (03/12/2026): a
+   * project cancelled or late before then is none of its business.
+   */
+  async projectStudioAccountIds(
+    projectId: string,
+    studioId: string | null | undefined,
+    tx?: PrismaTx,
+  ): Promise<string[]> {
+    if (!studioId) return [];
+    const sent = await (tx ?? this.prisma).contract.count({ where: { projectId, studioId } });
+    return sent ? this.studioAccountIds(studioId, tx) : [];
+  }
+
   findMine(userId: string, query: PaginateQuery) {
     return paginate(query, this.prisma.notification, {
       where: { userId },

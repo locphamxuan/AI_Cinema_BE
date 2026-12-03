@@ -142,7 +142,7 @@ export class ProjectLifecycleService {
       if (count === 0) throw changedMeanwhile('The project changed meanwhile; reload it');
       const withdrawn = await this.withdrawScheduledReleases(tx, projectId, reason, user.id, 'stopped');
       const closedDeals = await this.closeOpenDeals(tx, projectId, 'Dự án đã bị dừng');
-      const studio = await this.notifications.studioAccountIds(project.studioId, tx);
+      const studio = await this.notifications.projectStudioAccountIds(projectId, project.studioId, tx);
       await this.notifications.notify(
         [project.managerId, ...studio],
         {
@@ -190,7 +190,7 @@ export class ProjectLifecycleService {
       if (count === 0) throw changedMeanwhile('The project changed meanwhile; reload it');
       const withdrawn = await this.withdrawScheduledReleases(tx, projectId, reason, user.id, 'cancelled');
       const closedDeals = await this.closeOpenDeals(tx, projectId, 'Dự án đã bị huỷ');
-      const studio = await this.notifications.studioAccountIds(project.studioId, tx);
+      const studio = await this.notifications.projectStudioAccountIds(projectId, project.studioId, tx);
       await this.notifications.notify(
         [project.managerId, ...studio],
         {

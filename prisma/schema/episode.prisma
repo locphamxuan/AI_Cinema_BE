@@ -35,7 +35,7 @@ model Episode {
     approvedMediaAssetId  String?       @unique @map("approved_media_asset_id") @db.Uuid
     /// BR-29: null until the Reviewer prices the episode.
     coinPrice             Int?          @map("coin_price")
-    /// Set by the Content Manager: free for signed-in Members without a plan; clears the Coin price.
+    /// Set by the Content Manager: free for Members without a plan; clears the Coin price.
     isFreeForMember       Boolean       @default(false) @map("is_free_for_member")
     /// BR-56: taken down to be fixed; players show it as under maintenance. Null once released again.
     revisionStartedAt     DateTime?     @map("revision_started_at") @db.Timestamptz(6)

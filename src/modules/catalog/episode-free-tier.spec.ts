@@ -6,7 +6,7 @@ describe('freeTierOf', () => {
     coinPrice,
   });
 
-  it('grants the explicit free flag to a signed-in Member', () => {
+  it('grants the explicit free flag to a Member', () => {
     expect(freeTierOf(ep(true))).toEqual({ forMember: true });
   });
 

@@ -15,7 +15,7 @@ function setup(alreadyFlagged = 0) {
   };
   const notifications = {
     notify: jest.fn(),
-    studioAccountIds: jest.fn().mockResolvedValue(['st1']),
+    projectStudioAccountIds: jest.fn().mockResolvedValue(['st1']),
     adminIds: jest.fn().mockResolvedValue(['admin']),
   };
   const job = new OverdueEpisodesJob(prisma as never, {} as never, notifications as never, {} as never);
