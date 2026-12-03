@@ -19,6 +19,7 @@ import { resolveGenreIds } from './genre-resolver';
 import { assertDeliveredBeforeRelease, deadlineDay, seasonRelease } from './episode-schedule';
 import { StudioService } from 'src/modules/production/studio/studio.service';
 import { ProjectLifecycleService } from './project-lifecycle.service';
+import { assertFormatChange } from './project-format';
 import { studioPosterOf } from 'src/modules/production/studio-portal/poster/studio-poster.view';
 import { lastActivityOf, LIST_ROW, PERSON, PROJECT_PAGE, titledProjects } from './project-list';
 
@@ -230,6 +231,8 @@ export class MovieProjectService {
     const { genreIds, genreNames, ...fields } = dto;
     const changes = splitUpdate(fields);
     await this.prisma.$transaction(async (tx) => {
+      if (dto.projectType && dto.projectType !== project.projectType)
+        await assertFormatChange(tx, projectId, dto.projectType);
       await tx.movieProject.update({ where: { id: projectId }, data: changes.project });
       await tx.movie.update({ where: { id: projectId }, data: changes.movie });
       if (genreIds || genreNames)

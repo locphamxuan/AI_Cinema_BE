@@ -1,8 +1,10 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
+import { MovieProjectType } from '@prisma/client';
 import {
   ArrayMaxSize,
   ArrayUnique,
   IsArray,
+  IsEnum,
   IsIn,
   IsInt,
   IsOptional,
@@ -78,6 +80,14 @@ export class UpdateMovieProjectRequestDto {
   @Max(2100)
   @IsOptional()
   releaseYear?: number;
+
+  @ApiPropertyOptional({
+    enum: MovieProjectType,
+    description: 'Film format; only before the script is completed, and the planned seasons and episodes must fit it.',
+  })
+  @IfSent()
+  @IsEnum(MovieProjectType)
+  projectType?: MovieProjectType;
 
   @ApiPropertyOptional({ description: 'Active studio from the catalog; only before the hand-off (BR-59).' })
   @IfSent()
