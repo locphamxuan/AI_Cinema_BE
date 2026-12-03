@@ -1,5 +1,5 @@
 import { ConflictException } from '@nestjs/common';
-import { EpisodeStatus, ProjectStatus } from '@prisma/client';
+import { EpisodeStatus, MovieProjectType, ProjectStatus } from '@prisma/client';
 
 /** A project can still be planned and changed until it is completed, stopped or cancelled. */
 export const OPEN_PROJECT_STATUSES: ProjectStatus[] = [ProjectStatus.DRAFT, ProjectStatus.IN_PRODUCTION];
@@ -64,4 +64,26 @@ export function assertEpisodeStatus(status: EpisodeStatus, allowed: EpisodeStatu
 /** New episodes start waiting for the studio once the project was handed off. */
 export function initialEpisodeStatus(movieStatus: ProjectStatus): EpisodeStatus {
   return movieStatus === ProjectStatus.IN_PRODUCTION ? EpisodeStatus.AWAITING_MEDIA : EpisodeStatus.DRAFT;
+}
+
+/**
+ * The film format chosen at creation bounds its structure (MF-1, 2026-11-28): a feature film is one season holding
+ * one episode, an episodic series has a single season of episodes, only a multi-season film adds seasons.
+ */
+export function assertFormatAllows(
+  projectType: MovieProjectType | null,
+  shape: { seasons: number; episodesInSeason: number },
+): void {
+  if (projectType && projectType !== MovieProjectType.MULTI_SEASON && shape.seasons > 1) {
+    throw new ConflictException({
+      message: 'Only a multi-season film has more than one season',
+      details: { reason: 'SEASONS_NOT_ALLOWED', projectType },
+    });
+  }
+  if (projectType === MovieProjectType.FEATURE_FILM && shape.episodesInSeason > 1) {
+    throw new ConflictException({
+      message: 'A feature film is a single episode',
+      details: { reason: 'EPISODES_NOT_ALLOWED', projectType },
+    });
+  }
 }

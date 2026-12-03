@@ -14,6 +14,9 @@ export interface ContractParty {
 }
 
 export interface ContractEpisode {
+  /** Season of a multi-season film; null for a feature film or a series without seasons. */
+  season: number | null;
+  /** Number of the episode within its season. */
   number: number;
   title: string;
   minutes: number;
@@ -40,6 +43,12 @@ export interface ContractDraft {
 
 /** Printed where the platform holds no value yet, for the signer to fill in by hand. */
 export const BLANK = '....................................';
+
+/** "8 tập", or "3 mùa, 8 tập" for a multi-season film. */
+export function episodeCount(episodes: ContractEpisode[]): string {
+  const seasons = new Set(episodes.map((e) => e.season).filter((season) => season !== null)).size;
+  return seasons ? `${seasons} mùa, ${episodes.length} tập` : `${episodes.length} tập`;
+}
 
 export const money = (amount: number) => `${new Intl.NumberFormat('vi-VN').format(amount)} đồng`;
 
@@ -81,7 +90,7 @@ export function articles(c: ContractDraft): [string, string[]][] {
     [
       'Điều 1. Định nghĩa',
       [
-        `1.1. "Phim" là bộ phim "${c.movieTitle}" thể loại ${c.genre}, phân loại ${c.ageRating}, gồm ${c.episodes.length} tập do Bên B ` +
+        `1.1. "Phim" là bộ phim "${c.movieTitle}" thể loại ${c.genre}, phân loại ${c.ageRating}, gồm ${episodeCount(c.episodes)} do Bên B ` +
           'sản xuất theo Hợp đồng này.',
         '1.2. "Kịch bản Final" là phiên bản kịch bản cuối cùng đã được Bên A phê duyệt trên hệ thống AI Cinema trước ngày ký Hợp đồng.',
         '1.3. "Hệ thống AI Cinema" là nền tảng của Bên A, gồm trang quản trị và trang Cổng hãng phim mà Bên B dùng để nhận tài liệu, ' +

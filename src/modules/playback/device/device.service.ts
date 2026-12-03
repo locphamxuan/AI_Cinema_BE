@@ -1,9 +1,11 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { StreamingEndReason, StreamingSessionStatus, type StreamingSession } from '@prisma/client';
 import { PrismaService, type PrismaTx } from 'src/infrastructure/prisma/prisma.service';
 import { AuditLogService } from 'src/modules/platform/audit-log/audit-log.service';
+import { NotificationRealtimeGateway } from 'src/modules/platform/notification/notification-realtime.gateway';
 import { PlatformSettingService } from 'src/modules/platform/platform-setting/platform-setting.service';
-import { deviceLimitsOf } from '../playback-access/device-eligibility.port';
+import { playingStreamsWhere } from '../playback-access/playing-streams';
+import { DeviceEligibilityPort, deviceLimitsOf, type DeviceIdentity } from '../playback-access/device-eligibility.port';
 import { PlaybackAccessService } from '../playback-access/playback-access.service';
 import { sessionEnded } from '../streaming-session/playback-events';
 
@@ -13,6 +15,7 @@ const LIVE_SESSION_VIEW = {
   startedAt: true,
   lastHeartbeatAt: true,
   lastPositionSeconds: true,
+  durationSeconds: true,
   episode: { select: { id: true, title: true, episodeNumber: true, movie: { select: { title: true } } } },
 } as const;
 
@@ -29,17 +32,34 @@ export class DeviceService {
     private readonly settings: PlatformSettingService,
     private readonly access: PlaybackAccessService,
     private readonly audit: AuditLogService,
+    private readonly eligibility: DeviceEligibilityPort,
+    private readonly realtime: NotificationRealtimeGateway,
   ) {}
+
+  /**
+   * Registers the install a member just signed in on (BR-34), so every phone of the account shows in the device list
+   * from the start, not only after its first play. Over the plan's limit it is refused with DEVICE_LIMIT_REACHED.
+   */
+  async registerThis(userId: string, device: DeviceIdentity | undefined) {
+    if (device?.key && (await this.signedOut(userId, device.key))) {
+      throw new UnauthorizedException({
+        message: 'This device was removed from the account; sign in again',
+        details: { reason: 'DEVICE_SIGNED_OUT' },
+      });
+    }
+    const memberPlan = (await this.access.runningPlanOf(userId)) ?? (await this.access.freePlanOf());
+    const deviceId = await this.eligibility.register(userId, device, memberPlan);
+    return { deviceId };
+  }
 
   /** `deviceKey` is the caller's X-Device-Id, so the list can say which device is this one. */
   async overview(userId: string, deviceKey?: string) {
     const memberPlan = (await this.access.runningPlanOf(userId)) ?? (await this.access.freePlanOf());
     const { playbackHeartbeatTimeoutSeconds } = await this.settings.get();
-    const aliveSince = new Date(Date.now() - playbackHeartbeatTimeoutSeconds * 1000);
     const [devices, sessions] = await Promise.all([
       this.prisma.userDevice.findMany({ where: { userId }, orderBy: { lastSeenAt: 'desc' } }),
       this.prisma.streamingSession.findMany({
-        where: { userId, status: StreamingSessionStatus.ACTIVE, lastHeartbeatAt: { gt: aliveSince } },
+        where: playingStreamsWhere(userId, playbackHeartbeatTimeoutSeconds),
         orderBy: { startedAt: 'desc' },
         select: LIVE_SESSION_VIEW,
       }),
@@ -60,6 +80,7 @@ export class DeviceService {
         startedAt: s.startedAt,
         lastHeartbeatAt: s.lastHeartbeatAt,
         positionSeconds: s.lastPositionSeconds,
+        durationSeconds: s.durationSeconds,
         episode: {
           id: s.episode.id,
           title: s.episode.title,
@@ -71,16 +92,40 @@ export class DeviceService {
   }
 
   /** Removes the device and ends whatever it is still playing; it registers again on its next play. */
+  /**
+   * Removes a device: ends what it plays, signs its sessions out (the refresh tokens opened on that install) and tells
+   * the app on it to sign out now, so the removed phone cannot keep using the account (MF-4).
+   */
   async remove(userId: string, deviceId: string): Promise<void> {
-    await this.prisma.$transaction(async (tx) => {
-      const device = await tx.userDevice.findFirst({ where: { id: deviceId, userId }, select: { id: true } });
+    const deviceKey = await this.prisma.$transaction(async (tx) => {
+      const device = await tx.userDevice.findFirst({
+        where: { id: deviceId, userId },
+        select: { id: true, deviceKey: true },
+      });
       if (!device) throw new NotFoundException('Device not found');
       const live = await tx.streamingSession.findMany({
         where: { deviceId, status: StreamingSessionStatus.ACTIVE },
       });
       await this.kick(live, tx);
       await tx.userDevice.delete({ where: { id: deviceId } });
+      await tx.refreshToken.updateMany({
+        where: { userId, deviceKey: device.deviceKey, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+      return device.deviceKey;
     });
+    this.realtime.publishDeviceSignedOut(userId, deviceKey);
+  }
+
+  /** Whether every session ever opened on this install has been signed out (the device was removed or logged out). */
+  private async signedOut(userId: string, deviceKey: string): Promise<boolean> {
+    const sessions = await this.prisma.refreshToken.findMany({
+      where: { userId, deviceKey },
+      select: { revokedAt: true, expiresAt: true },
+      orderBy: { createdAt: 'desc' },
+      take: 1,
+    });
+    return sessions.length > 0 && sessions[0].revokedAt !== null && sessions[0].expiresAt > new Date();
   }
 
   /** Ends one of the member's own live streams so another device can play (MF-4 §4.4.2). */

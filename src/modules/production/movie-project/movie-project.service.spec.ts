@@ -107,12 +107,37 @@ describe('MovieProjectService', () => {
       expect(costs.addEntry).not.toHaveBeenCalled();
     });
 
+    it('keeps a feature film to one episode and a series to one season (format bounds the structure)', async () => {
+      const episode = (title: string) => ({ title, deliveryDeadline: '2099-01-10' });
+      await expect(
+        service.create(
+          { ...NEW_PROJECT, seasons: [{ episodes: [episode('A'), episode('B')] }] } as CreateMovieProjectRequestDto,
+          ADMIN,
+        ),
+      ).rejects.toMatchObject({
+        response: expect.objectContaining({ details: expect.objectContaining({ reason: 'EPISODES_NOT_ALLOWED' }) }),
+      });
+      await expect(
+        service.create(
+          {
+            ...NEW_PROJECT,
+            projectType: 'EPISODIC_SERIES',
+            seasons: [{ episodes: [episode('A')] }, { episodes: [episode('B')] }],
+          } as CreateMovieProjectRequestDto,
+          ADMIN,
+        ),
+      ).rejects.toMatchObject({
+        response: expect.objectContaining({ details: expect.objectContaining({ reason: 'SEASONS_NOT_ALLOWED' }) }),
+      });
+    });
+
     it('numbers episodes across seasons and announces the studio after the transaction', async () => {
       studios.assertUsable.mockResolvedValueOnce({ id: 'st1', name: 'Lumen' });
       const episode = (title: string) => ({ title, deliveryDeadline: '2099-01-10' });
       await service.create(
         {
           ...NEW_PROJECT,
+          projectType: 'MULTI_SEASON',
           studioId: 'st1',
           seasons: [{ episodes: [episode('A '), episode('B')] }, { title: 'Mùa 2', episodes: [episode('C')] }],
         } as CreateMovieProjectRequestDto,

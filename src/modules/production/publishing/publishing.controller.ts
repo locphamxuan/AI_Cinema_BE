@@ -46,6 +46,28 @@ export class PublishingController {
     return this.pricing.setAccessFlags(episodeId, dto, user);
   }
 
+  @Patch('admin/episodes/:episodeId/coin-price')
+  @RequirePermission(PERMISSION.PROJECT_OVERSEE)
+  @ApiOperation({ summary: 'Admin reprices a listed episode from the film list, in the Admin range' })
+  adminSetPrice(
+    @Param('episodeId', ID) episodeId: string,
+    @Body() dto: SetCoinPriceRequestDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.pricing.setPrice(episodeId, dto.coinPrice, user, 'read');
+  }
+
+  @Patch('admin/episodes/:episodeId/access-flags')
+  @RequirePermission(PERMISSION.PROJECT_OVERSEE)
+  @ApiOperation({ summary: 'Admin makes a listed episode free for members (a paid one is repriced instead)' })
+  adminSetAccessFlags(
+    @Param('episodeId', ID) episodeId: string,
+    @Body() dto: SetAccessFlagsRequestDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.pricing.setAccessFlags(episodeId, dto, user, 'read');
+  }
+
   @Get('episodes/:episodeId/publications')
   @ApiOperation({ summary: 'Every release of an episode, newest first' })
   list(@Param('episodeId', ID) episodeId: string, @CurrentUser() user: AuthenticatedUser) {

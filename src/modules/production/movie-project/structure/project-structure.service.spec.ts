@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 import { EpisodeStatus, ProjectStatus, UserRole } from '@prisma/client';
 import type { PrismaService } from 'src/infrastructure/prisma/prisma.service';
 import type { AuditLogService } from 'src/modules/platform/audit-log/audit-log.service';
@@ -10,7 +10,7 @@ const REVIEWER = { id: 'rev', role: UserRole.CONTENT_MANAGER };
 const PROJECT = { id: 'p1', status: ProjectStatus.DRAFT };
 const DEADLINE = '2099-01-10';
 const NEW_EPISODE = { title: ' Tập mới ', deliveryDeadline: DEADLINE } as NewEpisodeDto;
-const SEASON = { id: 's1', movieId: 'p1', releaseStartDate: null, releaseEndDate: null };
+const SEASON = { id: 's1', movieId: 'p1', releaseStartDate: null };
 
 describe('ProjectStructureService', () => {
   const db = {
@@ -40,7 +40,6 @@ describe('ProjectStructureService', () => {
     status: EpisodeStatus.DRAFT,
     dueDate: null as Date | null,
     deliveryDeadline: new Date(DEADLINE),
-    expectedReleaseDate: null as Date | null,
     project: PROJECT,
     ...overrides,
   });
@@ -139,29 +138,27 @@ describe('ProjectStructureService', () => {
       );
     });
 
-    it('saves the title and keeps the window dates not sent', async () => {
+    it('saves the title and keeps the release day not sent', async () => {
       const start = new Date('2099-02-01');
-      db.season.findUnique.mockResolvedValue({ ...SEASON, releaseStartDate: start, episodes: [] });
-      await service.updateSeason('s1', { title: 'Mới', releaseEndDate: '2099-03-01' }, REVIEWER);
+      db.season.findUnique.mockResolvedValue({ ...SEASON, releaseStartDate: start });
+      await service.updateSeason('s1', { title: 'Mới' }, REVIEWER);
       expect(db.season.update).toHaveBeenCalledWith({
         where: { id: 's1' },
-        data: { title: 'Mới', releaseStartDate: start, releaseEndDate: new Date('2099-03-01') },
+        data: { title: 'Mới', releaseStartDate: start },
       });
     });
 
-    it('refuses a window that leaves an expected release outside, naming the episode', async () => {
-      db.season.findUnique.mockResolvedValue({
-        ...SEASON,
-        episodes: [{ episodeNumber: 4, expectedReleaseDate: new Date('2099-06-01') }],
+    it('sets or clears the release day, and answers 404 for an unknown season', async () => {
+      await service.updateSeason('s1', { releaseStartDate: '2099-03-02' }, REVIEWER);
+      expect(db.season.update).toHaveBeenLastCalledWith({
+        where: { id: 's1' },
+        data: { title: undefined, releaseStartDate: new Date('2099-03-02') },
       });
-      await expect(service.updateSeason('s1', { releaseEndDate: '2099-03-01' }, REVIEWER)).rejects.toThrow(/Episode 4/);
-      expect(db.season.update).not.toHaveBeenCalled();
-    });
-
-    it('answers 404 for an unknown season and refuses an inverted window', async () => {
-      await expect(
-        service.updateSeason('s1', { releaseStartDate: '2099-03-02', releaseEndDate: '2099-03-01' }, REVIEWER),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      await service.updateSeason('s1', { releaseStartDate: null }, REVIEWER);
+      expect(db.season.update).toHaveBeenLastCalledWith({
+        where: { id: 's1' },
+        data: { title: undefined, releaseStartDate: null },
+      });
       db.season.findUnique.mockResolvedValue(null);
       await expect(service.updateSeason('x', {}, REVIEWER)).rejects.toBeInstanceOf(NotFoundException);
     });
@@ -220,14 +217,6 @@ describe('ProjectStructureService', () => {
       expect(db.episode.update).toHaveBeenCalledWith({
         where: { id: 'e1' },
         data: { deliveryDeadline: new Date('2099-02-20'), dueDate: new Date('2099-02-20') },
-      });
-    });
-
-    it('sets the expected release alone', async () => {
-      await service.updateEpisode('e1', { expectedReleaseDate: '2099-02-20' }, REVIEWER);
-      expect(db.episode.update).toHaveBeenCalledWith({
-        where: { id: 'e1' },
-        data: { expectedReleaseDate: new Date('2099-02-20') },
       });
     });
 

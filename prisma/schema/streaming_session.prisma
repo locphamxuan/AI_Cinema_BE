@@ -49,6 +49,8 @@ model StreamingSession {
   /// When watch_progress was last written for this session. Heartbeats persist the resume
   /// hint at most once a minute; stop and complete always write.
   lastProgressAt       DateTime?              @map("last_progress_at") @db.Timestamptz(6)
+  /// Last beat that played (watchedSeconds > 0); a stream paused 2 minutes stops holding a slot (BR-34).
+  lastPlayedAt         DateTime?              @map("last_played_at") @db.Timestamptz(6)
   endedAt              DateTime?              @map("ended_at") @db.Timestamptz(6)
   endReason            StreamingEndReason?    @map("end_reason")
   ipAddress            String?                @map("ip_address") @db.VarChar(45)

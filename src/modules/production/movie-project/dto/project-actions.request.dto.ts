@@ -51,15 +51,6 @@ export class UpdateEpisodeRequestDto {
   @IfSent()
   @IsCalendarDay()
   deliveryDeadline?: string;
-
-  @ApiPropertyOptional({
-    example: '2026-12-10',
-    nullable: true,
-    description: "Expected release day within the season's window, not before the deadline; null clears it.",
-  })
-  @IsCalendarDay()
-  @IsOptional()
-  expectedReleaseDate?: string | null;
 }
 
 export class UpdateSeasonRequestDto {
@@ -70,13 +61,12 @@ export class UpdateSeasonRequestDto {
   @IsOptional()
   title?: string | null;
 
-  @ApiPropertyOptional({ example: '2026-12-01', nullable: true, description: 'null clears it (BR-60).' })
+  @ApiPropertyOptional({
+    example: '2026-12-01',
+    nullable: true,
+    description: 'The day the season is released; null clears it (BR-60).',
+  })
   @IsCalendarDay()
   @IsOptional()
   releaseStartDate?: string | null;
-
-  @ApiPropertyOptional({ example: '2026-12-31', nullable: true, description: 'null clears it (BR-60).' })
-  @IsCalendarDay()
-  @IsOptional()
-  releaseEndDate?: string | null;
 }

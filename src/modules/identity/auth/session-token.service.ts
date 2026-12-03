@@ -38,10 +38,16 @@ export class SessionTokenService {
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
-  async issue(user: Pick<User, 'id' | 'role'>): Promise<TokenPair> {
+  /** `deviceKey` is the member's install (X-Device-Id), so removing that device can sign this session out. */
+  async issue(user: Pick<User, 'id' | 'role'>, deviceKey?: string | null): Promise<TokenPair> {
     const refreshToken = newRefreshToken();
     await this.prisma.refreshToken.create({
-      data: { userId: user.id, tokenHash: hashRefreshToken(refreshToken), expiresAt: this.refreshExpiry() },
+      data: {
+        userId: user.id,
+        tokenHash: hashRefreshToken(refreshToken),
+        expiresAt: this.refreshExpiry(),
+        deviceKey: deviceKey ?? null,
+      },
     });
     return { accessToken: await this.signAccess(user), refreshToken, accessTokenExpiresIn: this.accessTtl };
   }
@@ -60,7 +66,7 @@ export class SessionTokenService {
     const retried =
       stored.revokedAt && stored.replacedById && Date.now() - stored.revokedAt.getTime() <= REUSE_GRACE_MS;
     if (retried && stored.expiresAt > new Date() && stored.user.isActive) {
-      return { userId: stored.userId, tokens: await this.swap(stored.replacedById!, stored.user) };
+      return { userId: stored.userId, tokens: await this.swap(stored.replacedById!, stored.user, stored.deviceKey) };
     }
     // Only a token that was swapped for another one can be replayed by a thief. A token revoked by a sign-out,
     // a password change or a lock has no successor: a stale app presenting it must not sign out every device.
@@ -75,7 +81,7 @@ export class SessionTokenService {
     if (stored.expiresAt <= new Date() || !stored.user.isActive) throw invalidRefreshToken();
 
     try {
-      return { userId: stored.userId, tokens: await this.swap(stored.id, stored.user) };
+      return { userId: stored.userId, tokens: await this.swap(stored.id, stored.user, stored.deviceKey) };
     } catch (error) {
       // Two refreshes of the same token at once: the loser reads it again and carries on from the winner's swap.
       if (retry && error instanceof UnauthorizedException) return this.rotate(refreshToken, false);
@@ -84,11 +90,15 @@ export class SessionTokenService {
   }
 
   /** Replaces one live refresh token with a new pair; only the request that revokes it first wins a double refresh. */
-  private async swap(tokenId: string, user: Pick<User, 'id' | 'role'>): Promise<TokenPair> {
+  private async swap(
+    tokenId: string,
+    user: Pick<User, 'id' | 'role'>,
+    deviceKey: string | null = null,
+  ): Promise<TokenPair> {
     const next = newRefreshToken();
     await this.prisma.$transaction(async (tx) => {
       const created = await tx.refreshToken.create({
-        data: { userId: user.id, tokenHash: hashRefreshToken(next), expiresAt: this.refreshExpiry() },
+        data: { userId: user.id, tokenHash: hashRefreshToken(next), expiresAt: this.refreshExpiry(), deviceKey },
       });
       const { count } = await tx.refreshToken.updateMany({
         where: { id: tokenId, revokedAt: null },

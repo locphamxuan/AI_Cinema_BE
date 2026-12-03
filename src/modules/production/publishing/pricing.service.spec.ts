@@ -123,4 +123,15 @@ describe('PricingService', () => {
     );
     expect(db.episode.update).not.toHaveBeenCalled();
   });
+
+  it('lets the Admin reprice a released episode from the film list, and never leaves a released one without a price', async () => {
+    access.episode.mockResolvedValue({ ...EPISODE, status: 'PUBLISHED', coinPrice: 5 });
+    await service.setPrice('e1', 8, ADMIN, 'read');
+    expect(access.episode).toHaveBeenLastCalledWith('e1', ADMIN, 'read');
+
+    access.episode.mockResolvedValue({ ...EPISODE, status: 'PUBLISHED', coinPrice: 0, isFreeForMember: true });
+    await expect(service.setAccessFlags('e1', { isFreeForMember: false }, ADMIN)).rejects.toMatchObject({
+      response: expect.objectContaining({ details: { reason: 'PRICE_REQUIRED' } }),
+    });
+  });
 });
