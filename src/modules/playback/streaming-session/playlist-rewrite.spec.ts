@@ -1,4 +1,4 @@
-import { isHlsPlaylist, selectVariants, variantLines } from './playlist-rewrite';
+import { isHlsPlaylist, selectVariants, variantLines, withoutClosedCaptions } from './playlist-rewrite';
 
 const STREAM_URL = 'https://cdn.example.com/public/hls/asset-1/master.m3u8';
 
@@ -23,7 +23,16 @@ describe('playlist-rewrite', () => {
   it('keeps renditions at or below the ceiling and those without a resolution', () => {
     const variants = selectVariants(MASTER, STREAM_URL, 720);
     expect(variants.map((variant) => variant.folder)).toEqual(['720p', 'audio-only']);
-    expect(variants[0].tag).toBe('#EXT-X-STREAM-INF:BANDWIDTH=2800000,RESOLUTION=1280x720');
+    expect(variants[0].tag).toBe('#EXT-X-STREAM-INF:BANDWIDTH=2800000,RESOLUTION=1280x720,CLOSED-CAPTIONS=NONE');
+  });
+
+  it('declares no closed captions, so players never draw ones muxed into the picture (03/12/2026)', () => {
+    expect(withoutClosedCaptions('#EXT-X-STREAM-INF:BANDWIDTH=1,CLOSED-CAPTIONS="cc1",RESOLUTION=640x360')).toBe(
+      '#EXT-X-STREAM-INF:BANDWIDTH=1,RESOLUTION=640x360,CLOSED-CAPTIONS=NONE',
+    );
+    expect(withoutClosedCaptions('#EXT-X-STREAM-INF:BANDWIDTH=1,CLOSED-CAPTIONS=NONE')).toBe(
+      '#EXT-X-STREAM-INF:BANDWIDTH=1,CLOSED-CAPTIONS=NONE',
+    );
   });
 
   it('treats a wide film by its rung, not its pixel height', () => {

@@ -44,7 +44,7 @@ export function selectVariants(raw: string, streamUrl: string, ceiling: number):
     // RESOLUTION. Renditions with neither stay (never strip the only way to play).
     const height = qualityRung(folder)?.height ?? heightByUri.get(absolute) ?? null;
     if (height !== null && height > ceiling) continue;
-    allowed.push({ tag: rawLines[i], folder });
+    allowed.push({ tag: withoutClosedCaptions(rawLines[i]), folder });
   }
   return allowed;
 }
@@ -101,4 +101,14 @@ function mapUriTag(line: string, uriOf: (uri: string) => PlaylistUri | null): Va
     suffix: line.slice(valueStart + value.length - (quoted ? 1 : 0)),
     uri,
   };
+}
+
+/**
+ * Says the rendition carries no closed captions. Without it the native players (ExoPlayer, AVPlayer) look for
+ * CEA-608 captions inside the video and draw them on their own, so a film muxed with captions kept showing them with
+ * the app's subtitles turned off (owner, 03/12/2026). The app's WebVTT tracks are the only subtitles.
+ */
+export function withoutClosedCaptions(tag: string): string {
+  const stripped = tag.replace(/,CLOSED-CAPTIONS=("[^"]*"|NONE)/, '');
+  return `${stripped.trimEnd()},CLOSED-CAPTIONS=NONE`;
 }

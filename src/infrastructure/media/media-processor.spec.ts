@@ -28,6 +28,26 @@ describe('FFmpeg HLS ladder (LI-02)', () => {
     expect(args.at(-1)).toBe('%v/index.m3u8');
   });
 
+  it('leaves every subtitle, data and closed-caption stream out of the HLS output (03/12/2026)', () => {
+    const encoded = hlsArguments('/tmp/in.mp4', { durationSeconds: 60, height: 720, hasAudio: true });
+    expect(encoded).toEqual(expect.arrayContaining(['-sn', '-dn']));
+    expect(valueAfter(encoded, '-a53cc:v:0')).toBe('0');
+    expect(valueAfter(encoded, '-a53cc:v:1')).toBe('0');
+
+    const copied = hlsArguments('/tmp/in.mp4', {
+      durationSeconds: 60,
+      width: 1280,
+      height: 720,
+      hasAudio: false,
+      videoCodec: 'h264',
+      pixelFormat: 'yuv420p',
+      rotated: false,
+      videoBitrate: 2_000_000,
+    });
+    expect(valueAfter(copied, '-c:v:0')).toBe('copy');
+    expect(valueAfter(copied, '-bsf:v:0')).toBe('filter_units=remove_types=6');
+  });
+
   it('maps no audio for a silent source', () => {
     const args = hlsArguments('/tmp/in.mov', { durationSeconds: 60, height: 720, hasAudio: false });
 
