@@ -146,6 +146,8 @@ jobs:
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
           DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        # api and migrate share layers: pulling them at once races in containerd ("failed commit ... rename"),
+        # so they are pulled one after the other, each retried.
         run: |
           set -e
 
@@ -162,5 +164,5 @@ jobs:
             -p "$DEPLOY_PORT" \
             -o StrictHostKeyChecking=yes \
             "$DEPLOY_USER@$DEPLOY_HOST" \
-            "cd /opt/ai-cinema && docker compose pull api migrate && docker compose up -d --no-build && docker image prune -f"
+            'cd /opt/ai-cinema && for service in api migrate; do for attempt in 1 2 3; do docker compose pull "$service" && break; [ "$attempt" = 3 ] && exit 1; echo "pull $service failed, retrying"; sleep 10; done; done && docker compose up -d --no-build && docker image prune -f'
             
