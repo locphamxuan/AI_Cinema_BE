@@ -5,7 +5,6 @@ import { AuditLogService } from 'src/modules/platform/audit-log/audit-log.servic
 import { CONTENT_EVENT } from 'src/modules/platform/audit-log/content-events';
 import { NotificationService } from 'src/modules/platform/notification/notification.service';
 import { assertLegalProfileComplete } from 'src/modules/production/studio/studio-legal-profile';
-import { StudioMailService } from 'src/modules/production/studio/studio-mail.service';
 import { ContractCompletionService, vnd } from './contract-completion.service';
 import { ContractHandoffService } from './contract-handoff.service';
 import { recordContractEvent, tellContractUpdate } from './contract-notice';
@@ -40,7 +39,6 @@ export class StudioContractService {
     private readonly completion: ContractCompletionService,
     private readonly notifications: NotificationService,
     private readonly auditLog: AuditLogService,
-    private readonly mails: StudioMailService,
     private readonly handoffs: ContractHandoffService,
   ) {}
 
@@ -116,7 +114,7 @@ export class StudioContractService {
     assertContractStatus(round, ContractStatus.ADMIN_COUNTERED, 'sign');
     await this.signatures.assertCounterpartSigned(this.prisma, contractId, ContractDocumentSide.STUDIO);
     const prepared = await this.prepare(round, file);
-    return this.signing(prepared, async (tx, mailIds) => {
+    return this.signing(prepared, async (tx) => {
       const contract = await lockedContract(tx, contractId, actor.studioId);
       assertContractStatus(contract, ContractStatus.ADMIN_COUNTERED, 'sign');
       // Rendered while the round is still open, so the FINAL copy prints the same ceiling as the Admin's copy.
@@ -125,7 +123,7 @@ export class StudioContractService {
         where: { id: contractId },
         data: { status: ContractStatus.SIGNED, studioSignedAt: prepared.signedAt },
       });
-      return this.completion.complete(tx, contractId, null, mailIds);
+      return this.completion.complete(tx, contractId, null);
     });
   }
 
@@ -184,13 +182,10 @@ export class StudioContractService {
 
   private async signing<T>(
     prepared: PreparedSignature,
-    work: (tx: PrismaTx, mailIds: (string | null)[]) => Promise<T>,
+    work: (tx: PrismaTx) => Promise<T>,
   ): Promise<T> {
-    const mailIds: (string | null)[] = [];
     try {
-      const result = await this.prisma.$transaction((tx) => work(tx, mailIds));
-      await this.mails.dispatch(...mailIds);
-      return result;
+      return await this.prisma.$transaction((tx) => work(tx));
     } catch (error) {
       await this.signatures.discard(prepared);
       throw error;
