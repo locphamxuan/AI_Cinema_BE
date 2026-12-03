@@ -31,7 +31,9 @@ describe('ContractSignatureService', () => {
     contractDocument: { create: jest.fn() },
     contract: { findUniqueOrThrow: jest.fn() },
   };
+  // `render` reads through the client outside the transaction; the same fake stands for both here.
   const service = new ContractSignatureService(
+    tx as never,
     storage as unknown as ObjectStorage,
     templates as unknown as ContractTemplateService,
   );
@@ -73,9 +75,11 @@ describe('ContractSignatureService', () => {
     expect(storage.putBuffer).not.toHaveBeenCalled();
   });
 
-  it('records the signature with its signer and stores the copy carrying it', async () => {
+  it('draws and stores the copy before the transaction, then records the signature and the copy in it', async () => {
     const prepared = await service.prepare('p1', ContractDocumentSide.STUDIO, upload(pngImage()));
 
+    await service.render('c1', prepared, 'u1', false);
+    expect(tx.contractSignature.create).not.toHaveBeenCalled();
     await service.attach(tx as never, 'c1', prepared, 'u1', false);
 
     expect(tx.contractSignature.create).toHaveBeenCalledWith({
@@ -113,6 +117,7 @@ describe('ContractSignatureService', () => {
     });
     const prepared = await service.prepare('p1', ContractDocumentSide.ADMIN, upload(pngImage()));
 
+    await service.render('c1', prepared, 'admin', true);
     await service.attach(tx as never, 'c1', prepared, 'admin', true);
 
     expect(tx.contractSignature.findUniqueOrThrow).toHaveBeenCalledWith({
@@ -127,7 +132,22 @@ describe('ContractSignatureService', () => {
 
   it('refuses to complete a round the other side has not signed', async () => {
     const prepared = await service.prepare('p1', ContractDocumentSide.ADMIN, upload(pngImage()));
-    await expect(service.attach(tx as never, 'c1', prepared, 'admin', true)).rejects.toBeInstanceOf(ConflictException);
+    await expect(service.render('c1', prepared, 'admin', true)).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it('draws the next round a counter-offer opens, with the cost proposed', async () => {
+    const prepared = await service.prepare('p1', ContractDocumentSide.ADMIN, upload(pngImage()));
+    const next = { id: 'c2', round: 3, createdAt: new Date('2026-12-03T03:00:00Z'), costVnd: 90n };
+
+    await service.render('c1', prepared, 'admin', false, next);
+
+    expect(templates.signedCopy).toHaveBeenCalledWith(tx, 'c1', expect.any(Array), next);
+  });
+
+  it('records nothing for a signature whose copies were never drawn', async () => {
+    const prepared = await service.prepare('p1', ContractDocumentSide.ADMIN, upload(pngImage()));
+    await expect(service.attach(tx as never, 'c1', prepared, 'admin', false)).rejects.toThrow(/rendered before/);
+    expect(tx.contractSignature.create).not.toHaveBeenCalled();
   });
 
   it('names a round whose earlier signature has no image, before anything is uploaded', async () => {
@@ -151,7 +171,7 @@ describe('ContractSignatureService', () => {
 
   it('takes back every object it wrote when the signing transaction failed', async () => {
     const prepared = await service.prepare('p1', ContractDocumentSide.STUDIO, upload(pngImage()));
-    await service.attach(tx as never, 'c1', prepared, 'u1', false);
+    await service.render('c1', prepared, 'u1', false);
     expect(objects.size).toBe(2);
 
     await service.discard(prepared);
