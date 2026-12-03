@@ -177,6 +177,32 @@ describe('OpenAiCompatibleChatClient', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
+  it('falls back to the next model when the main one stays overloaded (503)', async () => {
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({ error: { message: 'The model is overloaded' } }, 503))
+      .mockResolvedValueOnce(jsonResponse({ error: { message: 'The model is overloaded' } }, 503))
+      .mockResolvedValueOnce(
+        jsonResponse({ choices: [{ message: { role: 'assistant', content: 'Xin chào' }, finish_reason: 'stop' }] }),
+      );
+    const client = new OpenAiCompatibleChatClient({ ...baseOptions, maxRetries: 1, fallbackModels: ['backup-model'] });
+
+    const result = await client.chat({ messages: [{ role: 'user', content: 'hello' }] });
+
+    expect(result).toMatchObject({ content: 'Xin chào', model: 'backup-model' });
+    expect(requestBody(fetchMock, 1).model).toBe('test-model');
+    expect(requestBody(fetchMock, 2).model).toBe('backup-model');
+  });
+
+  it('does not try another model when the request itself is refused (4xx)', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse({ error: { message: 'API key not valid' } }, 400));
+    const client = new OpenAiCompatibleChatClient({ ...baseOptions, fallbackModels: ['backup-model'] });
+
+    await expect(client.chat({ messages: [{ role: 'user', content: 'hello' }] })).rejects.toBeInstanceOf(
+      SupportAiUnavailableError,
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it('wraps network failures as a typed provider error', async () => {
     fetchMock.mockRejectedValueOnce(Object.assign(new TypeError('fetch failed'), { cause: { code: 'ECONNREFUSED' } }));
     const client = new OpenAiCompatibleChatClient({ ...baseOptions, maxRetries: 0 });
