@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { episodePlace } from 'src/modules/catalog/episode-place';
 import { RecommendationService } from 'src/modules/recommendation/recommendation.service';
 import { ViewingHistoryService } from 'src/modules/viewing-history/viewing-history.service';
 
@@ -36,6 +37,8 @@ export class HomeFeedService {
         posterUrl: row.episode.movie.posterUrl,
         episodeId: row.episode.id,
         episodeNumber: row.episode.episodeNumber,
+        ...episodePlace(row.episode),
+        projectType: row.episode.movie.project?.projectType ?? null,
         positionSeconds: row.positionSeconds,
         durationSeconds: row.durationSeconds,
       }));

@@ -6,8 +6,9 @@ const progress = (movieId: string, episodeId: string) => ({
   durationSeconds: 600,
   episode: {
     id: episodeId,
-    episodeNumber: 1,
-    movie: { id: movieId, title: movieId, ageRating: null, posterUrl: null },
+    episodeNumber: 3,
+    season: { seasonNumber: 2, episodes: [{ episodeNumber: 2 }, { episodeNumber: 3 }] },
+    movie: { id: movieId, title: movieId, ageRating: null, posterUrl: null, project: { projectType: 'MULTI_SEASON' } },
   },
 });
 
@@ -39,5 +40,11 @@ describe('HomeFeedService', () => {
       ['m1', 'e2'],
       ['m2', 'e9'],
     ]);
+  });
+
+  it('tells the episode by its season, as the viewer counts it', async () => {
+    viewingHistory.listIncomplete.mockResolvedValue([progress('m1', 'e2')]);
+    const feed = await service.getHomeFeed('u1');
+    expect(feed.continueWatching[0]).toMatchObject({ seasonNumber: 2, numberInSeason: 2, projectType: 'MULTI_SEASON' });
   });
 });
