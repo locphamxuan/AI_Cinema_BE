@@ -80,7 +80,7 @@ export async function assignedProject(manager: Actor, episodes = 2): Promise<Pro
         episodes: Array.from({ length: episodes }, (_, i) => ({
           title: `Tập ${i + 1}`,
           targetDurationSeconds: 900,
-          deliveryDeadline: inDays(30),
+          deliveryDeadline: inDays(23),
         })),
       },
     ],
