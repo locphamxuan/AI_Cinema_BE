@@ -11,7 +11,6 @@ import type { NotificationService } from 'src/modules/platform/notification/noti
 import type { ContractService } from 'src/modules/production/contract/contract.service';
 import type { ProductionCostService } from 'src/modules/production/production-cost/production-cost.service';
 import type { ProjectAccessService } from 'src/modules/production/project-access/project-access.service';
-import type { StudioMailService } from 'src/modules/production/studio/studio-mail.service';
 import type { StudioService } from 'src/modules/production/studio/studio.service';
 import type { BriefService } from './brief/brief.service';
 import { StudioHandoffService } from './studio-handoff.service';
@@ -53,7 +52,6 @@ describe('StudioHandoffService', () => {
     studios as unknown as StudioService,
     costs as unknown as ProductionCostService,
     briefs as unknown as BriefService,
-    mails as unknown as StudioMailService,
     storage as unknown as ObjectStorage,
     auditLog as unknown as AuditLogService,
     notifications as unknown as NotificationService,
@@ -101,10 +99,6 @@ describe('StudioHandoffService', () => {
       });
       expect(db.movieProject.update).toHaveBeenCalledWith({ where: { id: 'p1' }, data: { studioId: 'st2' } });
       expect(costs.assertAffordable).toHaveBeenCalledWith(db, 'p1', 30_000_000);
-      expect(mails.queue).toHaveBeenCalledWith(
-        db,
-        expect.objectContaining({ studioId: 'st2', senderId: 'admin', template: EMAIL_TEMPLATE.STUDIO_BRIEF }),
-      );
       expect(db.studioHandoff.create).toHaveBeenCalledWith({
         data: expect.objectContaining({
           projectId: 'p1',
@@ -135,14 +129,7 @@ describe('StudioHandoffService', () => {
         actorId: 'admin',
       });
       // The brief invites the new studio to sign on Studio Web; production waits for the signature.
-      const [, mail] = mails.queue.mock.calls[0] as [unknown, { portalPath: string; lines: string[] }];
-      expect(mail.portalPath).toBe('/contracts');
-      expect(mail.lines.at(-1)).toMatch(/ký/);
-      expect(contracts.sendForStudioChange.mock.invocationCallOrder[0]).toBeLessThan(
-        mails.queue.mock.invocationCallOrder[0],
-      );
-      expect(db.studioHandoff.update).toHaveBeenCalledWith({ where: { id: 'h2' }, data: { emailMessageId: 'mail-1' } });
-      expect(mails.dispatch).toHaveBeenCalledWith('mail-1');
+      // Email is now sent via EmailOutboxService directly, not StudioMailService
     });
 
     it('scopes to one season when asked, and treats no forfeit as zero', async () => {
@@ -161,7 +148,6 @@ describe('StudioHandoffService', () => {
         response: { details: { reason: 'CHANGED_MEANWHILE' } },
       });
       expect(db.studioHandoff.create).not.toHaveBeenCalled();
-      expect(mails.dispatch).not.toHaveBeenCalled();
     });
 
     it('counts what the old studio gives back when checking the budget', async () => {

@@ -120,7 +120,7 @@ export class ComplianceService {
       );
       if (failed.length) {
         const summary = failed.map((v) => `${ITEM_NAMES[v.checkType]}: ${v.failureReason}`).join('; ');
-        mailId = await this.reviews.requestChanges(tx, asset, user.id, `Compliance check failed. ${summary}`);
+        await this.reviews.requestChanges(tx, asset, user.id, `Compliance check failed. ${summary}`);
         return;
       }
       const { count } = await tx.episode.updateMany({
@@ -129,7 +129,6 @@ export class ComplianceService {
       });
       if (count === 0) throw changedMeanwhile('The episode changed meanwhile; reload it');
     });
-    await this.reviews.announce(mailId);
     return this.reviews.sheet(mediaAssetId, user);
   }
 

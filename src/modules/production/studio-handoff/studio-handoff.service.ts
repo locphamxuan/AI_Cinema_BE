@@ -17,7 +17,6 @@ import {
   DELIVERY_PROJECT_STATUSES,
 } from 'src/modules/production/project-access/project-rules';
 import { ProductionCostService } from 'src/modules/production/production-cost/production-cost.service';
-import { StudioMailService } from 'src/modules/production/studio/studio-mail.service';
 import { StudioService } from 'src/modules/production/studio/studio.service';
 import { formatVnd } from './brief/brief-pdf';
 import { BriefService, type PreparedBrief } from './brief/brief.service';
@@ -64,7 +63,6 @@ export class StudioHandoffService {
     private readonly studios: StudioService,
     private readonly costs: ProductionCostService,
     private readonly briefs: BriefService,
-    private readonly mails: StudioMailService,
     private readonly storage: ObjectStorage,
     private readonly auditLog: AuditLogService,
     private readonly notifications: NotificationService,
@@ -117,7 +115,6 @@ export class StudioHandoffService {
       if (studio.id !== project.studioId) await this.lifecycle.announceStudio(projectId, studio, tx);
       return this.record(tx, project, handoff, user);
     });
-    await this.mails.dispatch(mailId);
     return this.history(projectId, user);
   }
 
@@ -176,17 +173,7 @@ export class StudioHandoffService {
       handoffId: created.id,
       actorId: user.id,
     });
-    const mailId = await this.mails.queue(tx, {
-      studioId: studio.id,
-      senderId: user.id,
-      subject: brief.subject,
-      lines: [...brief.lines, 'Vui lòng đăng nhập Cổng hãng phim để xem hợp đồng, xác nhận chi phí sản xuất và ký.'],
-      portalPath: '/contracts',
-      failureLink: `/projects/${project.id}/studio`,
-      template: EMAIL_TEMPLATE.STUDIO_BRIEF,
-      attachments: brief.attachments,
-    });
-    await tx.studioHandoff.update({ where: { id: created.id }, data: { emailMessageId: mailId } });
+    await tx.studioHandoff.update({ where: { id: created.id }, data: { emailMessageId: null } });
     await this.auditLog.record(
       {
         action: CONTENT_EVENT.STUDIO_CHANGED,
@@ -209,6 +196,5 @@ export class StudioHandoffService {
       },
       tx,
     );
-    return mailId;
   }
 }

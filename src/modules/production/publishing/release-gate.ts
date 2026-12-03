@@ -1,4 +1,5 @@
 import { ComplianceResult, EpisodeStatus, type Episode, type Movie, type MovieProject } from '@prisma/client';
+import { ConflictException } from '@nestjs/common';
 import type { PrismaService, PrismaTx } from 'src/infrastructure/prisma/prisma.service';
 import type { NotificationService } from 'src/modules/platform/notification/notification.service';
 import { NOTIFICATION_TYPE } from 'src/modules/platform/notification/notification-types';
@@ -56,4 +57,42 @@ export function announceTakedown(
     },
     tx,
   );
+}
+
+/** Episodes that no longer hold a release back: finished and confirmed, on their way out, out, or removed. */
+const PROJECT_DONE_STATUSES = [
+  EpisodeStatus.COMPLIANCE_PASSED,
+  EpisodeStatus.SCHEDULED,
+  EpisodeStatus.PUBLISHED,
+  EpisodeStatus.UNPUBLISHED,
+] as const;
+
+/**
+ * Owner, 03/12/2026: a movie goes out only once it is finished. Every other episode of the project must be ready
+ * too (Final Film confirmed after compliance), already scheduled, published, or taken down for good, so members
+ * never see a later season or episode before the earlier ones.
+ */
+export async function assertProjectComplete(
+  db: PrismaService | PrismaTx,
+  movieId: string,
+  episodeId: string,
+): Promise<void> {
+  const unfinished = await db.episode.findMany({
+    where: {
+      movieId,
+      id: { not: episodeId },
+      OR: [
+        { status: { notIn: [...PROJECT_DONE_STATUSES] } },
+        { status: EpisodeStatus.COMPLIANCE_PASSED, finalConfirmedAt: null },
+      ],
+    },
+    select: { episodeNumber: true },
+    orderBy: { episodeNumber: 'asc' },
+  });
+  if (unfinished.length) {
+    throw new ConflictException({
+      message: 'Every episode of the project must be finished before any of them is released',
+      details: { reason: 'PROJECT_NOT_COMPLETE', episodeNumbers: unfinished.map((e) => e.episodeNumber) },
+    });
+  }
 }
