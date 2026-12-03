@@ -16,7 +16,7 @@ import {
 } from 'src/modules/production/project-access/project-rules';
 import type { NewEpisodeDto, NewSeasonDto } from '../dto/create-movie-project.request.dto';
 import type { UpdateEpisodeRequestDto, UpdateSeasonRequestDto } from '../dto/project-actions.request.dto';
-import { changedDay, deadlineDay, seasonRelease } from '../episode-schedule';
+import { assertDeliveredBeforeRelease, changedDay, deadlineDay, seasonRelease } from '../episode-schedule';
 
 /** BR-37: at most 100 episodes in a season and 20 seasons in a movie, as the create form allows. */
 export const MAX_EPISODES_PER_SEASON = 100;
@@ -35,6 +35,10 @@ export class ProjectStructureService {
     const project = await this.access.project(projectId, user, 'manager');
     assertProjectStatus(project.status, OPEN_PROJECT_STATUSES, 'add a season');
     const release = seasonRelease(dto);
+    assertDeliveredBeforeRelease(
+      dto.episodes.map((episode) => deadlineDay(episode.deliveryDeadline)),
+      release.releaseStartDate,
+    );
     return this.prisma.$transaction(async (tx) => {
       await this.lockMovie(tx, projectId);
       await this.assertProjectEditable(tx, projectId, 'add a season');
@@ -75,6 +79,13 @@ export class ProjectStructureService {
     return this.prisma.$transaction(async (tx) => {
       await this.lockMovie(tx, project.id);
       await this.assertProjectEditable(tx, project.id, 'edit a season');
+      if (dto.releaseStartDate !== undefined) {
+        const episodes = await tx.episode.findMany({ where: { seasonId }, select: { deliveryDeadline: true } });
+        assertDeliveredBeforeRelease(
+          episodes.map((episode) => episode.deliveryDeadline),
+          releaseStartDate,
+        );
+      }
       const updated = await tx.season.update({ where: { id: seasonId }, data: { title: dto.title, releaseStartDate } });
       await this.record(tx, CONTENT_EVENT.SEASON_UPDATED, 'Season', seasonId, project.id, user.id, Object.keys(dto));
       return updated;
@@ -86,6 +97,7 @@ export class ProjectStructureService {
     if (!season) throw new NotFoundException('Season not found');
     const project = await this.access.project(season.movieId, user, 'manager');
     assertProjectStatus(project.status, OPEN_PROJECT_STATUSES, 'add an episode');
+    assertDeliveredBeforeRelease([deadlineDay(dto.deliveryDeadline)], season.releaseStartDate);
     return this.prisma.$transaction(async (tx) => {
       await this.lockMovie(tx, project.id);
       await this.assertProjectEditable(tx, project.id, 'add an episode');
@@ -116,6 +128,13 @@ export class ProjectStructureService {
     }
     const { deliveryDeadline, ...fields } = dto;
     const schedule = this.scheduleChange(episode, deliveryDeadline);
+    if (deliveryDeadline !== undefined && episode.seasonId) {
+      const season = await this.prisma.season.findUnique({
+        where: { id: episode.seasonId },
+        select: { releaseStartDate: true },
+      });
+      assertDeliveredBeforeRelease([deadlineDay(deliveryDeadline)], season?.releaseStartDate);
+    }
     return this.prisma.$transaction(async (tx) => {
       await this.lockMovie(tx, episode.project.id);
       await this.assertProjectEditable(tx, episode.project.id, 'edit an episode');

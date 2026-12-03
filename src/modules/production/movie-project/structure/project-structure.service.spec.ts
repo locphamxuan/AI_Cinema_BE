@@ -1,4 +1,4 @@
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { EpisodeStatus, ProjectStatus, UserRole } from '@prisma/client';
 import type { PrismaService } from 'src/infrastructure/prisma/prisma.service';
 import type { AuditLogService } from 'src/modules/platform/audit-log/audit-log.service';
@@ -23,7 +23,13 @@ describe('ProjectStructureService', () => {
       findUniqueOrThrow: jest.fn(),
       update: jest.fn(),
     },
-    episode: { aggregate: jest.fn(), count: jest.fn(), create: jest.fn(), update: jest.fn() },
+    episode: {
+      aggregate: jest.fn(),
+      count: jest.fn(),
+      create: jest.fn(),
+      update: jest.fn(),
+      findMany: jest.fn().mockResolvedValue([]),
+    },
   };
   const prisma = { ...db, $transaction: jest.fn((work: (tx: unknown) => Promise<unknown>) => work(db)) };
   const access = { project: jest.fn(), episode: jest.fn() };
@@ -161,6 +167,13 @@ describe('ProjectStructureService', () => {
       });
       db.season.findUnique.mockResolvedValue(null);
       await expect(service.updateSeason('x', {}, REVIEWER)).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it('refuses a release day on or before an episode delivery deadline', async () => {
+      db.episode.findMany.mockResolvedValueOnce([{ deliveryDeadline: new Date('2099-03-02') }]);
+      await expect(service.updateSeason('s1', { releaseStartDate: '2099-03-02' }, REVIEWER)).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
     });
   });
 

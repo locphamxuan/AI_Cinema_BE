@@ -23,3 +23,14 @@ export function changedDay(value: string | null | undefined, current: Date | nul
 export function seasonRelease(season: { releaseStartDate?: string | null }): { releaseStartDate: Date | null } {
   return { releaseStartDate: optionalDay(season.releaseStartDate) ?? null };
 }
+
+/** The studio delivers every episode before its season is released (03/12/2026): deadline strictly before release. */
+export function assertDeliveredBeforeRelease(deadlines: (Date | null)[], release: Date | null | undefined): void {
+  if (!release) return;
+  if (deadlines.some((deadline) => deadline && deadline >= release)) {
+    throw new BadRequestException({
+      message: 'A delivery deadline must be before the season release day',
+      details: { reason: 'DEADLINE_NOT_BEFORE_RELEASE' },
+    });
+  }
+}

@@ -16,7 +16,7 @@ import {
 } from 'src/modules/production/project-access/project-rules';
 import { revisionSummary } from './revision-summary';
 import { resolveGenreIds } from './genre-resolver';
-import { deadlineDay, seasonRelease } from './episode-schedule';
+import { assertDeliveredBeforeRelease, deadlineDay, seasonRelease } from './episode-schedule';
 import { StudioService } from 'src/modules/production/studio/studio.service';
 import { ProjectLifecycleService } from './project-lifecycle.service';
 import { studioPosterOf } from 'src/modules/production/studio-portal/poster/studio-poster.view';
@@ -92,14 +92,16 @@ export class MovieProjectService {
       assertFormatAllows(dto.projectType, { seasons: dto.seasons!.length, episodesInSeason: season.episodes.length });
     }
     const seasons = (dto.seasons ?? []).map((season) => {
-      return {
-        season,
-        release: seasonRelease(season),
-        episodes: season.episodes.map((episode) => ({
-          episode,
-          deliveryDeadline: deadlineDay(episode.deliveryDeadline),
-        })),
-      };
+      const release = seasonRelease(season);
+      const episodes = season.episodes.map((episode) => ({
+        episode,
+        deliveryDeadline: deadlineDay(episode.deliveryDeadline),
+      }));
+      assertDeliveredBeforeRelease(
+        episodes.map((e) => e.deliveryDeadline),
+        release.releaseStartDate,
+      );
+      return { season, release, episodes };
     });
     const projectId = await this.prisma.$transaction(async (tx) => {
       const genreIds = await resolveGenreIds(tx, dto.genreIds, dto.genreNames);
