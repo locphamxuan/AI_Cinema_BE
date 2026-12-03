@@ -271,7 +271,7 @@ describe('Coin purchases and the monthly plan (e2e)', () => {
       expect(await wallet(member)).toMatchObject({ mainBalance: 100 });
     });
 
-    it('requires a signed-in member', async () => {
+    it('requires a member', async () => {
       await request(app.getHttpServer())
         .post(`/api/episodes/${episodeId(0)}/purchase`)
         .expect(401);

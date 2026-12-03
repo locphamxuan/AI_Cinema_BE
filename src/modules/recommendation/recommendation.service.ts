@@ -91,7 +91,7 @@ export class RecommendationService {
     return rows.slice(offset, offset + limit);
   }
 
-  /** Platform-wide trending films, filtered by the signed-in Member's age gate. */
+  /** Platform-wide trending films, filtered by the Member's age gate. */
   async trending(userId: string, query?: PaginateQuery): Promise<RecommendationResponseDto[]> {
     const limit = Math.min(Math.max(query?.limit ?? 20, 1), 100);
     const page = Math.max(query?.page ?? 1, 1);

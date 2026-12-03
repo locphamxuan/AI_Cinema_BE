@@ -7,7 +7,7 @@ import { ProgressViewDto } from 'src/modules/playback/watch-progress/dto/progres
 
 const ID = new ParseUUIDPipe({ version: '4' });
 
-/** Signed-in Members only. */
+/** Members only. */
 @ApiTags('playback')
 @ApiBearerAuth()
 @Controller('playback')

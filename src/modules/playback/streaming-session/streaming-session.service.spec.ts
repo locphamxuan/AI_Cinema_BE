@@ -110,7 +110,7 @@ describe('StreamingSessionService.create', () => {
     expect(devices.check).not.toHaveBeenCalled();
   });
 
-  it('requires a signed-in Member before checking access', async () => {
+  it('requires a Member before checking access', async () => {
     await expect(service.create({ episodeId: 'ep-1', userId: '' })).rejects.toThrow(BadRequestException);
     expect(access.verify).not.toHaveBeenCalled();
   });

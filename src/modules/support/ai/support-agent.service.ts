@@ -213,7 +213,7 @@ export class SupportAgentService {
     ];
   }
 
-  /** Data tools are only read-only and scoped by the signed-in member id, never by model args. */
+  /** Data tools are only read-only and scoped by the member id, never by model args. */
   private async executeTool(
     memberId: string,
     call: ChatToolCall,

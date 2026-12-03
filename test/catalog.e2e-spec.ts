@@ -33,7 +33,7 @@ describe('Catalog (e2e)', () => {
   let listed: ProjectDetail;
   let unreleased: ProjectDetail;
 
-  /** A signed-in member: the catalog needs sign-in since 2026-12-01. */
+  /** A member: the catalog needs sign-in since 2026-12-01. */
   const asMember = <T>(path: string, status = 200): Promise<T> => viewer.get<T>(path, status);
   const episodeId = (i: number) => episodesOf(listed)[i].id;
 

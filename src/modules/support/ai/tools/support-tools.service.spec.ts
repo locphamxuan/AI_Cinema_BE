@@ -78,7 +78,7 @@ function buildTools() {
 }
 
 describe('SupportTools — member scoping', () => {
-  it('reads the wallet of the signed-in member only, ignoring any id in model arguments', async () => {
+  it('reads the wallet of the member only, ignoring any id in model arguments', async () => {
     const { tools, prisma } = buildTools();
     prisma.coinWallet.findUnique.mockResolvedValue({ mainBalance: 100, bonusBalance: 20, lots: [] });
 

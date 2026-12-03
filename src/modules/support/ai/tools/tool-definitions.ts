@@ -3,7 +3,7 @@ import type { ChatToolDefinition } from 'src/infrastructure/ai/llm-client';
 import { SUPPORT_QUICK_REPLY } from '../../shared/support-status';
 
 /** Read-only tools the AI may call (plan §5.2). None of them writes, and none takes memberId
- * from the model: the chat layer always passes the signed-in member's id. */
+ * from the model: the chat layer always passes the member's id. */
 export const SUPPORT_TOOL = {
   GET_MEMBER_WALLET: 'get_member_wallet',
   GET_MEMBER_SUBSCRIPTION: 'get_member_subscription',

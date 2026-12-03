@@ -23,7 +23,7 @@ enum StreamingEndReason {
   SUPERSEDED
 }
 
-/// One signed-in Member playback attempt of Main Flow 3 (steps 11/14/15/21). mediaAssetId pins
+/// One Member playback attempt of Main Flow 3 (steps 11/14/15/21). mediaAssetId pins
 /// the reviewed version being played, the same way Publication pins its version.
 model StreamingSession {
   id                   String                 @id @default(uuid()) @db.Uuid
