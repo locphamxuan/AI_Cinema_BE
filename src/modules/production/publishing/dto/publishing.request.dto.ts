@@ -27,7 +27,7 @@ export class SetCoinPriceRequestDto {
   coinPrice: number;
 }
 
-/** "Miễn phí cho thành viên chưa mua gói": free for every signed-in member, with no price (owner, 2026-12-01). */
+/** "Miễn phí cho thành viên chưa mua gói": free for every member, with no price (owner, 2026-12-01). */
 export class SetAccessFlagsRequestDto {
   @ApiProperty({ example: true, description: 'True: free for members and the price cleared; false: a price is needed' })
   @IsBoolean()

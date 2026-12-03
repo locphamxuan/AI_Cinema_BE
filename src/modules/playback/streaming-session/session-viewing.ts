@@ -27,7 +27,7 @@ export interface ViewingUpdate {
  * One viewing update: clamps the position to the cached media length, credits watch
  * time from the server clock, crosses the completion threshold from platform settings,
  * and — for members, on the cadence the caller asks for — persists the progress row.
- * The session owner is a signed-in Member.
+ * The session owner is a Member.
  */
 export async function saveViewing(
   deps: ViewingDeps,

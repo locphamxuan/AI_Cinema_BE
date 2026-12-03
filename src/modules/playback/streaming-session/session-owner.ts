@@ -1,7 +1,7 @@
 import { ForbiddenException, UnauthorizedException } from '@nestjs/common';
 import { StreamingSessionStatus } from '@prisma/client';
 
-/** Who is calling a session-owned route: the signed-in Member, or nobody. */
+/** Who is calling a session-owned route: the Member, or nobody. */
 export interface SessionCaller {
   userId?: string;
 }

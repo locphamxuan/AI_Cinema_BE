@@ -27,7 +27,7 @@ describe('ProjectLifecycleService', () => {
   };
   const prisma = { ...db, $transaction: jest.fn((work: (tx: unknown) => Promise<unknown>) => work(db)) };
   const access = { project: jest.fn(), oversees: jest.fn() };
-  const notifications = { notify: jest.fn(), studioAccountIds: jest.fn().mockResolvedValue(['st1']) };
+  const notifications = { notify: jest.fn(), projectStudioAccountIds: jest.fn().mockResolvedValue(['st1']) };
   const auditLog = { record: jest.fn() };
   const service = new ProjectLifecycleService(
     prisma as unknown as PrismaService,
@@ -142,7 +142,7 @@ describe('ProjectLifecycleService', () => {
     expect(db.studioHandoff.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: { projectId: 'p1', milestoneStatus: 'BRIEF_SENT' } }),
     );
-    expect(notifications.studioAccountIds).toHaveBeenCalledWith('s1', db);
+    expect(notifications.projectStudioAccountIds).toHaveBeenCalledWith('p1', 's1', db);
     expect(notifications.notify).toHaveBeenCalledWith(
       ['manager', 'st1'],
       expect.objectContaining({ type: NOTIFICATION_TYPE.PROJECT_CANCELLED, payload: { projectId: 'p1' } }),

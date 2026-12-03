@@ -1,5 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
-import { changedDay, deadlineDay, optionalDay, seasonRelease } from './episode-schedule';
+import { assertDeliveredBeforeRelease, changedDay, deadlineDay, optionalDay, seasonRelease } from './episode-schedule';
 
 const day = (value: string) => new Date(value);
 
@@ -35,5 +35,19 @@ describe('episode schedule', () => {
   it('seasonRelease keeps one optional release day', () => {
     expect(seasonRelease({ releaseStartDate: '2026-12-01' })).toEqual({ releaseStartDate: day('2026-12-01') });
     expect(seasonRelease({})).toEqual({ releaseStartDate: null });
+  });
+
+  describe('assertDeliveredBeforeRelease', () => {
+    it('accepts deadlines before the release day, or no release day', () => {
+      expect(() => assertDeliveredBeforeRelease([day('2026-12-05')], day('2026-12-06'))).not.toThrow();
+      expect(() => assertDeliveredBeforeRelease([day('2026-12-09')], null)).not.toThrow();
+    });
+
+    it('refuses a deadline on or after the release day', () => {
+      expect(() => assertDeliveredBeforeRelease([day('2026-12-06')], day('2026-12-06'))).toThrow(BadRequestException);
+      expect(() => assertDeliveredBeforeRelease([day('2026-12-01'), day('2026-12-07')], day('2026-12-06'))).toThrow(
+        BadRequestException,
+      );
+    });
   });
 });

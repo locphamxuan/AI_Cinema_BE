@@ -31,7 +31,7 @@ const heartbeatRateLimit = {
 };
 
 /**
- * Signed-in members only (sign-in required since 2026-12-01); access is re-verified server-side.
+ * Members only (sign-in required since 2026-12-01); access is re-verified server-side.
  * The two playlist routes stay public: players cannot send auth headers, the signed query is the credential.
  */
 @ApiTags('playback')

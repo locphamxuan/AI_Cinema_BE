@@ -111,7 +111,7 @@ export class AccessDecisionService {
     return this.forMember(episode.id, userId, base);
   }
 
-  /** Everything a signed-in member needs: the plan, the bought rights, the balances, the gap. */
+  /** Everything a member needs: the plan, the bought rights, the balances, the gap. */
   private async forMember(episodeId: string, userId: string, base: DecisionBase): Promise<AccessDecisionDto> {
     const [plan, episodeAccess, planPrice] = await Promise.all([
       this.prisma.subscription.findFirst({

@@ -28,7 +28,7 @@ export interface NextEpisodeView {
 /**
  * Main Flow 3: verifies playback access, opens streaming sessions (step 11) and
  * tracks viewing through heartbeats until the viewer stops or finishes (steps
- * 15, 18–21). Playback sessions are available to signed-in Members only.
+ * 15, 18–21). Playback sessions are available to Members only.
  */
 @Injectable()
 export class StreamingSessionService {

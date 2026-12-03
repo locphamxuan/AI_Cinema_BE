@@ -5,7 +5,7 @@ export interface FreeTierEpisode {
 }
 
 export interface FreeTier {
-  /** A signed-in member may watch it without a plan and without Coins. */
+  /** A member may watch it without a plan and without Coins. */
   forMember: boolean;
 }
 

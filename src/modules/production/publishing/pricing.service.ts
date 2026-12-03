@@ -11,7 +11,7 @@ import { assertProjectStatus, OPEN_PROJECT_STATUSES } from 'src/modules/producti
 /**
  * MF-1 (2026-11-28): the Content Manager of the project prices each episode and flags which ones are free before
  * publishing (BR-29, BR-03/BR-19). The price must sit inside the Coin range the Admin sets (BR-47); a later change of
- * the range leaves the prices already set alone. Free access is only defined for signed-in Members.
+ * the range leaves the prices already set alone. Free access is only defined for Members.
  */
 const RELEASED: EpisodeStatus[] = [EpisodeStatus.PUBLISHED, EpisodeStatus.SCHEDULED];
 
@@ -66,7 +66,7 @@ export class PricingService {
 
   /**
    * The Content Manager ticks "Miễn phí cho thành viên chưa mua gói" (owner, 2026-12-01): the episode is free for every
-   * signed-in member and carries no price; unticked, it waits for a price in the Admin range before it can be
+   * member and carries no price; unticked, it waits for a price in the Admin range before it can be
    * released. Free access is a Member-only choice.
    */
   async setAccessFlags(

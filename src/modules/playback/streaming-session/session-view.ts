@@ -17,7 +17,7 @@ export interface CreateSessionInput {
 
 const MAX_IDEMPOTENCY_KEY_LENGTH = 100;
 
-/** Playback sessions require a signed-in Member. */
+/** Playback sessions require a Member. */
 export function assertCreateSessionInput(input: Pick<CreateSessionInput, 'userId' | 'idempotencyKey'>) {
   const { userId, idempotencyKey } = input;
   if (!userId) {

@@ -170,7 +170,7 @@ describe('SupportChatService.send — turn lock', () => {
 });
 
 describe('SupportChatService.send — happy path', () => {
-  it('passes the signed-in member and grounded turn to the agent and persists the star metadata', async () => {
+  it('passes the member and grounded turn to the agent and persists the star metadata', async () => {
     const { service, messages, agent, conversations, escalation } = buildChatService();
 
     const result = await service.send(MEMBER_ID, CONVERSATION_ID, { content: 'Số dư Xu của tôi?' });
