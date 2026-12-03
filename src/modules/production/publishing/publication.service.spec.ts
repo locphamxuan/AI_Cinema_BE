@@ -52,7 +52,13 @@ describe('PublicationService', () => {
       update: jest.fn(),
       updateMany: jest.fn(),
     },
-    episode: { findUniqueOrThrow: jest.fn(), update: jest.fn(), updateMany: jest.fn(), count: jest.fn() },
+    episode: {
+      findUniqueOrThrow: jest.fn(),
+      update: jest.fn(),
+      updateMany: jest.fn(),
+      count: jest.fn(),
+      findMany: jest.fn().mockResolvedValue([]),
+    },
     movieProject: { updateMany: jest.fn() },
     user: { findMany: jest.fn() },
     watchProgress: { findMany: jest.fn() },
@@ -162,6 +168,14 @@ describe('PublicationService', () => {
       expect(lifecycle.completeIfAllPublished).toHaveBeenCalledWith('p1', db);
     });
 
+    it('refuses to release or schedule while another episode of the project is unfinished', async () => {
+      db.episode.findMany.mockResolvedValueOnce([{ episodeNumber: 1 }]);
+      await expect(service.publish('e1', {}, ADMIN)).rejects.toMatchObject({
+        response: { details: { reason: 'PROJECT_NOT_COMPLETE', episodeNumbers: [1] } },
+      });
+      expect(db.publication.create).not.toHaveBeenCalled();
+    });
+
     it('clears the maintenance flag once a fixed version is back out (BR-56)', async () => {
       db.episode.findUniqueOrThrow.mockResolvedValue(episode({ revisionStartedAt: new Date() }));
       await service.publish('e1', {}, ADMIN);
@@ -215,7 +229,6 @@ describe('PublicationService', () => {
       expect(revisions.sendBack).toHaveBeenCalledWith(db, live, 'admin', 'Sai phụ đề');
       expect(db.episode.updateMany).not.toHaveBeenCalled();
       expect(entitlements.refundEpisodeRemoval).not.toHaveBeenCalled();
-      expect(revisions.announce).toHaveBeenCalledWith('mail-1');
     });
 
     it('takes an episode of a stopped project down only for good (BR-102)', async () => {
@@ -261,7 +274,6 @@ describe('PublicationService', () => {
         data: { status: EpisodeStatus.UNPUBLISHED },
       });
       expect(entitlements.refundEpisodeRemoval).toHaveBeenCalledWith(db, 'e1', UnpublishReason.COMPLIANCE_ISSUE);
-      expect(revisions.announce).toHaveBeenCalledWith(null);
       // Edge 1.4 (BR-69): every watch room on the episode is terminated after the commit.
       expect(roomTermination.episodeTakenDown).toHaveBeenCalledWith('e1');
     });

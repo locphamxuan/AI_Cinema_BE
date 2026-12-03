@@ -34,11 +34,10 @@ function setup(episodes = [episode(1, 'Cảnh 1…'), episode(2, null, 1)], proj
   };
   const prisma = { ...db, $transaction: jest.fn((work: (tx: unknown) => Promise<unknown>) => work(db)) };
   const access = { project: jest.fn().mockResolvedValue(project) };
-  const contracts = { sendTemplate: jest.fn().mockResolvedValue({ mailId: 'm1' }) };
+  const contracts = { sendTemplate: jest.fn().mockResolvedValue({}) };
   const studios = { assertUsable: jest.fn().mockResolvedValue({ id: 's1', name: 'Hãng A' }) };
   const notifications = { notify: jest.fn() };
   const auditLog = { record: jest.fn() };
-  const mails = { dispatch: jest.fn() };
   const lifecycle = { announceStudio: jest.fn() };
   const service = new ScriptService(
     prisma as never,
@@ -47,20 +46,18 @@ function setup(episodes = [episode(1, 'Cảnh 1…'), episode(2, null, 1)], proj
     studios as never,
     notifications as never,
     auditLog as never,
-    mails as never,
     lifecycle as never,
   );
-  return { service, db, contracts, mails, lifecycle, notifications };
+  return { service, db, contracts, lifecycle, notifications };
 }
 
 const CM = { id: 'cm', role: 'CONTENT_MANAGER' } as never;
 
 describe('ScriptService.complete (scripts per episode, 2026-12-01)', () => {
   it('sends the studio its contract once every episode has a script text or file', async () => {
-    const { service, contracts, mails, lifecycle, notifications, db } = setup();
+    const { service, contracts, lifecycle, notifications, db } = setup();
     const result = await service.complete('p1', { terms: 'Điều khoản' }, CM);
     expect(contracts.sendTemplate).toHaveBeenCalledWith(expect.anything(), 'p1', 'cm', 'Điều khoản');
-    expect(mails.dispatch).toHaveBeenCalledWith('m1');
     expect(lifecycle.announceStudio).not.toHaveBeenCalled();
     expect(notifications.notify).toHaveBeenCalledWith(
       ['cm'],
