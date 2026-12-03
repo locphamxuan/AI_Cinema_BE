@@ -1,23 +1,23 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { MovieProjectType } from '@prisma/client';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayMinSize,
   ArrayUnique,
   IsArray,
+  IsEnum,
   IsIn,
   IsInt,
   IsOptional,
   IsString,
   IsUUID,
-  Matches,
   Max,
   MaxLength,
   Min,
   MinLength,
   ValidateNested,
 } from 'class-validator';
-import { LANGUAGE_CODE } from 'src/common/validation/language-code';
 import { AGE_RATINGS } from './update-movie-project.request.dto';
 
 import { Trim } from 'src/common/validation/trim';
@@ -26,6 +26,8 @@ import { IsVnd } from 'src/modules/production/production-cost/dto/vnd';
 
 /** BR-31: any length the Reviewer wants; the bound only catches typos (12 h). */
 export const MAX_TARGET_DURATION_SECONDS = 12 * 60 * 60;
+/** An episode script fits a long screenplay; a file can go with it for anything longer. */
+export const SCRIPT_MAX_LENGTH = 200_000;
 
 export class NewEpisodeDto {
   @ApiProperty({ example: 'Tập 1: Tiếng gõ cửa lúc nửa đêm' })
@@ -49,19 +51,14 @@ export class NewEpisodeDto {
   deliveryDeadline: string;
 
   @ApiPropertyOptional({
-    example: '2026-12-10',
-    description: "Expected release day: within the season's release window, not before the deadline (BR-60).",
+    example: 'Cảnh 1. Một cô gái nhận được cuộc gọi lạ…',
+    description: 'The episode script, for the studio only.',
   })
-  @IsCalendarDay()
-  @IsOptional()
-  expectedReleaseDate?: string;
-
-  @ApiPropertyOptional({ example: 'Một cô gái nhận được cuộc gọi lạ…' })
   @Trim()
   @IsString()
-  @MaxLength(5000)
+  @MaxLength(SCRIPT_MAX_LENGTH)
   @IsOptional()
-  synopsis?: string;
+  script?: string;
 }
 
 export class NewSeasonDto {
@@ -72,15 +69,10 @@ export class NewSeasonDto {
   @IsOptional()
   title?: string;
 
-  @ApiPropertyOptional({ example: '2026-12-01', description: 'First day of the release window (BR-60).' })
+  @ApiPropertyOptional({ example: '2026-12-01', description: 'The day the season is released (BR-60).' })
   @IsCalendarDay()
   @IsOptional()
   releaseStartDate?: string;
-
-  @ApiPropertyOptional({ example: '2026-12-31', description: 'Last day of the release window (BR-60).' })
-  @IsCalendarDay()
-  @IsOptional()
-  releaseEndDate?: string;
 
   @ApiProperty({ type: [NewEpisodeDto] })
   @IsArray()
@@ -93,6 +85,10 @@ export class NewSeasonDto {
 
 /** Step 1 of MF-1: the Reviewer sets up the project and its season/episode structure (BR-12, BR-37). */
 export class CreateMovieProjectRequestDto {
+  @ApiProperty({ enum: MovieProjectType, description: 'Project format chosen by the Content Manager.' })
+  @IsEnum(MovieProjectType)
+  projectType: MovieProjectType;
+
   @ApiProperty({ example: 'Căn Hộ Số 13' })
   @Trim()
   @IsString()
@@ -140,7 +136,7 @@ export class CreateMovieProjectRequestDto {
   @IsOptional()
   synopsis?: string;
 
-  @ApiPropertyOptional({ enum: AGE_RATINGS, description: 'Viewer age rating; required before the first release.' })
+  @ApiPropertyOptional({ enum: AGE_RATINGS, description: 'T18 for an adults-only film; leave it out otherwise.' })
   @IsIn(AGE_RATINGS)
   @IsOptional()
   ageRating?: (typeof AGE_RATINGS)[number];
@@ -151,11 +147,6 @@ export class CreateMovieProjectRequestDto {
   @Max(2100)
   @IsOptional()
   releaseYear?: number;
-
-  @ApiPropertyOptional({ example: 'vi', default: 'vi' })
-  @Matches(LANGUAGE_CODE)
-  @IsOptional()
-  defaultLanguage?: string;
 
   @ApiPropertyOptional({
     description: 'Active studio from the catalog (BR-59); the Content Manager may also pick it before the contract.',

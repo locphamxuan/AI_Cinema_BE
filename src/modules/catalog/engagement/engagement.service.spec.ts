@@ -16,10 +16,10 @@ describe('EngagementService', () => {
     prisma.movie.count.mockResolvedValue(1);
   });
 
-  it('tells a Guest the counts and a Member whether they gave a heart', async () => {
-    prisma.movieLike.count.mockResolvedValueOnce(7);
+  it('tells a Member the counts and whether they gave a heart', async () => {
+    prisma.movieLike.count.mockResolvedValueOnce(7).mockResolvedValueOnce(0);
     prisma.episodeView.count.mockResolvedValueOnce(120);
-    expect(await service.summary('m1')).toEqual({ likeCount: 7, viewCount: 120, likedByMe: null });
+    expect(await service.summary('m1', 'u1')).toEqual({ likeCount: 7, viewCount: 120, likedByMe: false });
 
     prisma.movieLike.count.mockResolvedValueOnce(7).mockResolvedValueOnce(1);
     prisma.episodeView.count.mockResolvedValueOnce(120);
@@ -40,14 +40,14 @@ describe('EngagementService', () => {
     await expect(service.like('gone', 'u1')).rejects.toThrow(NotFoundException);
   });
 
-  it('counts a signed-in viewer once per episode in 30 minutes, every Guest play', async () => {
+  it('counts a Member once per episode in 30 minutes', async () => {
     prisma.episode.findFirst.mockResolvedValue({ id: 'e1' });
     prisma.episodeView.count.mockResolvedValueOnce(1).mockResolvedValueOnce(5);
     expect(await service.recordView('e1', 'u1')).toEqual({ counted: false, viewCount: 5 });
     expect(prisma.episodeView.create).not.toHaveBeenCalled();
 
-    prisma.episodeView.count.mockResolvedValueOnce(6);
-    expect(await service.recordView('e1')).toEqual({ counted: true, viewCount: 6 });
-    expect(prisma.episodeView.create).toHaveBeenCalledWith({ data: { episodeId: 'e1', userId: undefined } });
+    prisma.episodeView.count.mockResolvedValueOnce(0).mockResolvedValueOnce(6);
+    expect(await service.recordView('e1', 'u2')).toEqual({ counted: true, viewCount: 6 });
+    expect(prisma.episodeView.create).toHaveBeenCalledWith({ data: { episodeId: 'e1', userId: 'u2' } });
   });
 });

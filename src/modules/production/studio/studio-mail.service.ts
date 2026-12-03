@@ -57,7 +57,7 @@ export class StudioMailService {
         '',
         ...mail.lines,
         '',
-        `Xem chi tiết và thao tác trên Studio Web: ${portal}`,
+        `Xem chi tiết và thao tác trên Cổng hãng phim: ${portal}`,
         '',
         `Đầu mối: ${sender.fullName} - ${sender.email}. Trả lời thư này để trao đổi trực tiếp.`,
       ].join('\n'),

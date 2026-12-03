@@ -39,7 +39,6 @@ export class EpisodePurchaseService {
         movieId: true,
         episodeNumber: true,
         coinPrice: true,
-        isFreeForGuest: true,
         isFreeForMember: true,
       },
     });

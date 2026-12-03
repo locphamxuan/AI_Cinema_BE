@@ -9,7 +9,7 @@ const config = (aiMode: string) => ({ support: { aiMode, aiTimeoutMs: 5000 } }) 
 const message = (senderType: string, content: string, isInternal = false) =>
   ({ id: content, senderType, content, isInternal }) as unknown as SupportMessage;
 const HISTORY = [
-  message('MEMBER', 'Tôi đã trả 20 Coin nhưng tập 3 không phát được'),
+  message('MEMBER', 'Tôi đã trả 20 Xu nhưng tập 3 không phát được'),
   message('AI_CHATBOT', 'Mình đã kiểm tra: tập 3 đã được mở khóa.'),
   message('SUPPORT_AGENT', 'ghi chú nội bộ', true),
 ];
@@ -28,7 +28,7 @@ describe('HandoffSummaryAiService (audit 2026-11-12)', () => {
       '- Tập 3 đã mở khóa nhưng không phát.',
     );
     const [request] = chat.mock.calls[0] as [{ messages: { content: string }[] }];
-    expect(request.messages[1].content).toContain('Thành viên: Tôi đã trả 20 Coin');
+    expect(request.messages[1].content).toContain('Thành viên: Tôi đã trả 20 Xu');
     expect(request.messages[1].content).toContain('Trợ lý AI: Mình đã kiểm tra');
     expect(request.messages[1].content).not.toContain('ghi chú nội bộ');
   });

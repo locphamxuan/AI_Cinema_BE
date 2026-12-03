@@ -27,7 +27,7 @@ export interface ViewingUpdate {
  * One viewing update: clamps the position to the cached media length, credits watch
  * time from the server clock, crosses the completion threshold from platform settings,
  * and — for members, on the cadence the caller asks for — persists the progress row.
- * Guests keep nothing.
+ * The session owner is a Member.
  */
 export async function saveViewing(
   deps: ViewingDeps,
@@ -38,6 +38,8 @@ export async function saveViewing(
   // Watch time is credited from the server clock — the gap since the previous update on
   // this row — never by summing what the client claims; the claim only clamps it down.
   const credited = watchCreditSeconds(session.lastHeartbeatAt, now, input.watchedSeconds);
+  // A beat that played keeps the stream counted as watching (BR-34); a paused one only keeps it alive.
+  const played = (input.watchedSeconds ?? 0) > 0;
   // The media length was cached on the row at creation: no media_assets read per beat.
   const duration = session.durationSeconds;
   const position = duration
@@ -65,6 +67,7 @@ export async function saveViewing(
     data: {
       lastPositionSeconds: position,
       lastHeartbeatAt: now,
+      ...(played ? { lastPlayedAt: now } : {}),
       totalWatchedSeconds: { increment: credited },
       ...(writeProgress ? { lastProgressAt: now } : {}),
       ...(endReason ? { status: StreamingSessionStatus.ENDED, endReason, endedAt: now } : {}),
@@ -76,6 +79,7 @@ export async function saveViewing(
     ...session,
     lastPositionSeconds: position,
     lastHeartbeatAt: now,
+    lastPlayedAt: played ? now : session.lastPlayedAt,
     totalWatchedSeconds: session.totalWatchedSeconds + credited,
     lastProgressAt: writeProgress ? now : session.lastProgressAt,
     ...(endReason ? { status: StreamingSessionStatus.ENDED, endReason, endedAt: now } : {}),

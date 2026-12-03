@@ -38,7 +38,9 @@ export class MovieProjectController {
 
   @Get()
   @ApiOperation({ summary: 'Projects the caller may see, newest activity first' })
-  @ApiPaginatedResponse(MovieProjectSummaryDto, { filterableColumns: { status: ['$eq', '$in'], managerId: ['$eq'] } })
+  @ApiPaginatedResponse(MovieProjectSummaryDto, {
+    filterableColumns: { status: ['$eq', '$in'], managerId: ['$eq'], projectType: ['$eq', '$in'] },
+  })
   list(@Paginate() query: PaginateQuery, @CurrentUser() user: AuthenticatedUser) {
     return this.projects.list(query, user);
   }
@@ -88,6 +90,21 @@ export class MovieProjectController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.lifecycle.cancel(projectId, dto.reason, user);
+  }
+
+  @Post(':projectId/stop')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @RequirePermission(PERMISSION.PROJECT_MANAGE, PERMISSION.PROJECT_OVERSEE)
+  @ApiOperation({
+    summary:
+      'Stop a project: if no signed contract, cancels directly; if signed contract, marks STOPPED with reason; if completed, use unpublish instead',
+  })
+  stop(
+    @Param('projectId', ID) projectId: string,
+    @Body() dto: ReasonRequestDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.lifecycle.stop(projectId, dto.reason, user);
   }
 
   @Get(':projectId/events')

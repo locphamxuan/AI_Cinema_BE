@@ -70,18 +70,17 @@ export async function assignedProject(manager: Actor, episodes = 2): Promise<Pro
   const studio = await newStudio(manager);
   const project = await manager.post<ProjectDetail>('/projects', {
     title: `Dự án e2e ${Date.now()}`,
+    projectType: 'EPISODIC_SERIES',
     ideaDescription: 'Một bộ phim trinh thám AI dùng cho bộ test end-to-end.',
     genreIds: [genreId],
     studioId: studio.id,
     seasons: [
       {
         releaseStartDate: inDays(30),
-        releaseEndDate: inDays(90),
         episodes: Array.from({ length: episodes }, (_, i) => ({
           title: `Tập ${i + 1}`,
           targetDurationSeconds: 900,
           deliveryDeadline: inDays(30),
-          expectedReleaseDate: inDays(45 + i),
         })),
       },
     ],
@@ -90,11 +89,15 @@ export async function assignedProject(manager: Actor, episodes = 2): Promise<Pro
   return manager.get<ProjectDetail>(`/projects/${project.id}`);
 }
 
-/** MF-1 §2: the Content Manager writes the script and makes it final; the studio gets its contract. */
+/** Scripts per episode (2026-12-01): the Content Manager writes each one, then completes them; the studio gets its contract. */
 export async function finalScript(manager: Actor, projectId: string): Promise<void> {
-  await manager.post(`/projects/${projectId}/script/versions`, { content: 'CẢNH 1 — NỘI. PHÒNG LAB — ĐÊM' });
-  await manager.post(`/projects/${projectId}/script/review`, { approve: true });
-  await manager.post(`/projects/${projectId}/script/final-review`, { approve: true });
+  const project = await manager.get<ProjectDetail>(`/projects/${projectId}`);
+  for (const episode of episodesOf(project)) {
+    await manager.patch(`/episodes/${episode.id}`, {
+      script: `CẢNH 1 — Tập ${episode.episodeNumber}. NỘI. PHÒNG LAB — ĐÊM`,
+    });
+  }
+  await manager.post(`/projects/${projectId}/script/complete`, {});
 }
 
 /**

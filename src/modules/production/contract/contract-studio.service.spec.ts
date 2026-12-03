@@ -77,7 +77,7 @@ describe('StudioContractService', () => {
   const notifications = { notify: jest.fn(), adminIds: jest.fn(), studioAccountIds: jest.fn() };
   const auditLog = { record: jest.fn() };
   const mails = { queue: jest.fn(), dispatch: jest.fn() };
-  const handoffs = { assertAffordable: jest.fn(), budgetOf: jest.fn(), ceiling: jest.fn() };
+  const handoffs = { budgetOf: jest.fn(), ceiling: jest.fn() };
   const service = new StudioContractService(
     prisma as unknown as PrismaService,
     signatures as unknown as ContractSignatureService,
@@ -113,16 +113,18 @@ describe('StudioContractService', () => {
     expect(handoffs.budgetOf).toHaveBeenCalledWith(prisma, expect.objectContaining({ id: 'c1' }));
   });
 
-  it('refuses a quote above the budget ceiling and keeps nothing it stored', async () => {
+  it('takes a quote above the offered value: the studio proposes another price (owner, 2026-12-01)', async () => {
     db.contract.findFirst.mockResolvedValue(contract());
-    db.contract.findUniqueOrThrow.mockResolvedValue(contract());
-    handoffs.assertAffordable.mockRejectedValueOnce(new ConflictException('over budget'));
+    db.contract.findUniqueOrThrow
+      .mockResolvedValueOnce(contract())
+      .mockResolvedValue(contract({ status: ContractStatus.STUDIO_SIGNED }));
+    handoffs.ceiling.mockResolvedValue(200_000_000);
 
-    await expect(service.propose('c1', 999_000_000, ACTOR, file)).rejects.toThrow('over budget');
+    await service.propose('c1', 250_000_000, ACTOR, file);
 
-    expect(handoffs.assertAffordable).toHaveBeenCalledWith(db, 'p1', 999_000_000, null);
-    expect(db.contract.update).not.toHaveBeenCalled();
-    expect(signatures.discard).toHaveBeenCalledWith(PREPARED);
+    expect(db.contract.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ costVnd: 250_000_000n, ceilingVnd: 200_000_000n }) }),
+    );
   });
 
   it('signs at the budget ceiling printed on the contract when the studio sends no cost', async () => {
@@ -136,7 +138,6 @@ describe('StudioContractService', () => {
 
     expect(signatures.prepare).toHaveBeenCalledWith('p1', ContractDocumentSide.STUDIO, file);
     expect(handoffs.ceiling).toHaveBeenCalledWith(db, 'p1', null);
-    expect(handoffs.assertAffordable).toHaveBeenCalledWith(db, 'p1', 200_000_000, null);
     expect(db.contract.update).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ costVnd: 200_000_000n, ceilingVnd: 200_000_000n }) }),
     );
@@ -241,7 +242,6 @@ describe('StudioContractService', () => {
 
     const next = await service.studioCounter('c1', 180_000_000, ACTOR, file);
 
-    expect(handoffs.assertAffordable).toHaveBeenCalledWith(db, 'p1', 180_000_000, null);
     expect(db.contract.create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({ studioSignedAt: SIGNED_AT, round: 2, ceilingVnd: 190_000_000n }),

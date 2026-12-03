@@ -17,10 +17,12 @@ import { RoomInviteService } from './room-invite.service';
 import { RoomCluster } from './room-cluster';
 import {
   broadcastRoomTermination,
+  announceLeft,
   detachRoomMember,
   handOverRoom,
   handleHostGraceExpired,
   liveStateOf,
+  markMemberGone,
   memberOfToken,
   notifyWhenRoomAlone,
   socketErrorOf,
@@ -255,11 +257,12 @@ export class WatchRoomGateway implements OnGatewayInit, OnGatewayConnection, OnG
         message: 'The Host lost the connection; waiting 45 seconds for them to come back',
       });
       this.cluster.startGrace(roomId, HOST_GRACE_MS, () => {
-        void handleHostGraceExpired(this.server, this.cluster, this.rooms, roomId, userId);
+        void handleHostGraceExpired(this.server, this.cluster, this.rooms, this.prisma, roomId, userId);
       });
       return;
     }
-    this.server.to(ROOM_CHANNEL(roomId)).emit(ROOM_EVENT.PARTICIPANT_LEFT, { userId });
+    await markMemberGone(this.prisma, roomId, userId);
+    await announceLeft(this.server, this.prisma, roomId, userId);
     await notifyWhenRoomAlone(this.server, roomId);
   }
 
@@ -276,7 +279,7 @@ export class WatchRoomGateway implements OnGatewayInit, OnGatewayConnection, OnG
     }
     if (result.newHostUserId) handOverRoom(this.cluster, roomId, result.newHostUserId);
     if (detachSocket) await detachRoomMember(this.server, this.cluster, roomId, userId);
-    this.server.to(ROOM_CHANNEL(roomId)).emit(ROOM_EVENT.PARTICIPANT_LEFT, { userId });
+    await announceLeft(this.server, this.prisma, roomId, userId);
     if (result.newHostUserId) {
       this.server
         .to(ROOM_CHANNEL(roomId))

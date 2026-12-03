@@ -21,9 +21,9 @@ export const E2E_REWARD_PRIZES: {
   planDays?: number;
   weight: number;
 }[] = [
-  { code: 'bonus_20', name: '20 Coin thưởng', type: RewardPrizeType.BONUS_COIN, bonusCoins: 20, weight: 5000 },
-  { code: 'bonus_50', name: '50 Coin thưởng', type: RewardPrizeType.BONUS_COIN, bonusCoins: 50, weight: 3000 },
-  { code: 'bonus_100', name: '100 Coin thưởng', type: RewardPrizeType.BONUS_COIN, bonusCoins: 100, weight: 1200 },
+  { code: 'bonus_20', name: '20 Xu thưởng', type: RewardPrizeType.BONUS_COIN, bonusCoins: 20, weight: 5000 },
+  { code: 'bonus_50', name: '50 Xu thưởng', type: RewardPrizeType.BONUS_COIN, bonusCoins: 50, weight: 3000 },
+  { code: 'bonus_100', name: '100 Xu thưởng', type: RewardPrizeType.BONUS_COIN, bonusCoins: 100, weight: 1200 },
   { code: 'plan_1_day', name: '1 ngày gói Tháng', type: RewardPrizeType.PLAN_DAYS, planDays: 1, weight: 600 },
   { code: 'plan_3_days', name: '3 ngày gói Tháng', type: RewardPrizeType.PLAN_DAYS, planDays: 3, weight: 200 },
 ];
@@ -39,7 +39,7 @@ export const E2E_POLICIES = [
       'Mọi tập phim có phần do AI tạo hoặc chỉnh sửa phải được gắn nhãn rõ ràng khi phát cho người xem (Điều 44 Luật số 134/2025/QH15).',
       '- Nhãn hiện trên màn hình ở mọi tập đã phát hành.',
       '- Thông tin phim trong danh mục luôn ghi rõ là nội dung do AI tạo.',
-      '- Content Manager kiểm tra nhãn trước khi tập được công khai.',
+      '- Quản lý nội dung kiểm tra nhãn trước khi tập được công khai.',
       '- Mọi lần gắn hoặc đổi nhãn đều được ghi lại.',
     ].join('\n'),
   },

@@ -1,8 +1,20 @@
-import { Controller, Delete, Get, Headers, HttpCode, HttpStatus, Param, ParseUUIDPipe, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Headers,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseUUIDPipe,
+  Post,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiHeader, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { AuthenticatedUser } from 'src/common/auth/authenticated-user';
 import { CurrentUser } from 'src/common/decorators/current-user.decorator';
 import { DeviceService } from './device.service';
+import { RegisterDeviceRequestDto } from './dto/register-device.request.dto';
 
 const ID = new ParseUUIDPipe({ version: '4' });
 
@@ -18,6 +30,19 @@ export class DeviceController {
   @ApiOperation({ summary: 'Registered devices, live streams and the limits of the current plan' })
   overview(@CurrentUser() user: AuthenticatedUser, @Headers('x-device-id') deviceKey?: string) {
     return this.devices.overview(user.id, deviceKey);
+  }
+
+  @Post()
+  @HttpCode(HttpStatus.OK)
+  @ApiHeader({ name: 'X-Device-Id', required: true, description: 'UUID v4 of this install' })
+  @ApiOperation({ summary: 'Register the device the member just signed in on (counts against the plan limit)' })
+  register(
+    @CurrentUser() user: AuthenticatedUser,
+    @Headers('x-device-id') deviceKey?: string,
+    @Body() dto?: RegisterDeviceRequestDto,
+  ) {
+    const device = deviceKey ? { key: deviceKey, name: dto?.deviceName, platform: dto?.devicePlatform } : undefined;
+    return this.devices.registerThis(user.id, device);
   }
 
   @Delete(':deviceId')

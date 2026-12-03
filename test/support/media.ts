@@ -55,7 +55,7 @@ export async function priceEpisode(
   manager: Actor,
   episodeId: string,
   coinPrice: number,
-  flags?: { isFreeForGuest?: boolean; isFreeForMember?: boolean },
+  flags?: { isFreeForMember: boolean },
 ): Promise<void> {
   await manager.patch(`/episodes/${episodeId}/coin-price`, { coinPrice });
   if (flags) await manager.patch(`/episodes/${episodeId}/access-flags`, flags);

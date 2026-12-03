@@ -18,11 +18,15 @@ import { MONTHLY_DAYS, PLAN_CODE_PATTERN } from './plan-rules';
 import { PlanFeaturesDto } from './plan-features.dto';
 
 export class CreateMembershipPlanRequestDto {
-  @ApiProperty({ example: 'premium_monthly', description: 'Short key of the plan, unique: letters, digits, _ or -' })
+  @ApiPropertyOptional({
+    example: 'premium_monthly',
+    description: 'Short key of the plan, unique: letters, digits, _ or -. Left out, it is generated from the name.',
+  })
   @IsString()
   @Length(2, 50)
   @Matches(PLAN_CODE_PATTERN, { message: 'code may only hold letters, digits, _ and -' })
-  code: string;
+  @IsOptional()
+  code?: string;
 
   @ApiProperty({ example: 'Premium Tháng' })
   @IsString()

@@ -108,7 +108,7 @@ export class BriefService {
         `AI Cinema gửi đơn đặt hàng sản xuất phim "${movie.title}" (${content.scope}) gồm ${movie.episodes.length} tập.`,
         `Phí sản xuất đề xuất: ${formatVnd(context.offeredFeeVnd)} (trọn gói, không chia doanh thu).`,
         'Chi tiết từng tập và hạn giao nằm trong brief PDF đính kèm.',
-        'Kịch bản và việc nộp phim được thực hiện trên Studio Web sau khi hai bên thống nhất hợp đồng.',
+        'Kịch bản và việc nộp phim được thực hiện trên Cổng hãng phim sau khi hai bên thống nhất hợp đồng.',
       ],
       attachments: [{ key: briefKey, fileName: `brief-${projectId}.pdf`, contentType: 'application/pdf' }],
     };

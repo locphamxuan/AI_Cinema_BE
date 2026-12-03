@@ -7,7 +7,6 @@ import {
   runningPlanWhere,
   type RunningPlanSnapshot,
 } from 'src/modules/episode-access/subscription/running-plan';
-import { isFreeFor } from 'src/modules/catalog/episode-free-tier';
 import { PlatformSettingService } from 'src/modules/platform/platform-setting/platform-setting.service';
 import { assertOldEnough } from './age-gate';
 
@@ -35,7 +34,7 @@ export interface VerifiedPlayback {
 /**
  * Main Flow 3, steps 2-4: re-verifies that the caller may still play the episode
  * before a streaming session is created. The check order mirrors the access
- * decision of Main Flow 2 — Free Starter, zero price, running plan, bought
+ * decision of Main Flow 2 — Member-free, zero price, running plan, bought
  * episode — and never trusts what the client claims from `GET /access`.
  */
 @Injectable()
@@ -69,7 +68,7 @@ export class PlaybackAccessService {
 
   async verify(
     episodeId: string,
-    userId?: string,
+    userId: string,
     /**
      * P4-5: the snapshot create() already read. `undefined` means "not supplied" (direct
      * callers), so verify reads it itself; `null` means "this member has no running plan"
@@ -150,14 +149,8 @@ export class PlaybackAccessService {
     // BR-03: the Admin's per-episode flags, read by the same rule as Main Flow 2 so the two flows
     // never disagree. A zero price is free for everyone; both are stored as FREE_STARTER
     // (PlaybackAccessType has no FREE value).
-    if (coinPrice === 0 || isFreeFor(episode, Boolean(userId))) {
+    if (coinPrice === 0 || episode.isFreeForMember) {
       return { ...base, accessType: PlaybackAccessType.FREE_STARTER, planCode: null };
-    }
-    if (!userId) {
-      throw new ForbiddenException({
-        message: 'This episode requires a sign-in, a plan or an episode unlock',
-        details: { reason: 'PLAYBACK_ACCESS_REQUIRED' },
-      });
     }
 
     const [plan, episodeAccess] = await Promise.all([
@@ -185,8 +178,8 @@ export class PlaybackAccessService {
    * Hardening #11: the light re-check a heartbeat runs while the viewer is watching, because
    * access can disappear between beats — an episode taken down for good revokes the unlock
    * and refunds it (BR-52), and a plan can lapse mid-episode. The session row says which
-   * entitlement it was opened with, so one indexed read answers it; free sessions (all guest
-   * sessions among them) hold nothing that can be revoked.
+   * entitlement it was opened with, so one indexed read answers it; a Member-free session holds
+   * nothing that can be revoked.
    *
    * Grace Session (Watch Party edge 1.2, 2026-11-11): a plan whose period simply ran out after
    * the session opened still covers the episode being watched — the member finishes it and is
@@ -200,7 +193,8 @@ export class PlaybackAccessService {
     startedAt?: Date;
   }): Promise<boolean> {
     const { userId, episodeId, accessType, startedAt } = session;
-    if (!userId || accessType === PlaybackAccessType.FREE_STARTER) return true;
+    if (!userId) return false;
+    if (accessType === PlaybackAccessType.FREE_STARTER) return true;
     if (accessType === PlaybackAccessType.SUBSCRIPTION) {
       const plan = await this.prisma.subscription.findFirst({
         where: startedAt

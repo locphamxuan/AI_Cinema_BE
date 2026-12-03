@@ -12,7 +12,7 @@ async function refused<T extends object>(cls: new () => T, body: object) {
 describe('movie-project requests', () => {
   it('refuses a blank reason (cancel, Final Film rejection)', async () => {
     expect(await refused(ReasonRequestDto, { reason: '      ' })).toEqual(['reason']);
-    expect(await refused(ReasonRequestDto, { reason: '  Studio đóng cửa  ' })).toEqual([]);
+    expect(await refused(ReasonRequestDto, { reason: '  Hãng phim đóng cửa  ' })).toEqual([]);
   });
 
   it('takes calendar days only for deadlines and release dates (BR-38, BR-60)', async () => {
@@ -28,16 +28,16 @@ describe('movie-project requests', () => {
     expect(await refused(UpdateSeasonRequestDto, { releaseStartDate: null, title: null })).toEqual([]);
   });
 
-  it('never clears an episode title, length or deadline with null, but clears the expected release', async () => {
+  it('never clears an episode title, length or deadline with null, but clears the script', async () => {
     expect(
       await refused(UpdateEpisodeRequestDto, { title: null, targetDurationSeconds: null, deliveryDeadline: null }),
     ).toEqual(['title', 'targetDurationSeconds', 'deliveryDeadline']);
     expect(await refused(UpdateEpisodeRequestDto, { title: '   ' })).toEqual(['title']);
-    expect(await refused(UpdateEpisodeRequestDto, { expectedReleaseDate: null, synopsis: null })).toEqual([]);
+    expect(await refused(UpdateEpisodeRequestDto, { script: null })).toEqual([]);
   });
 
   it('never clears the project title, idea, genres, language or studio with null', async () => {
-    const body = { title: null, ideaDescription: null, genreIds: null, defaultLanguage: null, studioId: null };
+    const body = { title: null, ideaDescription: null, genreIds: null, studioId: null };
     expect(await refused(UpdateMovieProjectRequestDto, body)).toEqual(Object.keys(body));
     expect(await refused(UpdateMovieProjectRequestDto, { synopsis: null, ageRating: null })).toEqual([]);
   });

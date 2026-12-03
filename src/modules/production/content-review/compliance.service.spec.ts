@@ -73,7 +73,6 @@ describe('ComplianceService.run', () => {
       { mediaAsset: jest.fn().mockResolvedValue(asset) } as never,
       reviews,
       { record: jest.fn() } as never,
-      { notify: jest.fn() } as never,
     );
     await expect(service.run('a1', allClear, { id: 'rev' } as never)).rejects.toMatchObject({
       response: { details: { reason: 'CHANGED_MEANWHILE' } },

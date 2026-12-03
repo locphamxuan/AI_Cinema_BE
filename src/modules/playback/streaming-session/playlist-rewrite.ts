@@ -1,4 +1,5 @@
 import { parseMasterPlaylist } from 'src/common/hls/hls-playlist';
+import { qualityRung } from 'src/common/hls/quality-ladder';
 
 /** One `#EXT-X-STREAM-INF` entry of a master playlist that the plan may see. */
 export interface MasterVariant {
@@ -38,10 +39,12 @@ export function selectVariants(raw: string, streamUrl: string, ceiling: number):
     const uri = (rawLines[i + 1] ?? '').trim();
     if (!uri || uri.startsWith('#')) continue;
     const absolute = new URL(uri, streamUrl).toString();
-    const height = heightByUri.get(absolute) ?? null;
-    // Renditions without RESOLUTION stay (never strip the only way to play); known ones filter by ceiling.
+    const folder = folderOf(absolute);
+    // A rendition of our ladder counts as its rung (a wide 1080p film is only 800 px high); a studio's own one by its
+    // RESOLUTION. Renditions with neither stay (never strip the only way to play).
+    const height = qualityRung(folder)?.height ?? heightByUri.get(absolute) ?? null;
     if (height !== null && height > ceiling) continue;
-    allowed.push({ tag: rawLines[i], folder: folderOf(absolute) });
+    allowed.push({ tag: rawLines[i], folder });
   }
   return allowed;
 }

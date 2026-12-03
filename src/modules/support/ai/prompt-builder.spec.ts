@@ -14,19 +14,19 @@ describe('PromptBuilderService', () => {
     const prompt = builder.buildSystemPrompt();
     expect(prompt).toContain('tài liệu đó đã cũ');
     expect(prompt).toContain('chưa chắc chắn');
-    expect(prompt).not.toMatch(/hạn Coin thưởng/);
+    expect(prompt).not.toMatch(/hạn Xu thưởng/);
   });
 
   it('wraps retrieved chunks as data after the rules', () => {
     const prompt = builder.build({
       platformFacts: { coinRateVnd: 1000 },
       retrieved: [
-        { articleId: 'a1', chunkIndex: 0, title: 'Coin "chính"', heading: 'Ví', content: 'Nội dung', score: 0.9 },
+        { articleId: 'a1', chunkIndex: 0, title: 'Xu "chính"', heading: 'Ví', content: 'Nội dung', score: 0.9 },
       ] as never,
       history: [],
     });
     expect(prompt.indexOf('QUY TẮC HIỆN HÀNH')).toBeLessThan(prompt.indexOf('<knowledge>'));
-    expect(prompt).toContain('title="Coin &quot;chính&quot;"');
+    expect(prompt).toContain('title="Xu &quot;chính&quot;"');
     expect(prompt).toContain('(chưa có tin nhắn trước đó)');
   });
 });

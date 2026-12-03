@@ -11,8 +11,6 @@ import type { AuthenticatedUser } from 'src/common/auth/authenticated-user';
 import type { PrismaService } from 'src/infrastructure/prisma/prisma.service';
 import type { AuditLogService } from 'src/modules/platform/audit-log/audit-log.service';
 import { CONTENT_EVENT } from 'src/modules/platform/audit-log/content-events';
-import type { NotificationService } from 'src/modules/platform/notification/notification.service';
-import { NOTIFICATION_TYPE } from 'src/modules/platform/notification/notification-types';
 import type { ProjectAccessService } from 'src/modules/production/project-access/project-access.service';
 import { AiLabelService } from './ai-label.service';
 import { ContentReviewService } from './content-review.service';
@@ -35,13 +33,11 @@ describe('AiLabelService.apply (BR-40)', () => {
     sheet: jest.fn(),
   };
   const auditLog = { record: jest.fn() };
-  const notifications = { notify: jest.fn() };
   const service = new AiLabelService(
     prisma as unknown as PrismaService,
     access as unknown as ProjectAccessService,
     reviews as unknown as ContentReviewService,
     auditLog as unknown as AuditLogService,
-    notifications as unknown as NotificationService,
   );
 
   const asset = (over: { episodeStatus?: EpisodeStatus; projectStatus?: ProjectStatus; approved?: string } = {}) => ({
@@ -112,11 +108,6 @@ describe('AiLabelService.apply (BR-40)', () => {
         projectId: 'movie-1',
         payload: expect.objectContaining({ proposedLabelType: LabelType.AI_GENERATED, previous: null }),
       }),
-      tx,
-    );
-    expect(notifications.notify).toHaveBeenCalledWith(
-      [],
-      expect.objectContaining({ type: NOTIFICATION_TYPE.AI_LABEL_APPLIED, link: '/projects/movie-1/episodes/ep-1' }),
       tx,
     );
     expect(reviews.sheet).toHaveBeenCalledWith('asset-1', reviewer);

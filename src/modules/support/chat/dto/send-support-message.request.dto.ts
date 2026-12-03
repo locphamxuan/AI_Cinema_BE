@@ -2,7 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsString, MinLength, MaxLength, IsOptional } from 'class-validator';
 
 export class SendSupportMessageRequestDto {
-  @ApiProperty({ example: 'Số dư Coin của tôi đang bị sai, kiểm tra giúp mình.' })
+  @ApiProperty({ example: 'Số dư Xu của tôi đang bị sai, kiểm tra giúp mình.' })
   @IsString()
   @MinLength(1)
   @MaxLength(4000)

@@ -10,7 +10,6 @@ describe('StreamingSessionService.create with an Idempotency-Key', () => {
     const prior = (overrides = {}) => ({
       id: 'sess-first',
       userId: 'u-1',
-      guestKey: null,
       episodeId: 'ep-1',
       mediaAssetId: 'asset-1',
       status: StreamingSessionStatus.ACTIVE,

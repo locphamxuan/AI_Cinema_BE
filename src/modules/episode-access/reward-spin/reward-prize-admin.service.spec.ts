@@ -44,10 +44,10 @@ describe('RewardPrizeAdminService', () => {
   };
   const create = (fields: object) =>
     service.create('admin-1', {
-      code: 'plan_3',
-      name: '3 ngày',
-      type: RewardPrizeType.PLAN_DAYS,
-      planDays: 3,
+      code: 'bonus_99',
+      name: '99 Coin',
+      type: RewardPrizeType.BONUS_COIN,
+      bonusCoins: 99,
       weight: 2500,
       ...fields,
     });
@@ -61,17 +61,32 @@ describe('RewardPrizeAdminService', () => {
     tx.rewardSpin.count.mockResolvedValue(0);
   });
 
-  it('adds a prize whose chance makes the wheel exactly 100 %, keeping only the amount its type uses', async () => {
-    await create({ bonusCoins: 99 });
+  it('adds a prize whose chance makes the wheel exactly 100 %', async () => {
+    await create({});
 
     expect(tx.$queryRaw).toHaveBeenCalled();
     expect(tx.rewardPrize.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({ type: 'PLAN_DAYS', bonusCoins: null, planDays: 3, weight: 2500, isActive: true }),
+      data: expect.objectContaining({
+        type: 'BONUS_COIN',
+        bonusCoins: 99,
+        planDays: null,
+        weight: 2500,
+        isActive: true,
+      }),
     });
     expect(auditLog.record).toHaveBeenCalledWith(
       expect.objectContaining({ action: CONTENT_EVENT.REWARD_PRIZE_CREATED }),
       tx,
     );
+  });
+
+  it('refuses a plan-days prize: the wheel gives bonus Coins only', async () => {
+    await expect(create({ type: RewardPrizeType.PLAN_DAYS, bonusCoins: undefined, planDays: 3 })).rejects.toMatchObject(
+      {
+        response: { details: { reason: 'REWARD_PRIZE_COIN_ONLY' } },
+      },
+    );
+    expect(tx.rewardPrize.create).not.toHaveBeenCalled();
   });
 
   it('refuses a new prize switched on that leaves the wheel short of or over 100 %, with the total', async () => {
@@ -110,9 +125,9 @@ describe('RewardPrizeAdminService', () => {
     tx.rewardPrize.findUnique.mockResolvedValue(prize);
     othersOn(1);
 
-    await service.update('p1', 'admin-1', { name: '50 Coin thưởng' });
+    await service.update('p1', 'admin-1', { name: '50 Xu thưởng' });
 
-    expect(tx.rewardPrize.update).toHaveBeenCalledWith({ where: { id: 'p1' }, data: { name: '50 Coin thưởng' } });
+    expect(tx.rewardPrize.update).toHaveBeenCalledWith({ where: { id: 'p1' }, data: { name: '50 Xu thưởng' } });
     expect(auditLog.record).toHaveBeenCalledWith(
       expect.objectContaining({ action: CONTENT_EVENT.REWARD_PRIZE_UPDATED }),
       tx,

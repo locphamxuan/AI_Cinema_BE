@@ -37,14 +37,10 @@ model User {
   studiosCreated          Studio[]
   handoffMaterials        StudioHandoffMaterial[]   @relation("HandoffMaterialUploadedBy")
   milestoneChanges        StudioMilestoneEvent[]    @relation("MilestoneChangedBy")
-  changeRequestsMade      ProjectChangeRequest[]    @relation("ChangeRequestRequestedBy")
-  changeRequestsResolved  ProjectChangeRequest[]    @relation("ChangeRequestResolvedBy")
   contractsCreated        Contract[]                @relation("ContractCreatedBy")
   contractsSignedAsAdmin  Contract[]                @relation("ContractAdminSignedBy")
   contractDocuments       ContractDocument[]        @relation("ContractDocumentUploadedBy")
   contractSignatures      ContractSignature[]       @relation("ContractSignatureUploadedBy")
-  costRequestsMade        ProductionCostRequest[]   @relation("CostRequestRequestedBy")
-  costRequestsResolved    ProductionCostRequest[]   @relation("CostRequestResolvedBy")
   movieLikes              MovieLike[]
   savedMovies             SavedMovie[]
   episodeViews            EpisodeView[]
@@ -55,8 +51,6 @@ model User {
   complianceChecked       ComplianceCheck[]
   publicationsPublished   Publication[]             @relation("PublicationPublishedBy")
   publicationsUnpublished Publication[]             @relation("PublicationUnpublishedBy")
-  priceAlertsSet          PriceAlert[]              @relation("PriceAlertSetBy")
-  priceAlertsHandled      PriceAlert[]              @relation("PriceAlertHandledBy")
   notifications           Notification[]
   coinWallet              CoinWallet?
   coinEntriesWritten      CoinTransaction[]         @relation("CoinTransactionCreatedBy")
@@ -74,8 +68,6 @@ model User {
   devices                 UserDevice[]
   watchProgresses         WatchProgress[]
   genrePreferences        UserGenrePreference[]
-  scriptVersionsSubmitted ScriptVersion[]           @relation("ScriptVersionSubmittedBy")
-  scriptReviews           ScriptReview[]            @relation("ScriptReviewer")
   authorizationCodes      AuthorizationCode[]
   episodesFinalConfirmed  Episode[]                 @relation("EpisodeFinalConfirmedBy")
   supportConversations    SupportConversation[]     @relation("SupportConversationMember")
@@ -112,6 +104,8 @@ model RefreshToken {
   /// client and may only be refreshed there, with the scopes it was granted (never at /auth/refresh).
   oauthClientId String?   @map("oauth_client_id") @db.Uuid
   scope         String?   @db.VarChar(500)
+  /// The member's install (X-Device-Id) the session was opened on; removing that device revokes it (MF-4).
+  deviceKey     String?   @map("device_key") @db.VarChar(64)
   createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
 
   user        User           @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -122,4 +116,6 @@ model RefreshToken {
   @@index([userId])
   @@index([oauthClientId])
   @@map("refresh_tokens")
+
+  @@index([userId, deviceKey])
 }

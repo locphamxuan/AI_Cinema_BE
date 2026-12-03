@@ -13,6 +13,7 @@ export const ROOM_EVENT = {
   // Shared screen (13/11/2026): chat, the Host's quality, and the catch-up snapshot.
   CHAT: 'ROOM_CHAT',
   QUALITY: 'ROOM_QUALITY',
+  RATE: 'ROOM_RATE',
   SCREEN_STATE: 'ROOM_SCREEN_STATE',
   // Server → clients
   JOINED: 'ROOM_JOINED',
@@ -37,6 +38,7 @@ export const ROOM_EVENT = {
   CHAT_MESSAGE: 'ROOM_CHAT_MESSAGE',
   CHAT_REJECTED: 'ROOM_CHAT_REJECTED',
   QUALITY_CHANGED: 'ROOM_QUALITY_CHANGED',
+  RATE_CHANGED: 'ROOM_RATE_CHANGED',
   SCREEN: 'ROOM_SCREEN',
   ERROR: 'ROOM_ERROR',
 } as const;
@@ -53,7 +55,7 @@ export const ROOM_TERMINATED_REASON = {
 export const SESSION_REPLACED_REASON = 'JOINED_FROM_ANOTHER_DEVICE';
 
 /** Room capacity: a student watch party of family and friends, never a broadcast (edge 4.2). */
-export const ROOM_CAPACITY = 8;
+export const ROOM_CAPACITY = 4;
 
 /** Join-by-code brute force (edge 4.1): 5 wrong codes in 10 minutes lock the caller out 15 minutes. */
 export const CODE_GUESS_LIMIT = 5;

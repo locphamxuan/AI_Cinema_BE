@@ -15,6 +15,9 @@ export const ROOM_STATE_TTL_MS = 6 * 60 * 60 * 1000;
 /** `auto` = adaptive; otherwise a rendition name of the HLS ladder (`1080p`, `720p`, …). */
 export const QUALITY_PATTERN = /^(auto|\d{3,4}p)$/;
 
+/** The speeds the Host may play the room at, as the players offer them. */
+export const ROOM_RATES: readonly number[] = [0.5, 0.75, 1, 1.25, 1.5, 2];
+
 export interface RoomChatMessage {
   id: string;
   userId: string;
@@ -25,6 +28,8 @@ export interface RoomChatMessage {
 
 export interface RoomScreen {
   quality: string;
+  /** Playback speed of the whole room, chosen by whoever holds the Host seat. */
+  rate: number;
   chat: RoomChatMessage[];
 }
 
@@ -39,10 +44,12 @@ export class RoomSharedScreen {
   private readonly rooms = new Map<string, RoomRecord>();
   private seq = 0;
 
-  /** What a member who just joined needs to catch up: quality and the chat so far. */
+  /** What a member who just joined needs to catch up: quality, speed and the chat so far. */
   snapshot(roomId: string): RoomScreen {
     const room = this.rooms.get(roomId);
-    return room ? { quality: room.quality, chat: [...room.chat] } : { quality: 'auto', chat: [] };
+    return room
+      ? { quality: room.quality, rate: room.rate, chat: [...room.chat] }
+      : { quality: 'auto', rate: 1, chat: [] };
   }
 
   /** Validates and stores a chat line; answers the stored message or why it was refused. */
@@ -78,6 +85,13 @@ export class RoomSharedScreen {
     return quality;
   }
 
+  /** The Host's speed for the room; null when it is not one the players offer. */
+  setRate(roomId: string, rate: unknown, now = Date.now()): number | null {
+    if (typeof rate !== 'number' || !ROOM_RATES.includes(rate)) return null;
+    this.touch(roomId, now).rate = rate;
+    return rate;
+  }
+
   forget(roomId: string): void {
     this.rooms.delete(roomId);
   }
@@ -86,7 +100,7 @@ export class RoomSharedScreen {
     for (const [id, room] of this.rooms) if (now - room.touchedAt > ROOM_STATE_TTL_MS) this.rooms.delete(id);
     let room = this.rooms.get(roomId);
     if (!room) {
-      room = { quality: 'auto', chat: [], touchedAt: now, bursts: new Map() };
+      room = { quality: 'auto', rate: 1, chat: [], touchedAt: now, bursts: new Map() };
       this.rooms.set(roomId, room);
     }
     room.touchedAt = now;

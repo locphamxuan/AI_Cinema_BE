@@ -2,13 +2,14 @@ import { NotFoundException } from '@nestjs/common';
 import type { PrismaService } from 'src/infrastructure/prisma/prisma.service';
 import { runAsActor } from 'src/common/http/request-actor';
 import { NotificationService } from './notification.service';
-import { NOTIFICATION_TYPE } from './notification-types';
+import { ADMIN_FOLLOWED_TYPES, NOTIFICATION_TYPE } from './notification-types';
 
 describe('NotificationService', () => {
   const prisma = {
     notification: { createMany: jest.fn(), updateMany: jest.fn(), count: jest.fn() },
     notificationRealtimeEvent: { createMany: jest.fn(), create: jest.fn(), findMany: jest.fn(), deleteMany: jest.fn() },
     user: { findMany: jest.fn() },
+    contract: { count: jest.fn() },
     $transaction: jest.fn(),
   };
   prisma.$transaction.mockImplementation((work: unknown) =>
@@ -106,9 +107,50 @@ describe('NotificationService', () => {
   it('reaches the Admins even with no other recipient, and leaves other notifications alone', async () => {
     prisma.user.findMany.mockResolvedValue([{ id: 'admin-1' }]);
     await service.notify([], { type: NOTIFICATION_TYPE.EPISODE_OVERDUE, title: 'Tập trễ hạn' });
-    await service.notify(['m1'], { type: NOTIFICATION_TYPE.COIN_SPENT, title: 'Trừ Coin' });
+    await service.notify(['m1'], { type: NOTIFICATION_TYPE.COIN_SPENT, title: 'Trừ Xu' });
     const calls = prisma.notification.createMany.mock.calls as [{ data: { userId: string }[] }][];
     expect(calls[0][0].data.map((row) => row.userId)).toEqual(['admin-1']);
     expect(calls[1][0].data.map((row) => row.userId)).toEqual(['m1']);
+  });
+
+  it('tells the Admins when a project is stopped, as when one is cancelled (BR-102)', async () => {
+    prisma.user.findMany.mockResolvedValue([{ id: 'admin-1' }]);
+    await service.notify(['manager', 'studio-1'], {
+      type: NOTIFICATION_TYPE.PROJECT_STOPPED,
+      title: 'Dự án đã bị dừng',
+    });
+    const [{ data }] = prisma.notification.createMany.mock.calls[0] as [{ data: { userId: string }[] }];
+    expect(data.map((row) => row.userId)).toEqual(['manager', 'studio-1', 'admin-1']);
+  });
+
+  it('copies only project events to the Admins, never Member or support notifications', () => {
+    const memberOrDesk = [
+      NOTIFICATION_TYPE.ROOM_INVITE,
+      NOTIFICATION_TYPE.COIN_SPENT,
+      NOTIFICATION_TYPE.SUB_RENEWED,
+      NOTIFICATION_TYPE.REWARD_SPIN_WON,
+      NOTIFICATION_TYPE.SUPPORT_AGENT_REPLIED,
+      NOTIFICATION_TYPE.SUPPORT_CASE_ESCALATED,
+    ];
+    for (const type of memberOrDesk) expect(ADMIN_FOLLOWED_TYPES.has(type)).toBe(false);
+  });
+
+  describe('projectStudioAccountIds', () => {
+    it('tells the studio nothing about a project before a contract was sent to it', async () => {
+      prisma.contract.count.mockResolvedValue(0);
+      await expect(service.projectStudioAccountIds('p1', 's1')).resolves.toEqual([]);
+      expect(prisma.user.findMany).not.toHaveBeenCalled();
+    });
+
+    it("returns the studio's accounts once a contract was sent", async () => {
+      prisma.contract.count.mockResolvedValue(1);
+      prisma.user.findMany.mockResolvedValue([{ id: 'st1' }]);
+      await expect(service.projectStudioAccountIds('p1', 's1')).resolves.toEqual(['st1']);
+      expect(prisma.contract.count).toHaveBeenCalledWith({ where: { projectId: 'p1', studioId: 's1' } });
+    });
+
+    it('returns no one without a studio', async () => {
+      await expect(service.projectStudioAccountIds('p1', null)).resolves.toEqual([]);
+    });
   });
 });

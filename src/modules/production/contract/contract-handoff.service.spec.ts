@@ -22,24 +22,18 @@ describe('ContractHandoffService', () => {
     episode: { findMany: jest.fn(), update: jest.fn() },
     contract: { update: jest.fn() },
   };
-  const costs = { assertAffordable: jest.fn(), summary: jest.fn() };
+  const costs = { coverSignedFee: jest.fn(), summary: jest.fn() };
   const service = new ContractHandoffService(costs as unknown as ProductionCostService);
   const run = (round: SignedRound = ROUND) => service.open(tx as unknown as PrismaTx, round);
 
   beforeEach(() => {
     jest.clearAllMocks();
-    costs.assertAffordable.mockResolvedValue(undefined);
+    costs.coverSignedFee.mockResolvedValue(undefined);
     tx.movieProject.updateMany.mockResolvedValue({ count: 1 });
     tx.studioHandoff.create.mockResolvedValue({ id: 'h1' });
     tx.episode.findMany.mockResolvedValue([]);
     tx.studioHandoff.findUniqueOrThrow.mockResolvedValue({ offeredFeeVnd: 30_000_000n });
     tx.studioHandoff.updateMany.mockResolvedValue({ count: 1 });
-  });
-
-  it('delegates the budget check to the production cost ledger', async () => {
-    await service.assertAffordable(tx as unknown as PrismaTx, 'p1', 1_000);
-    expect(costs.assertAffordable).toHaveBeenCalledWith(tx, 'p1', 1_000);
-    expect(tx.studioHandoff.findUniqueOrThrow).not.toHaveBeenCalled();
   });
 
   describe('budget ceiling', () => {
@@ -82,7 +76,7 @@ describe('ContractHandoffService', () => {
 
     await expect(run()).resolves.toBe('h1');
 
-    expect(costs.assertAffordable).toHaveBeenCalledWith(tx, 'p1', 50_000_000);
+    expect(costs.coverSignedFee).toHaveBeenCalledWith(tx, 'p1', 50_000_000, 'admin');
     expect(tx.movieProject.updateMany).toHaveBeenCalledWith({
       where: { id: 'p1', status: ProjectStatus.DRAFT },
       data: expect.objectContaining({ status: ProjectStatus.IN_PRODUCTION, studioId: 's1' }),
@@ -130,28 +124,19 @@ describe('ContractHandoffService', () => {
     expect(tx.studioHandoff.create).not.toHaveBeenCalled();
   });
 
-  it('stops before touching the project when the cost no longer fits the budget', async () => {
-    costs.assertAffordable.mockRejectedValue(new ConflictException('over budget'));
-    await expect(run()).rejects.toThrow('over budget');
-    expect(tx.movieProject.updateMany).not.toHaveBeenCalled();
+  it('raises the budget to the signed price before production starts (owner, 2026-12-01)', async () => {
+    await run();
+    expect(costs.coverSignedFee).toHaveBeenCalledWith(tx, 'p1', Number(ROUND.costVnd), 'admin');
   });
 
   describe('after a studio change', () => {
     const CHANGED: SignedRound = { ...ROUND, studioId: 's2', handoffId: 'h2' };
 
-    it('counts the fee the waiting hand-off holds as available', async () => {
-      await service.assertAffordable(tx as unknown as PrismaTx, 'p1', 50_000_000, 'h2');
-      expect(tx.studioHandoff.findUniqueOrThrow).toHaveBeenCalledWith({
-        where: { id: 'h2' },
-        select: { offeredFeeVnd: true },
-      });
-      expect(costs.assertAffordable).toHaveBeenCalledWith(tx, 'p1', 20_000_000);
-    });
-
     it('starts the waiting hand-off at the signed cost instead of opening another one', async () => {
       await expect(run(CHANGED)).resolves.toBe('h2');
 
-      expect(costs.assertAffordable).toHaveBeenCalledWith(tx, 'p1', 20_000_000);
+      // The 30 M the waiting hand-off holds is already part of the budget: only the rest may need covering.
+      expect(costs.coverSignedFee).toHaveBeenCalledWith(tx, 'p1', 20_000_000, 'admin');
       expect(tx.studioHandoff.updateMany).toHaveBeenCalledWith({
         where: { id: 'h2', milestoneStatus: StudioMilestoneStatus.BRIEF_SENT },
         data: expect.objectContaining({

@@ -25,14 +25,14 @@ describe('AiAnswerLogService.rate', () => {
     });
     prisma.supportMessage.update.mockResolvedValue({ id: 'm1', aiFeedback: SupportAiFeedback.NOT_HELPFUL });
 
-    await service.rate('m1', SupportAiFeedback.NOT_HELPFUL, '  Thiếu bài về hoàn Coin ', 'admin-1');
+    await service.rate('m1', SupportAiFeedback.NOT_HELPFUL, '  Thiếu bài về hoàn Xu ', 'admin-1');
 
     expect(prisma.supportMessage.update).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { id: 'm1' },
         data: expect.objectContaining({
           aiFeedback: SupportAiFeedback.NOT_HELPFUL,
-          aiFeedbackNote: 'Thiếu bài về hoàn Coin',
+          aiFeedbackNote: 'Thiếu bài về hoàn Xu',
           aiFeedbackById: 'admin-1',
         }),
       }),

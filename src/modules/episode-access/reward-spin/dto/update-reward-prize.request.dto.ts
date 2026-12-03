@@ -5,7 +5,7 @@ import { MAX_REWARD_BONUS_COINS } from '../../daily-reward/reward-ladder';
 
 /** Edits a prize; its type stays, so the amount edited must be the one that type uses. */
 export class UpdateRewardPrizeRequestDto {
-  @ApiPropertyOptional({ example: '80 Coin thưởng' })
+  @ApiPropertyOptional({ example: '80 Xu thưởng' })
   @Trim()
   @IsString()
   @Length(1, 255)

@@ -1,13 +1,13 @@
-import { Controller, Get, Param, ParseUUIDPipe, Req } from '@nestjs/common';
-import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Controller, Get, Param, ParseUUIDPipe } from '@nestjs/common';
+import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Paginate, PaginateDefaults, type PaginateQuery } from '@nestarc/pagination';
 import type { AuthenticatedUser } from 'src/common/auth/authenticated-user';
 import { CurrentUser } from 'src/common/decorators/current-user.decorator';
-import { Public } from 'src/common/decorators/public.decorator';
 import { RecommendationService } from './recommendation.service';
 import { RecommendationResponseDto } from './dto/recommendation.response.dto';
 
 @ApiTags('recommendations')
+@ApiBearerAuth()
 @Controller('recommendations')
 export class RecommendationController {
   constructor(private readonly recommendations: RecommendationService) {}
@@ -20,24 +20,22 @@ export class RecommendationController {
   }
 
   @Get('trending')
-  @Public()
-  @ApiOperation({ summary: 'Trending AI sample films from the R2 catalog, age-gated for cold starts (Guest)' })
+  @ApiOperation({ summary: 'Trending AI sample films from the R2 catalog, age-gated for cold starts' })
   @ApiOkResponse({ type: [RecommendationResponseDto] })
-  trending(@Paginate() query: PaginateQuery) {
-    return this.recommendations.trending(query);
+  trending(@CurrentUser() user: AuthenticatedUser, @Paginate() query: PaginateQuery) {
+    return this.recommendations.trending(user.id, query);
   }
 
   @Get('similar/:movieId')
-  @Public()
   @PaginateDefaults({ defaultLimit: 12 })
   @ApiOperation({ summary: 'Movies similar to one movie (genres, popularity); T18 only for adults (BR-68)' })
   @ApiOkResponse({ type: [RecommendationResponseDto] })
   similar(
     @Param('movieId', ParseUUIDPipe) movieId: string,
-    @Req() req: { user?: AuthenticatedUser },
+    @CurrentUser() user: AuthenticatedUser,
     @Paginate() query: PaginateQuery,
   ) {
-    return this.recommendations.similar(movieId, req.user?.id, query);
+    return this.recommendations.similar(movieId, user.id, query);
   }
 
   @Get('after/:movieId')

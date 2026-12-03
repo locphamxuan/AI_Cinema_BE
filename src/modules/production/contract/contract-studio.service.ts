@@ -61,7 +61,8 @@ export class StudioContractService {
 
   /**
    * Studio: signs the contract it was sent with its signature image. Without a cost it signs at the value printed
-   * on it, the budget ceiling; with one it proposes a lower cost. Either way the Admin countersigns next.
+   * on it, the project budget; with one it proposes another price, higher or lower (owner, 2026-12-01). Either way the
+   * Content Manager countersigns next, and a higher signed price raises the budget.
    */
   async propose(
     contractId: string,
@@ -81,11 +82,10 @@ export class StudioContractService {
       // Signing at the ceiling needs one: an unfunded or fully committed budget leaves nothing to sign for.
       if (costVnd <= 0) {
         throw new ConflictException({
-          message: 'The project has no production budget left to sign this contract for; ask the Admin to add budget',
+          message: 'The project has no production budget left to sign this contract for; contact AI Cinema',
           details: { reason: 'NO_BUDGET_LEFT' },
         });
       }
-      await this.handoffs.assertAffordable(tx, contract.projectId, costVnd, contract.handoffId);
       await tx.contract.update({
         where: { id: contractId },
         data: {
@@ -103,7 +103,8 @@ export class StudioContractService {
         this.notifications,
         tx,
         proposed,
-        `Studio "${proposed.studio.name}" báo giá ${vnd(costVnd)} và đã ký hợp đồng, chờ Admin.`,
+        `Hãng phim "${proposed.studio.name}" báo giá ${vnd(costVnd)} và đã ký hợp đồng, chờ bạn ký hoặc đề xuất giá khác.`,
+        `Bạn đã báo giá ${vnd(costVnd)} và ký hợp đồng, chờ AI Cinema ký xác nhận.`,
       );
       return proposed;
     });
@@ -143,7 +144,6 @@ export class StudioContractService {
       const contract = await lockedContract(tx, contractId, actor.studioId);
       assertContractStatus(contract, ContractStatus.ADMIN_COUNTERED, 'answer with another price');
       assertNewCost(contract, costVnd);
-      await this.handoffs.assertAffordable(tx, contract.projectId, costVnd, contract.handoffId);
       const ceiling = await this.handoffs.ceiling(tx, contract.projectId, contract.handoffId);
       const opened = await openNextRound(tx, contract, {
         costVnd: BigInt(costVnd),
@@ -159,7 +159,8 @@ export class StudioContractService {
         this.notifications,
         tx,
         next,
-        `Studio "${next.studio.name}" đề xuất giá khác ${vnd(costVnd)} và đã ký hợp đồng, chờ Admin.`,
+        `Hãng phim "${next.studio.name}" đề xuất giá khác ${vnd(costVnd)} và đã ký hợp đồng, chờ bạn ký hoặc đề xuất giá khác.`,
+        `Bạn đã đề xuất giá ${vnd(costVnd)} và ký hợp đồng, chờ AI Cinema ký xác nhận.`,
       );
       return next;
     });

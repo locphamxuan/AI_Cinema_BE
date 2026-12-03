@@ -3,10 +3,23 @@ import * as path from 'node:path';
 import { HLS_LADDER } from 'src/common/hls/quality-ladder';
 import { MediaProcessor, type ProbedFile, type TranscodedHls } from 'src/infrastructure/media/media-processor';
 
-/** The e2e stand-in for FFmpeg: accepts any file as a 60-second 1080p video and writes a placeholder playlist. */
+/**
+ * The e2e stand-in for FFmpeg: accepts any file as a 60-second 1080p video with English and Vietnamese subtitle tracks
+ * (English is the one a delivery must carry)
+ * and writes a placeholder playlist.
+ */
 export class FakeMediaProcessor extends MediaProcessor {
   probe(): Promise<ProbedFile> {
-    return Promise.resolve({ durationSeconds: 60, height: 1080, hasAudio: true });
+    return Promise.resolve({
+      durationSeconds: 60,
+      width: 1920,
+      height: 1080,
+      hasAudio: true,
+      subtitles: [
+        { position: 0, codec: 'mov_text', language: 'eng' },
+        { position: 1, codec: 'mov_text', language: 'vie' },
+      ],
+    });
   }
 
   async transcode(_inputPath: string, outputDir: string): Promise<TranscodedHls> {

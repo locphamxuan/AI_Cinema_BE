@@ -4,6 +4,7 @@ import { PrismaService, type PrismaTx } from 'src/infrastructure/prisma/prisma.s
 import { AuditLogService } from 'src/modules/platform/audit-log/audit-log.service';
 import { CONTENT_EVENT } from 'src/modules/platform/audit-log/content-events';
 import type { PlanFeaturesDto } from './dto/plan-features.dto';
+import { firstFreeCode, planCodeFrom } from './plan-code';
 
 export const PLAN_REASON = {
   NOT_ACTIVE: 'PLAN_NOT_ACTIVE',
@@ -65,7 +66,7 @@ export class MembershipPlanService {
     private readonly auditLog: AuditLogService,
   ) {}
 
-  /** The plans on sale, free plan first order; a Guest sees the same list as a Member. */
+  /** The plans currently on sale, with the free plan first. */
   listPublic() {
     return this.prisma.membershipPlan
       .findMany({
@@ -85,7 +86,8 @@ export class MembershipPlanService {
 
   create(
     dto: {
-      code: string;
+      /** Generated from the name when not given (the Admin types the name only). */
+      code?: string;
       name: string;
       description?: string;
       period: PlanPeriod;
@@ -99,9 +101,11 @@ export class MembershipPlanService {
   ) {
     assertPlanFeatures(dto.features);
     return this.prisma.$transaction(async (tx) => {
+      const code = dto.code?.trim() || (await this.freeCode(tx, planCodeFrom(dto.name)));
       const plan = await tx.membershipPlan.create({
         data: {
           ...dto,
+          code,
           isFree: dto.isFree ?? false,
           sortOrder: dto.sortOrder ?? 0,
           isFeatured: dto.isFeatured ?? false,
@@ -122,6 +126,15 @@ export class MembershipPlanService {
       );
       return plan;
     });
+  }
+
+  /** A code generated from the name, numbered when another plan holds it already. */
+  private async freeCode(tx: PrismaTx, base: string): Promise<string> {
+    const taken = await tx.membershipPlan.findMany({ where: { code: { startsWith: base } }, select: { code: true } });
+    return firstFreeCode(
+      base,
+      taken.map((plan) => plan.code),
+    );
   }
 
   /** The free plan has no price row and no subscription; the free rules grant access instead. */

@@ -46,11 +46,11 @@ export class OverdueEpisodesJob implements OnModuleInit {
         where: { type: NOTIFICATION_TYPE.EPISODE_OVERDUE, payload: { path: ['episodeId'], equals: episode.id } },
       });
       if (alreadyFlagged) continue;
-      const studio = await this.notifications.studioAccountIds(episode.movie.project?.studioId);
+      const studio = await this.notifications.projectStudioAccountIds(episode.movieId, episode.movie.project?.studioId);
       await this.notifications.notify([...studio, episode.movie.project?.managerId, ...admins], {
         type: NOTIFICATION_TYPE.EPISODE_OVERDUE,
         title: `Tập ${episode.episodeNumber} của phim "${episode.movie.title}" đã trễ hạn`,
-        body: `Studio phải giao tập này trước ngày ${episode.dueDate?.toISOString().slice(0, 10)}.`,
+        body: `Hạn giao tập này là ngày ${episode.dueDate?.toISOString().slice(0, 10)} và tập vẫn chưa được giao.`,
         link: `/projects/${episode.movieId}`,
         payload: { projectId: episode.movieId, episodeId: episode.id },
       });

@@ -14,6 +14,9 @@ export interface ContractParty {
 }
 
 export interface ContractEpisode {
+  /** Season of a multi-season film; null for a feature film or a series without seasons. */
+  season: number | null;
+  /** Number of the episode within its season. */
   number: number;
   title: string;
   minutes: number;
@@ -41,6 +44,12 @@ export interface ContractDraft {
 /** Printed where the platform holds no value yet, for the signer to fill in by hand. */
 export const BLANK = '....................................';
 
+/** "8 tập", or "3 mùa, 8 tập" for a multi-season film. */
+export function episodeCount(episodes: ContractEpisode[]): string {
+  const seasons = new Set(episodes.map((e) => e.season).filter((season) => season !== null)).size;
+  return seasons ? `${seasons} mùa, ${episodes.length} tập` : `${episodes.length} tập`;
+}
+
 export const money = (amount: number) => `${new Intl.NumberFormat('vi-VN').format(amount)} đồng`;
 
 export const LEGAL_BASES = [
@@ -61,12 +70,12 @@ export const PAYMENTS: [number, string][] = [
 
 function value(c: ContractDraft): string[] {
   const words = c.costInWords ? ` (Bằng chữ: ${c.costInWords})` : '';
-  const atCeiling = c.costVnd === c.budgetVnd ? ', bằng ngân sách trần Bên A dành cho Hợp đồng này' : '';
+  const atCeiling = c.costVnd === c.budgetVnd ? ', bằng giá trị Bên A đề nghị khi gửi Hợp đồng' : '';
   return [
     `3.1. Giá trị Hợp đồng là ${money(c.costVnd)}${words}${atCeiling}, là chi phí sản xuất trọn gói, đã bao gồm thuế giá trị ` +
       'gia tăng và mọi chi phí để Bên B hoàn thành công việc.',
-    `3.2. Ngân sách trần Bên A dành cho Hợp đồng này là ${money(c.budgetVnd)}. Bên B được đề xuất giá trị thấp hơn trên ` +
-      'Hệ thống AI Cinema; hệ thống từ chối mọi đề xuất vượt ngân sách trần.',
+    `3.2. Giá trị Bên A đề nghị khi gửi Hợp đồng là ${money(c.budgetVnd)}. Bên B được ký ở mức này hoặc đề xuất mức giá ` +
+      'khác trên Hệ thống AI Cinema; giá trị Hợp đồng là mức giá cả hai bên cùng ký.',
     '3.3. Bên A thanh toán cho Bên B thành ba đợt:',
     ...PAYMENTS.map(
       ([share, when], i) =>
@@ -81,10 +90,10 @@ export function articles(c: ContractDraft): [string, string[]][] {
     [
       'Điều 1. Định nghĩa',
       [
-        `1.1. "Phim" là bộ phim "${c.movieTitle}" thể loại ${c.genre}, phân loại ${c.ageRating}, gồm ${c.episodes.length} tập do Bên B ` +
+        `1.1. "Phim" là bộ phim "${c.movieTitle}" thể loại ${c.genre}, phân loại ${c.ageRating}, gồm ${episodeCount(c.episodes)} do Bên B ` +
           'sản xuất theo Hợp đồng này.',
         '1.2. "Kịch bản Final" là phiên bản kịch bản cuối cùng đã được Bên A phê duyệt trên hệ thống AI Cinema trước ngày ký Hợp đồng.',
-        '1.3. "Hệ thống AI Cinema" là nền tảng của Bên A, gồm trang quản trị và trang Studio Web mà Bên B dùng để nhận tài liệu, ' +
+        '1.3. "Hệ thống AI Cinema" là nền tảng của Bên A, gồm trang quản trị và trang Cổng hãng phim mà Bên B dùng để nhận tài liệu, ' +
           'thương lượng, ký hợp đồng và nộp phim.',
         '1.4. "Nghiệm thu" là việc Bên A duyệt nội dung, gắn nhãn AI, kiểm tra tuân thủ và xác nhận Phim Final của từng tập trên Hệ thống AI Cinema.',
       ],
@@ -111,7 +120,7 @@ export function articles(c: ContractDraft): [string, string[]][] {
     [
       'Điều 4. Tiến độ và giao nhận',
       [
-        '4.1. Bên B nộp từng tập trên Studio Web (tải tệp hoặc đường dẫn lưu trữ) trước hạn giao tại Phụ lục 01.',
+        '4.1. Bên B nộp từng tập trên Cổng hãng phim (tải tệp hoặc đường dẫn lưu trữ) trước hạn giao tại Phụ lục 01.',
         '4.2. Tập nộp sau hạn giao được Hệ thống AI Cinema ghi nhận là trễ hạn và thông báo cho Bên A.',
         '4.3. Bên B được gia hạn khi Bên A chậm cung cấp tài liệu hoặc khi có sự kiện bất khả kháng theo Điều 11.',
       ],
@@ -153,7 +162,7 @@ export function articles(c: ContractDraft): [string, string[]][] {
     [
       'Điều 9. Quyền và nghĩa vụ của Bên A',
       [
-        '9.1. Cung cấp Kịch bản Final, danh sách tập, hạn giao và tài khoản Studio Web cho Bên B.',
+        '9.1. Cung cấp Kịch bản Final, danh sách tập, hạn giao và tài khoản Cổng hãng phim cho Bên B.',
         '9.2. Nghiệm thu đúng thời hạn tại Điều 5 và thanh toán đúng hạn tại Điều 3.',
         '9.3. Được yêu cầu chỉnh sửa, từ chối nghiệm thu tập phim chưa đạt yêu cầu và được đổi đơn vị sản xuất khi Bên B vi phạm nghiêm trọng.',
       ],
@@ -181,7 +190,7 @@ export function articles(c: ContractDraft): [string, string[]][] {
           'tổng mức phạt không quá 8% giá trị phần nghĩa vụ bị vi phạm theo Điều 301 Luật Thương mại.',
         '12.2. Bên A chậm thanh toán thì trả lãi chậm trả theo lãi suất nợ quá hạn trung bình trên thị trường tại thời điểm thanh toán.',
         '12.3. Mỗi bên được đơn phương chấm dứt Hợp đồng khi bên kia vi phạm nghiêm trọng và không khắc phục trong 15 ngày kể từ ngày nhận ' +
-          'thông báo. Bên A thanh toán cho phần việc đã được nghiệm thu; phí Studio đã cam kết cho các tập chưa nghiệm thu được giải quyết theo thỏa thuận.',
+          'thông báo. Bên A thanh toán cho phần việc đã được nghiệm thu; phí Hãng phim đã cam kết cho các tập chưa nghiệm thu được giải quyết theo thỏa thuận.',
         '12.4. Khi Bên A hủy dự án phim trước khi có tập nào phát hành, Hợp đồng chấm dứt; Bên A thanh toán cho các tập đã nghiệm thu.',
       ],
     ],

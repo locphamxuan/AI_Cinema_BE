@@ -78,7 +78,7 @@ function buildTools() {
 }
 
 describe('SupportTools — member scoping', () => {
-  it('reads the wallet of the signed-in member only, ignoring any id in model arguments', async () => {
+  it('reads the wallet of the member only, ignoring any id in model arguments', async () => {
     const { tools, prisma } = buildTools();
     prisma.coinWallet.findUnique.mockResolvedValue({ mainBalance: 100, bonusBalance: 20, lots: [] });
 
@@ -219,7 +219,6 @@ describe('SupportTools — sensitive fields stay out', () => {
       coinTopUpMinVnd: 10000,
       coinTopUpMaxVnd: 2000000,
       subscriptionCancelWindowHours: 24,
-      freeStarterEpisodeCount: 2,
       refundOnRemoval: true,
       updatedById: 'admin-9',
       updatedAt: new Date('2026-11-09'),
@@ -256,7 +255,7 @@ describe('SupportTools — sensitive fields stay out', () => {
         episodeNumber: 1,
         title: 'Tập 1',
         coinPrice: 10,
-        isFreeStarter: true,
+        isFreeForMember: true,
         availability: 'AVAILABLE',
         notice: null,
         durationSeconds: 3600,
@@ -272,7 +271,7 @@ describe('SupportTools — sensitive fields stay out', () => {
     if (result.ok) {
       const data = result.data as Array<{ episodes: Array<Record<string, unknown>> }>;
       expect(Object.keys(data[0].episodes[0]).sort()).toEqual(
-        ['availability', 'coinPrice', 'episodeNumber', 'id', 'isFreeStarter', 'notice', 'title'].sort(),
+        ['availability', 'coinPrice', 'episodeNumber', 'id', 'isFreeForMember', 'notice', 'title'].sort(),
       );
     }
     expectNoSensitiveKeys(result);

@@ -40,6 +40,7 @@ import { SupportStatsService } from './staff/support-stats.service';
 import { SupportAutoCloseSweep } from './support-auto-close.sweep';
 import { AiAnswerLogService } from './ai-console/ai-answer-log.service';
 import { AiConsoleController } from './ai-console/ai-console.controller';
+import { SupportRealtimeGateway } from './realtime/support-realtime.gateway';
 import { AiPlaygroundService } from './ai-console/ai-playground.service';
 
 @Module({
@@ -59,6 +60,7 @@ import { AiPlaygroundService } from './ai-console/ai-playground.service';
     AiConsoleController,
   ],
   providers: [
+    SupportRealtimeGateway,
     // AI providers
     {
       provide: CHAT_CLIENT,

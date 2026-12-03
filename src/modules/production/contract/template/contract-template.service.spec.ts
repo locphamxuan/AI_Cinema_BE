@@ -20,6 +20,7 @@ const SOURCE = {
   createdAt: new Date('2026-11-16T18:30:00.000Z'),
   studio: STUDIO,
   project: {
+    projectType: 'MULTI_SEASON' as string | null,
     movie: {
       title: 'Giấc Mơ Số',
       ageRating: 'T13' as string | null,
@@ -30,8 +31,15 @@ const SOURCE = {
           title: 'Khởi động',
           targetDurationSeconds: 725,
           deliveryDeadline: new Date('2026-11-25T00:00:00Z') as Date | null,
+          season: { seasonNumber: 1 },
         },
-        { episodeNumber: 2, title: 'Lỗi', targetDurationSeconds: 600, deliveryDeadline: null },
+        {
+          episodeNumber: 2,
+          title: 'Lỗi',
+          targetDurationSeconds: 600,
+          deliveryDeadline: null,
+          season: { seasonNumber: 2 },
+        },
       ],
     },
   },
@@ -83,8 +91,8 @@ describe('ContractTemplateService', () => {
       costVnd: 200_000_000,
       budgetVnd: 200_000_000,
       episodes: [
-        { number: 1, title: 'Khởi động', minutes: 12, dueDate: '25/11/2026' },
-        { number: 2, title: 'Lỗi', minutes: 10, dueDate: '-' },
+        { season: 1, number: 1, title: 'Khởi động', minutes: 12, dueDate: '25/11/2026' },
+        { season: 2, number: 1, title: 'Lỗi', minutes: 10, dueDate: '-' },
       ],
     });
     expect(draftOf().partyA.name).toBe('Công ty TNHH AI Cinema');
@@ -99,7 +107,11 @@ describe('ContractTemplateService', () => {
 
   it('keeps the cost a side proposed and names what is not known yet', async () => {
     const movie = { ...SOURCE.project.movie, ageRating: null, genres: [] };
-    prisma.contract.findFirst.mockResolvedValue({ ...SOURCE, costVnd: 170_000_000n, project: { movie } });
+    prisma.contract.findFirst.mockResolvedValue({
+      ...SOURCE,
+      costVnd: 170_000_000n,
+      project: { projectType: null, movie },
+    });
     settings.get.mockResolvedValue({ ...PLATFORM, contractPlace: null });
 
     await service.forStudio(SOURCE.id, 's1');

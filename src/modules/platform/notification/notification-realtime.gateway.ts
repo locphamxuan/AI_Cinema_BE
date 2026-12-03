@@ -5,7 +5,7 @@ import type { Namespace, Socket } from 'socket.io';
 import { APP_CONFIG, type AppConfig } from 'src/config/app-config';
 import { PrismaService } from 'src/infrastructure/prisma/prisma.service';
 import { memberOfToken, socketAuth } from 'src/common/realtime/member-socket-auth';
-import { NOTIFICATION_UPDATED_EVENT, NOTIFICATION_USER_CHANNEL } from './notification-events';
+import { DEVICE_SIGNED_OUT_EVENT, NOTIFICATION_UPDATED_EVENT, NOTIFICATION_USER_CHANNEL } from './notification-events';
 
 @WebSocketGateway({ namespace: 'notifications', cors: { origin: '*', credentials: true }, transports: ['websocket'] })
 export class NotificationRealtimeGateway implements OnGatewayInit, OnGatewayConnection {
@@ -34,6 +34,13 @@ export class NotificationRealtimeGateway implements OnGatewayInit, OnGatewayConn
   publishChanged(userId: string): boolean {
     if (!this.server) return false;
     this.server.to(NOTIFICATION_USER_CHANNEL(userId)).emit(NOTIFICATION_UPDATED_EVENT, { updatedAt: Date.now() });
+    return true;
+  }
+
+  /** Tells the member's apps one install was removed; the app holding `deviceKey` signs out at once. */
+  publishDeviceSignedOut(userId: string, deviceKey: string): boolean {
+    if (!this.server) return false;
+    this.server.to(NOTIFICATION_USER_CHANNEL(userId)).emit(DEVICE_SIGNED_OUT_EVENT, { deviceKey });
     return true;
   }
 

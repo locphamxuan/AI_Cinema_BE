@@ -77,18 +77,54 @@ function pipelineWith(probed: ProbedFile, extractSubtitle: MediaProcessor['extra
 
 const VTT = 'WEBVTT\n\n00:00:00.000 --> 00:00:01.000\nXin chào\n';
 
+const BOTH_LANGUAGES = [
+  { position: 0, codec: 'mov_text', language: 'eng' },
+  { position: 1, codec: 'mov_text', language: 'vie' },
+];
+
+describe('MediaPipelineService subtitle tracks a delivery must carry', () => {
+  it.each([
+    [[]],
+    [[BOTH_LANGUAGES[1]]],
+    [[{ position: 0, codec: 'mov_text', language: 'und' }]],
+    [[{ position: 0, codec: 'hdmv_pgs_subtitle', language: 'eng' }]],
+  ])('refuses a film without an English text track (%j) before encoding it', async (subtitles) => {
+    const { service, outcomes, processor } = pipelineWith(
+      { durationSeconds: 8, height: 360, hasAudio: false, subtitles },
+      () => Promise.resolve(),
+    );
+
+    await service.process('a1');
+
+    expect(processor.transcode).not.toHaveBeenCalled();
+    expect(outcomes.fail).toHaveBeenCalledWith('a1', 'The film has no English subtitle track');
+    expect(outcomes.ready).not.toHaveBeenCalled();
+  });
+
+  it('takes a film that carries English alone', async () => {
+    const { service, outcomes, processor } = pipelineWith(
+      { durationSeconds: 8, height: 360, hasAudio: false, subtitles: [BOTH_LANGUAGES[0]] },
+      () => Promise.reject(new Error('the subtitle cannot be read')),
+    );
+
+    await service.process('a1');
+
+    expect(processor.transcode).toHaveBeenCalled();
+    expect(outcomes.fail).not.toHaveBeenCalled();
+  });
+});
+
 describe('MediaPipelineService upload of an encoded delivery', () => {
   it('sends segments first, rendition playlists next and the master playlist last', async () => {
-    const { service, order, outcomes, processor } = pipelineWith(
-      { durationSeconds: 8, height: 360, hasAudio: false },
-      () => Promise.reject(new Error('no subtitles here')),
+    const { service, order, outcomes } = pipelineWith(
+      { durationSeconds: 8, height: 360, hasAudio: false, subtitles: BOTH_LANGUAGES },
+      () => Promise.reject(new Error('the subtitle cannot be read')),
     );
 
     await service.process('a1');
 
     expect(order.slice(0, 2).sort()).toEqual(['hls/a1/360p/seg_000.ts', 'hls/a1/360p/seg_001.ts']);
     expect(order.slice(2)).toEqual(['hls/a1/360p/index.m3u8', 'hls/a1/master.m3u8']);
-    expect(processor.extractSubtitle).not.toHaveBeenCalled();
     expect(outcomes.ready).toHaveBeenCalledWith(
       asset,
       expect.objectContaining({ streamUrl: 'https://cdn.test/hls/a1/master.m3u8', subtitles: [] }),
@@ -134,7 +170,7 @@ describe('MediaPipelineService upload of an encoded delivery', () => {
 
 describe('readableReason', () => {
   it('quotes a Vietnamese reason and points to the version history for an English one', () => {
-    expect(readableReason('Studio đã gỡ file')).toBe('Studio đã gỡ file. ');
+    expect(readableReason('Hãng phim đã gỡ file')).toBe('Hãng phim đã gỡ file. ');
     expect(readableReason('The file holds no video stream')).toBe('Xem lý do trong lịch sử bản phim của tập. ');
   });
 });

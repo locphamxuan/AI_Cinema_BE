@@ -10,11 +10,12 @@ const REVIEWER = { id: 'rev', role: UserRole.CONTENT_MANAGER };
 const PROJECT = { id: 'p1', status: ProjectStatus.DRAFT };
 const DEADLINE = '2099-01-10';
 const NEW_EPISODE = { title: ' Tập mới ', deliveryDeadline: DEADLINE } as NewEpisodeDto;
-const SEASON = { id: 's1', movieId: 'p1', releaseStartDate: null, releaseEndDate: null };
+const SEASON = { id: 's1', movieId: 'p1', releaseStartDate: null };
 
 describe('ProjectStructureService', () => {
   const db = {
     $queryRaw: jest.fn(),
+    movieProject: { findUniqueOrThrow: jest.fn() },
     season: {
       aggregate: jest.fn(),
       create: jest.fn(),
@@ -22,7 +23,13 @@ describe('ProjectStructureService', () => {
       findUniqueOrThrow: jest.fn(),
       update: jest.fn(),
     },
-    episode: { aggregate: jest.fn(), count: jest.fn(), create: jest.fn(), update: jest.fn() },
+    episode: {
+      aggregate: jest.fn(),
+      count: jest.fn(),
+      create: jest.fn(),
+      update: jest.fn(),
+      findMany: jest.fn().mockResolvedValue([]),
+    },
   };
   const prisma = { ...db, $transaction: jest.fn((work: (tx: unknown) => Promise<unknown>) => work(db)) };
   const access = { project: jest.fn(), episode: jest.fn() };
@@ -39,7 +46,6 @@ describe('ProjectStructureService', () => {
     status: EpisodeStatus.DRAFT,
     dueDate: null as Date | null,
     deliveryDeadline: new Date(DEADLINE),
-    expectedReleaseDate: null as Date | null,
     project: PROJECT,
     ...overrides,
   });
@@ -48,6 +54,7 @@ describe('ProjectStructureService', () => {
     jest.clearAllMocks();
     access.project.mockResolvedValue(PROJECT);
     access.episode.mockResolvedValue(episodeRow());
+    db.movieProject.findUniqueOrThrow.mockResolvedValue({ status: 'DRAFT', scriptCompletedAt: null });
     db.season.aggregate.mockResolvedValue({ _max: { seasonNumber: 2 } });
     db.season.create.mockResolvedValue({ id: 's3' });
     db.season.findUnique.mockResolvedValue({ ...SEASON, episodes: [] });
@@ -94,6 +101,35 @@ describe('ProjectStructureService', () => {
     expect(db.season.create).not.toHaveBeenCalled();
   });
 
+  it('locks season and episode structure after the contract was sent for completed scripts', async () => {
+    db.movieProject.findUniqueOrThrow.mockResolvedValue({ status: 'DRAFT', scriptCompletedAt: new Date() });
+    await expect(service.addSeason('p1', { episodes: [] }, REVIEWER)).rejects.toMatchObject({
+      response: { details: { reason: 'SCRIPT_ALREADY_COMPLETED' } },
+    });
+    db.season.findUnique.mockResolvedValue({ ...SEASON, episodes: [] });
+    await expect(service.updateSeason('s1', { title: 'Mới' }, REVIEWER)).rejects.toMatchObject({
+      response: { details: { reason: 'SCRIPT_ALREADY_COMPLETED' } },
+    });
+    await expect(service.addEpisode('s1', NEW_EPISODE, REVIEWER)).rejects.toMatchObject({
+      response: { details: { reason: 'SCRIPT_ALREADY_COMPLETED' } },
+    });
+    await expect(service.updateEpisode('e1', { script: 'Thay đổi' }, REVIEWER)).rejects.toMatchObject({
+      response: { details: { reason: 'SCRIPT_ALREADY_COMPLETED' } },
+    });
+    expect(db.season.create).not.toHaveBeenCalled();
+    expect(db.season.update).not.toHaveBeenCalled();
+    expect(db.episode.create).not.toHaveBeenCalled();
+    expect(db.episode.update).not.toHaveBeenCalled();
+  });
+
+  it('rechecks project status after acquiring the project lock', async () => {
+    db.movieProject.findUniqueOrThrow.mockResolvedValue({ status: 'CANCELLED', scriptCompletedAt: null });
+    await expect(service.addSeason('p1', { episodes: [] }, REVIEWER)).rejects.toMatchObject({
+      response: { details: { reason: 'PROJECT_STATUS_NOT_ALLOWED' } },
+    });
+    expect(db.season.create).not.toHaveBeenCalled();
+  });
+
   describe('updateSeason', () => {
     it('records who changed the season and which fields', async () => {
       await service.updateSeason('s1', { title: 'Mới' }, REVIEWER);
@@ -108,31 +144,36 @@ describe('ProjectStructureService', () => {
       );
     });
 
-    it('saves the title and keeps the window dates not sent', async () => {
+    it('saves the title and keeps the release day not sent', async () => {
       const start = new Date('2099-02-01');
-      db.season.findUnique.mockResolvedValue({ ...SEASON, releaseStartDate: start, episodes: [] });
-      await service.updateSeason('s1', { title: 'Mới', releaseEndDate: '2099-03-01' }, REVIEWER);
+      db.season.findUnique.mockResolvedValue({ ...SEASON, releaseStartDate: start });
+      await service.updateSeason('s1', { title: 'Mới' }, REVIEWER);
       expect(db.season.update).toHaveBeenCalledWith({
         where: { id: 's1' },
-        data: { title: 'Mới', releaseStartDate: start, releaseEndDate: new Date('2099-03-01') },
+        data: { title: 'Mới', releaseStartDate: start },
       });
     });
 
-    it('refuses a window that leaves an expected release outside, naming the episode', async () => {
-      db.season.findUnique.mockResolvedValue({
-        ...SEASON,
-        episodes: [{ episodeNumber: 4, expectedReleaseDate: new Date('2099-06-01') }],
+    it('sets or clears the release day, and answers 404 for an unknown season', async () => {
+      await service.updateSeason('s1', { releaseStartDate: '2099-03-02' }, REVIEWER);
+      expect(db.season.update).toHaveBeenLastCalledWith({
+        where: { id: 's1' },
+        data: { title: undefined, releaseStartDate: new Date('2099-03-02') },
       });
-      await expect(service.updateSeason('s1', { releaseEndDate: '2099-03-01' }, REVIEWER)).rejects.toThrow(/Episode 4/);
-      expect(db.season.update).not.toHaveBeenCalled();
-    });
-
-    it('answers 404 for an unknown season and refuses an inverted window', async () => {
-      await expect(
-        service.updateSeason('s1', { releaseStartDate: '2099-03-02', releaseEndDate: '2099-03-01' }, REVIEWER),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      await service.updateSeason('s1', { releaseStartDate: null }, REVIEWER);
+      expect(db.season.update).toHaveBeenLastCalledWith({
+        where: { id: 's1' },
+        data: { title: undefined, releaseStartDate: null },
+      });
       db.season.findUnique.mockResolvedValue(null);
       await expect(service.updateSeason('x', {}, REVIEWER)).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it('refuses a release day on or before an episode delivery deadline', async () => {
+      db.episode.findMany.mockResolvedValueOnce([{ deliveryDeadline: new Date('2099-03-02') }]);
+      await expect(service.updateSeason('s1', { releaseStartDate: '2099-03-02' }, REVIEWER)).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
     });
   });
 
@@ -189,14 +230,6 @@ describe('ProjectStructureService', () => {
       expect(db.episode.update).toHaveBeenCalledWith({
         where: { id: 'e1' },
         data: { deliveryDeadline: new Date('2099-02-20'), dueDate: new Date('2099-02-20') },
-      });
-    });
-
-    it('sets the expected release alone', async () => {
-      await service.updateEpisode('e1', { expectedReleaseDate: '2099-02-20' }, REVIEWER);
-      expect(db.episode.update).toHaveBeenCalledWith({
-        where: { id: 'e1' },
-        data: { expectedReleaseDate: new Date('2099-02-20') },
       });
     });
 

@@ -11,6 +11,7 @@ import {
   HANDOFF_FEE_VND,
   inDays,
   newStudio,
+  PROJECT_BUDGET_VND,
   type ProjectDetail,
   studioAccount,
 } from './support/projects';
@@ -35,15 +36,8 @@ interface Contract extends Row {
   handoff: { id: string } | null;
 }
 
-interface Script {
-  status: string;
-  currentVersion: number;
-  versions: { version: number }[];
-  reviews: { stage: string; approved: boolean }[];
-}
-
 /**
- * MF-1 (07/11/2026): Final Script → system template contract → the studio (logged in) quotes and signs → the Admin
+ * MF-1 (2026-12-01): episode scripts completed → system template contract → the studio (logged in) quotes and signs → the Admin
  * countersigns or counter-proposes until both signed → the signed contract hands the project off → the studio
  * delivers its film to the Reviewer through its portal.
  */
@@ -73,46 +67,38 @@ describe('Studio contract and hand-off (e2e)', () => {
   const contracts = () => manager.get<Contract[]>(`/projects/${project.id}/contracts`);
   const script = (path = '') => `/projects/${project.id}/script${path}`;
 
-  it('lets the Content Manager write the script, send it back and make it final', async () => {
-    await creator.post(script('/versions'), { content: 'x' }, 404);
-    await reviewer.post(script('/versions'), { content: 'CẢNH 1 — bản nháp' });
-    await reviewer.post(script('/versions'), { content: 'again' }, 409);
-    await reviewer.post(script('/review'), { approve: false }, 400);
-    await reviewer.post(script('/review'), { approve: false, comment: 'Mở đầu quá chậm.' });
-    await reviewer.post(script('/final-review'), { approve: true }, 409);
-
-    await reviewer.post(script('/versions'), { content: 'CẢNH 1 — bản 2', note: 'Cắt bớt mở đầu' });
-    await reviewer.post(script('/review'), { approve: true });
-    await reviewer.post(script('/final-review'), { approve: false, comment: 'Đổi kết phim.' });
-    expect((await reviewer.get<Script>(script())).status).toBe('REVISION_REQUESTED');
-
-    await reviewer.post(script('/versions'), { content: 'CẢNH 1 — bản 3' });
-    await reviewer.post(script('/review'), { approve: true });
+  it('lets the Content Manager complete the episode scripts, which sends the studio its contract', async () => {
+    const [first, second] = episodesOf(project);
+    // Every episode needs a script (text or file) first.
+    await reviewer.patch(`/episodes/${first.id}`, { script: 'CẢNH 1 — Tập 1' });
+    const missing = await reviewer.post<{ error: { details: { episodeNumbers: number[] } } }>(
+      script('/complete'),
+      {},
+      409,
+    );
+    expect(missing.error.details.episodeNumbers).toEqual([second.episodeNumber]);
+    await reviewer.patch(`/episodes/${second.id}`, { script: 'CẢNH 1 — Tập 2' });
     // Every episode needs a deadline before the studio is contracted.
-    const [, second] = episodesOf(project);
     const prisma = app.get(PrismaService);
     await prisma.episode.update({ where: { id: second.id }, data: { deliveryDeadline: null } });
-    await reviewer.post(script('/final-review'), { approve: true }, 409);
+    await reviewer.post(script('/complete'), {}, 409);
     await reviewer.patch(`/episodes/${second.id}`, { deliveryDeadline: inDays(14) });
-    const final = await reviewer.post<Script>(script('/final-review'), { approve: true });
-    expect(final).toMatchObject({ status: 'FINAL', currentVersion: 3 });
-    await reviewer.post(script('/versions'), { content: 'too late' }, 409);
+    await reviewer.post(script('/complete'), {});
+    await reviewer.post(script('/complete'), {}, 409);
 
     const [template] = await contracts();
     expect(template).toMatchObject({ round: 1, status: 'SENT', costVnd: null, handoff: null });
     expect((await reviewer.get<ProjectDetail>(`/projects/${project.id}`)).status).toBe('DRAFT');
   });
 
-  it('shows the studio only its own projects, with the Final Script', async () => {
-    const stranger = await studioAccount(manager, (await newStudio(manager, 'Studio lạ')).id);
+  it('shows the studio only its own projects, with each episode script', async () => {
+    const stranger = await studioAccount(manager, (await newStudio(manager, 'Hãng phim lạ')).id);
     expect(await stranger.get<Row[]>('/studio-portal/contracts')).toEqual([]);
     await stranger.get(`/studio-portal/projects/${project.id}`, 404);
     await creator.get('/studio-portal/contracts', 403);
 
-    const detail = await studio.get<{ finalScript: { version: number; content: string } }>(
-      `/studio-portal/projects/${project.id}`,
-    );
-    expect(detail.finalScript).toMatchObject({ version: 3, content: 'CẢNH 1 — bản 3' });
+    const detail = await studio.get<{ episodes: { script: string | null }[] }>(`/studio-portal/projects/${project.id}`);
+    expect(detail.episodes.map((e) => e.script)).toEqual(['CẢNH 1 — Tập 1', 'CẢNH 1 — Tập 2']);
     // No film before both signatures.
     await studio.upload(
       `/studio-portal/episodes/${episodesOf(project)[0].id}/media/upload`,
@@ -127,10 +113,9 @@ describe('Studio contract and hand-off (e2e)', () => {
     await adminSign(manager, template.id, 409);
     await proposeCost(studio, template.id, 45_000_500, 400);
     await proposeCost(studio, template.id, 45_000_000);
-    // The Admin's counter must fit the budget (100 000 000).
-    await adminCounter(manager, template.id, 100_001_000, 409);
-    const countered = (await adminCounter(manager, template.id, 35_000_000)) as Contract;
-    expect(countered).toMatchObject({ round: 2, status: 'ADMIN_COUNTERED' });
+    // Since 2026-12-01 a counter above the budget is allowed: signing it raises the budget.
+    const countered = (await adminCounter(manager, template.id, PROJECT_BUDGET_VND + 5_000_000)) as Contract;
+    expect(countered).toMatchObject({ round: 2, status: 'ADMIN_COUNTERED', costVnd: PROJECT_BUDGET_VND + 5_000_000 });
     const again = (await studioCounter(studio, countered.id, HANDOFF_FEE_VND)) as Contract;
     expect(again).toMatchObject({ round: 3, status: 'STUDIO_SIGNED' });
     const signed = (await adminSign(manager, again.id)) as Contract;
@@ -207,7 +192,7 @@ describe('Studio contract and hand-off (e2e)', () => {
     await admin.patch(`/studios/${inactive.id}`, { isActive: false });
     const path = `/projects/${project.id}/studio-change`;
 
-    const reason = 'Studio đầu tiên trễ hạn hai lần.';
+    const reason = 'Hãng phim đầu tiên trễ hạn hai lần.';
     const swap = { studioId: next.id, reason, offeredFeeVnd: 70_000_000 };
     // Only the Content Manager of the project changes its studio.
     await creator.post(path, swap, 404);

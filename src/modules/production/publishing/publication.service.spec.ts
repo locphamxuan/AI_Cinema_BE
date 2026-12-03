@@ -52,7 +52,13 @@ describe('PublicationService', () => {
       update: jest.fn(),
       updateMany: jest.fn(),
     },
-    episode: { findUniqueOrThrow: jest.fn(), update: jest.fn(), updateMany: jest.fn() },
+    episode: { findUniqueOrThrow: jest.fn(), update: jest.fn(), updateMany: jest.fn(), count: jest.fn() },
+    movieProject: { updateMany: jest.fn() },
+    user: { findMany: jest.fn() },
+    watchProgress: { findMany: jest.fn() },
+    episodeAccess: { findMany: jest.fn() },
+    movieLike: { findMany: jest.fn() },
+    savedMovie: { findMany: jest.fn() },
     aiContentLabel: { count: jest.fn() },
     complianceCheck: { count: jest.fn() },
   };
@@ -91,6 +97,12 @@ describe('PublicationService', () => {
     db.publication.findMany.mockResolvedValue([]);
     db.episode.updateMany.mockResolvedValue({ count: 1 });
     db.episode.findUniqueOrThrow.mockResolvedValue(episode());
+    // The film keeps other watchable episodes and other episodes in work unless a test says otherwise.
+    db.episode.count.mockResolvedValue(2);
+    db.movieProject.updateMany.mockResolvedValue({ count: 0 });
+    db.user.findMany.mockResolvedValue([]);
+    for (const rows of [db.watchProgress, db.episodeAccess, db.movieLike, db.savedMovie])
+      rows.findMany.mockResolvedValue([]);
     settings.get.mockResolvedValue({ refundOnRemoval: true });
     revisions.sendBack.mockResolvedValue('mail-1');
   });
@@ -112,7 +124,6 @@ describe('PublicationService', () => {
         'the Final Film confirmation of the Reviewer',
         'a Coin price (BR-29)',
         'the movie synopsis',
-        'the movie age rating',
       ]);
       expect(db.aiContentLabel.count).not.toHaveBeenCalled();
     });
@@ -205,6 +216,18 @@ describe('PublicationService', () => {
       expect(db.episode.updateMany).not.toHaveBeenCalled();
       expect(entitlements.refundEpisodeRemoval).not.toHaveBeenCalled();
       expect(revisions.announce).toHaveBeenCalledWith('mail-1');
+    });
+
+    it('takes an episode of a stopped project down only for good (BR-102)', async () => {
+      db.publication.findUnique.mockResolvedValue(publication({ publishedAt: new Date() }));
+      const stopped = { ...PROJECT, status: ProjectStatus.STOPPED };
+      access.episode.mockResolvedValue(episode({ status: EpisodeStatus.PUBLISHED, project: stopped }));
+      await expect(service.unpublish('pub1', { ...dto, mode: UnpublishMode.REVISION }, ADMIN)).rejects.toBeInstanceOf(
+        ConflictException,
+      );
+      expect(revisions.sendBack).not.toHaveBeenCalled();
+      await service.unpublish('pub1', { ...dto, mode: UnpublishMode.REMOVAL }, ADMIN);
+      expect(db.episode.updateMany).toHaveBeenCalled();
     });
 
     it('tells the manager why a live episode was taken down', async () => {

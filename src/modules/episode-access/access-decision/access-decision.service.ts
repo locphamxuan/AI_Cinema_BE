@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { MediaIngestStatus, PlanPeriod } from '@prisma/client';
+import { AccessSource, MediaIngestStatus, PlanPeriod } from '@prisma/client';
 import { PrismaService } from 'src/infrastructure/prisma/prisma.service';
 import {
   EPISODE_AVAILABILITY,
@@ -7,7 +7,7 @@ import {
   VISIBLE_EPISODE,
   type EpisodeAvailability,
 } from 'src/modules/catalog/episode-visibility';
-import { freeTierOf, isFreeFor } from 'src/modules/catalog/episode-free-tier';
+import { freeTierOf } from 'src/modules/catalog/episode-free-tier';
 import { PlatformSettingService } from 'src/modules/platform/platform-setting/platform-setting.service';
 import { WalletService } from '../coin-wallet/wallet.service';
 import { runningPlanWhere } from '../subscription/running-plan';
@@ -22,9 +22,6 @@ import {
 } from 'src/modules/episode-access/access-decision/constants/access.constants';
 import { AccessDecisionDto } from 'src/modules/episode-access/access-decision/dto/access-decision.dto';
 import { AccessRequired } from 'src/modules/episode-access/access-decision/dto/access-required.dto';
-
-/** Methods a Guest may still take, in the order the flow offers them. */
-const GUEST_METHODS: AccessMethod[] = [ACCESS_METHOD.REGISTER_OR_LOGIN];
 
 /** A listed episode whose approved version does not stream yet; rare, but it must not hand off. */
 const MEDIA_NOT_READY_NOTICE = 'Tập chưa sẵn sàng để phát, vui lòng thử lại sau';
@@ -41,7 +38,7 @@ interface DecisionBase {
 /**
  * Step 6 and 7 of the flow: may this caller watch this episode, and if not, what is left to do.
  * The order of the checks is the order of the flow — whether the episode can be played at all
- * (BR-56 maintenance, an approved version that still streams), Free Starter episode, an episode
+ * (BR-56 maintenance, an approved version that still streams), a Member-free episode, an episode
  * priced at zero, a running plan (the whole movie, BR-02), the episode bought, and only then the
  * ways left.
  *
@@ -60,7 +57,7 @@ export class AccessDecisionService {
    * The decision, plus the stream to hand to the player once access is granted. `streamUrl` is
    * deprecated: it bypasses Main Flow 3 and stays only until the clients open playback sessions.
    */
-  async decide(episodeId: string, userId?: string): Promise<AccessDecisionDto> {
+  async decide(episodeId: string, userId: string): Promise<AccessDecisionDto> {
     const decision = await this.evaluate(episodeId, userId);
     if (!decision.accessGranted) return decision;
     const released = await this.prisma.episode.findUnique({
@@ -71,7 +68,7 @@ export class AccessDecisionService {
     return streamUrl ? { ...decision, streamUrl } : decision;
   }
 
-  private async evaluate(episodeId: string, userId?: string): Promise<AccessDecisionDto> {
+  private async evaluate(episodeId: string, userId: string): Promise<AccessDecisionDto> {
     const episode = await this.prisma.episode.findFirst({
       where: { id: episodeId, ...VISIBLE_EPISODE },
       include: {
@@ -85,16 +82,16 @@ export class AccessDecisionService {
     // A published episode always carries a price (the release gate insists on one); the lowest
     // price of the platform stands in while a row predates the column.
     const coinPrice = episode.coinPrice ?? settings.episodeCoinPriceMin;
-    // BR-03/BR-19: the Admin flags each episode before publish; free for Guests implies free for Members.
+    // BR-03/BR-19: the Admin flags each episode before publish.
     const tier = freeTierOf(episode);
     const base: DecisionBase = {
       episodeId: episode.id,
       movieId: episode.movieId,
       availability: EPISODE_AVAILABILITY.AVAILABLE,
       notice: null,
-      required: { coinPrice, isFreeForGuest: tier.forGuest, isFreeForMember: tier.forMember },
+      required: { coinPrice, isFreeForMember: tier.forMember },
     };
-    const actor = userId ? ACTOR_TYPE.MEMBER : ACTOR_TYPE.GUEST;
+    const actor = ACTOR_TYPE.MEMBER;
 
     // Playability comes before any rule about who may watch: an episode under maintenance (BR-56)
     // or without a streamable version cannot be handed off (Main Flow 3 re-checks and answers 409),
@@ -109,24 +106,12 @@ export class AccessDecisionService {
       return notPlayable(base, actor, EPISODE_AVAILABILITY.MEDIA_NOT_READY, MEDIA_NOT_READY_NOTICE);
     }
 
-    // A zero price is free for everyone; a flagged episode is free for the audience its flag names.
     if (episode.coinPrice === 0) return granted(base, ACCESS_SOURCE.FREE, actor);
-    if (isFreeFor(episode, Boolean(userId))) return granted(base, ACCESS_SOURCE.FREE_STARTER, actor);
-
-    if (!userId) {
-      return {
-        ...base,
-        accessGranted: false,
-        source: ACCESS_SOURCE.NONE,
-        actorType: ACTOR_TYPE.GUEST,
-        accessMethods: GUEST_METHODS,
-        nextAction: NEXT_ACTION.REGISTER_OR_LOGIN,
-      };
-    }
+    if (episode.isFreeForMember) return granted(base, ACCESS_SOURCE.FREE_MEMBER, actor);
     return this.forMember(episode.id, userId, base);
   }
 
-  /** Everything a signed-in member needs: the plan, the bought rights, the balances, the gap. */
+  /** Everything a member needs: the plan, the bought rights, the balances, the gap. */
   private async forMember(episodeId: string, userId: string, base: DecisionBase): Promise<AccessDecisionDto> {
     const [plan, episodeAccess, planPrice] = await Promise.all([
       this.prisma.subscription.findFirst({
@@ -149,7 +134,7 @@ export class AccessDecisionService {
         nextAction: NEXT_ACTION.HANDOFF_TO_PLAYBACK,
       };
     }
-    if (episodeAccess) return granted(base, episodeAccess.source, ACTOR_TYPE.MEMBER);
+    if (episodeAccess) return granted(base, accessSourceOf(episodeAccess.source), ACTOR_TYPE.MEMBER);
 
     return this.refused(userId, base, planPrice);
   }
@@ -235,4 +220,15 @@ function notPlayable(
     accessMethods: [],
     nextAction: NEXT_ACTION.NOT_PLAYABLE,
   };
+}
+
+function accessSourceOf(source: AccessSource): AccessSourceName {
+  switch (source) {
+    case AccessSource.FREE_STARTER:
+      return ACCESS_SOURCE.FREE_MEMBER;
+    case AccessSource.EPISODE_PURCHASE:
+      return ACCESS_SOURCE.EPISODE_PURCHASE;
+    case AccessSource.ADMIN_GRANT:
+      return ACCESS_SOURCE.ADMIN_GRANT;
+  }
 }

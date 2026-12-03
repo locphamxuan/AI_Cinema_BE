@@ -6,8 +6,8 @@ enum SeasonStatus {
     UNDER_REVISION
 }
 
-/// A season groups episodes. Its release window bounds the expected release date of each of its
-/// episodes (BR-60).
+/// A season groups episodes and is released on one day the Content Manager may set
+/// (BR-60, 2026-12-02).
 model Season {
     id                    String       @id @default(uuid()) @db.Uuid
     movieId               String       @map("movie_id") @db.Uuid
@@ -15,15 +15,14 @@ model Season {
     title                 String?      @db.VarChar(255)
     /// Rolled up from the episodes (trigger `episodes_season_status`), never written by the application.
     status                SeasonStatus @default(DRAFT)
+    /// BR-60 (2026-12-02): the day the season is released; one day, no window.
     releaseStartDate      DateTime?    @map("release_start_date") @db.Date
-    releaseEndDate        DateTime?    @map("release_end_date") @db.Date
     createdAt             DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
     updatedAt             DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
 
     movie          Movie                  @relation(fields: [movieId], references: [id], onDelete: Cascade)
     episodes       Episode[]
     handoffs       StudioHandoff[]
-    changeRequests ProjectChangeRequest[]
 
     @@unique([movieId, seasonNumber])
     @@unique([id, movieId])

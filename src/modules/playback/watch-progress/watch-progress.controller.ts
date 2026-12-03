@@ -7,7 +7,7 @@ import { ProgressViewDto } from 'src/modules/playback/watch-progress/dto/progres
 
 const ID = new ParseUUIDPipe({ version: '4' });
 
-/** Members only: guests keep no progress and always restart from 0. */
+/** Members only. */
 @ApiTags('playback')
 @ApiBearerAuth()
 @Controller('playback')

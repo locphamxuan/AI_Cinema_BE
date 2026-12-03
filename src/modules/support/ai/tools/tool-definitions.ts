@@ -3,7 +3,7 @@ import type { ChatToolDefinition } from 'src/infrastructure/ai/llm-client';
 import { SUPPORT_QUICK_REPLY } from '../../shared/support-status';
 
 /** Read-only tools the AI may call (plan §5.2). None of them writes, and none takes memberId
- * from the model: the chat layer always passes the signed-in member's id. */
+ * from the model: the chat layer always passes the member's id. */
 export const SUPPORT_TOOL = {
   GET_MEMBER_WALLET: 'get_member_wallet',
   GET_MEMBER_SUBSCRIPTION: 'get_member_subscription',
@@ -59,13 +59,13 @@ export const SUPPORT_TOOL_DEFINITIONS: SupportToolDefinition[] = [
   {
     name: SUPPORT_TOOL.GET_REWARD_STATUS,
     description:
-      'Điểm danh hôm nay đã nhận chưa, chuỗi ngày điểm danh, phần thưởng các mốc, số dư Coin, số lượt vòng quay còn lại.',
+      'Điểm danh hôm nay đã nhận chưa, chuỗi ngày điểm danh, phần thưởng các mốc, số dư Xu, số lượt vòng quay còn lại.',
     parameters: noArguments,
   },
   {
     name: SUPPORT_TOOL.GET_UNLOCKED_EPISODES,
     description:
-      'Mười tập thành viên mở khóa gần nhất: phim, tập, nguồn quyền, số Coin đã trả, đã bị thu hồi / hoàn Coin chưa.',
+      'Mười tập thành viên mở khóa gần nhất: phim, tập, nguồn quyền, số Xu đã trả, đã bị thu hồi / hoàn Xu chưa.',
     parameters: noArguments,
   },
   {
@@ -76,7 +76,7 @@ export const SUPPORT_TOOL_DEFINITIONS: SupportToolDefinition[] = [
   {
     name: SUPPORT_TOOL.GET_MEMBER_WALLET,
     description:
-      'Số dư Coin chính và Coin thưởng, cùng các lô Coin thưởng còn lại (không hết hạn, lô nhận trước dùng trước).',
+      'Số dư Xu chính và Xu thưởng, cùng các lô Xu thưởng còn lại (không hết hạn, lô nhận trước dùng trước).',
     parameters: noArguments,
   },
   {
@@ -86,7 +86,7 @@ export const SUPPORT_TOOL_DEFINITIONS: SupportToolDefinition[] = [
   },
   {
     name: SUPPORT_TOOL.GET_RECENT_TOPUPS,
-    description: 'Các lần nạp Coin gần đây: số tiền VND, Coin nhận được, trạng thái và lý do lỗi.',
+    description: 'Các lần nạp Xu gần đây: số tiền VND, Xu nhận được, trạng thái và lý do lỗi.',
     parameters: noArguments,
   },
   {
@@ -96,18 +96,18 @@ export const SUPPORT_TOOL_DEFINITIONS: SupportToolDefinition[] = [
   },
   {
     name: SUPPORT_TOOL.GET_RECENT_COIN_TRANSACTIONS,
-    description: 'Sổ cái Coin gần đây: loại bút toán, số Coin thay đổi, thời điểm.',
+    description: 'Sổ cái Xu gần đây: loại bút toán, số Xu thay đổi, thời điểm.',
     parameters: noArguments,
   },
   {
     name: SUPPORT_TOOL.GET_PLAN_CATALOG,
-    description: 'Danh sách gói đang bán: tên, kỳ hạn, quyền lợi và giá Coin.',
+    description: 'Danh sách gói đang bán: tên, kỳ hạn, quyền lợi và giá Xu.',
     parameters: noArguments,
   },
   {
     name: SUPPORT_TOOL.SEARCH_CATALOG,
     description:
-      'Tìm phim theo tên (chỉ phim đang bán có ít nhất một tập đã phát hành), kèm các tập đầu tiên: số thứ tự, giá Coin, free starter, trạng thái phát hành. Dùng để lấy episodeId cho get_episode_access.',
+      'Tìm phim theo tên (chỉ phim đang bán có ít nhất một tập đã phát hành), kèm các tập đầu tiên: số thứ tự, giá Xu, miễn phí cho thành viên, trạng thái phát hành. Dùng để lấy episodeId cho get_episode_access.',
     parameters: {
       type: 'object',
       properties: { query: { type: 'string', description: 'Tên phim hoặc tập cần tìm' } },
@@ -117,7 +117,7 @@ export const SUPPORT_TOOL_DEFINITIONS: SupportToolDefinition[] = [
   {
     name: SUPPORT_TOOL.GET_EPISODE_ACCESS,
     description:
-      'Quyền xem một tập cụ thể: có được xem không, nguồn quyền (free starter / gói subscription / mua lẻ), giá và bước tiếp theo để mở khóa. Cần episodeId (hãy dùng search_catalog để lấy khi chưa biết).',
+      'Quyền xem một tập cụ thể: có được xem không, nguồn quyền (miễn phí cho thành viên / gói / mua lẻ), giá và bước tiếp theo để mở khóa. Cần episodeId (hãy dùng search_catalog để lấy khi chưa biết).',
     parameters: {
       type: 'object',
       properties: { episodeId: { type: 'string', description: 'Mã tập phim cần kiểm tra' } },
@@ -137,7 +137,7 @@ export const SUPPORT_TOOL_DEFINITIONS: SupportToolDefinition[] = [
   {
     name: SUPPORT_TOOL.GET_PLATFORM_POLICY_SNAPSHOT,
     description:
-      'Các chính sách đang áp dụng: tỷ giá Coin, Coin thưởng không hết hạn, khoảng nạp, số giờ trước kỳ gia hạn để tắt tự gia hạn.',
+      'Các chính sách đang áp dụng: tỷ giá Xu, Xu thưởng không hết hạn, khoảng nạp, số giờ trước kỳ gia hạn để tắt tự gia hạn.',
     parameters: noArguments,
   },
 ];

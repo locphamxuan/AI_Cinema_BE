@@ -24,6 +24,7 @@ import {
   changedMeanwhile,
   DELIVERY_PROJECT_STATUSES,
 } from 'src/modules/production/project-access/project-rules';
+import { afterRemoval, tellBack, tellUnderMaintenance } from './audience-notice';
 import type { PublishEpisodeRequestDto, UnpublishRequestDto } from './dto/publishing.request.dto';
 import { EpisodeRevisionService } from './episode-revision.service';
 import { isRefusal, withdrawFailedRelease } from './failed-release';
@@ -125,6 +126,8 @@ export class PublicationService {
       );
     }
     const mode = live ? dto.mode! : null;
+    // BR-102: a stopped project gets no new delivery, so its episodes can only be taken down for good.
+    if (mode === UnpublishMode.REVISION) assertProjectStatus(episode.project.status, RELEASING_PROJECT, 'send back');
     let mailId: string | null = null;
     await this.prisma.$transaction(async (tx) => {
       const { count } = await tx.publication.updateMany({
@@ -140,6 +143,7 @@ export class PublicationService {
       if (count === 0) throw changedMeanwhile('The release changed meanwhile; reload it');
       if (mode === UnpublishMode.REVISION) {
         mailId = await this.revisions.sendBack(tx, publication, user.id, dto.note.trim());
+        await tellUnderMaintenance(tx, this.notifications, episode);
       } else {
         // A cancelled schedule goes back to the checked state; a removed episode can be released again.
         await this.moveEpisode(tx, episode, live ? EpisodeStatus.UNPUBLISHED : EpisodeStatus.COMPLIANCE_PASSED);
@@ -148,6 +152,8 @@ export class PublicationService {
         if (mode === UnpublishMode.REMOVAL && live && (await this.settings.get()).refundOnRemoval) {
           await this.entitlements.refundEpisodeRemoval(tx, episode.id, dto.reason);
         }
+        if (live)
+          await afterRemoval(tx, { notifications: this.notifications, auditLog: this.auditLog }, episode, user.id);
       }
       await this.auditLog.record(
         {
@@ -238,6 +244,7 @@ export class PublicationService {
     if (episode.revisionStartedAt) {
       // The fixed version is out: no longer shown as under maintenance (BR-56).
       await tx.episode.update({ where: { id: episode.id }, data: { revisionStartedAt: null } });
+      await tellBack(tx, this.notifications, episode);
     }
     await this.auditLog.record(
       {

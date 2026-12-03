@@ -1,6 +1,6 @@
 import PDFDocument from 'pdfkit';
 import { pdfText } from 'src/infrastructure/pdf/unicode-font';
-import { articles, LEGAL_BASES, money, type ContractDraft, type ContractParty } from './contract-clauses';
+import { articles, episodeCount, LEGAL_BASES, money, type ContractDraft, type ContractParty } from './contract-clauses';
 
 export type ContractSide = 'ADMIN' | 'STUDIO';
 type Text = (value: string) => string;
@@ -62,18 +62,25 @@ function annex(doc: PDFKit.PDFDocument, c: ContractDraft, text: Text): void {
   doc.fontSize(13).text(text('PHỤ LỤC 01'), { align: 'center' });
   doc.fontSize(11).text(text(`DANH SÁCH TẬP PHIM VÀ HẠN GIAO (kèm Hợp đồng số ${c.contractNo})`), { align: 'center' });
   doc.moveDown();
-  const cols = [LEFT, LEFT + 50, LEFT + 260, LEFT + 360];
+  // A multi-season film lists each episode under its season, numbered within that season.
+  const bySeason = c.episodes.some((e) => e.season !== null);
+  const cols = bySeason
+    ? [LEFT, LEFT + 45, LEFT + 90, LEFT + 280, LEFT + 370]
+    : [LEFT, LEFT + 50, LEFT + 260, LEFT + 360];
   const row = (cells: string[], y: number) =>
-    cells.forEach((cell, i) => doc.text(text(cell), cols[i] + 4, y + 5, { width: 200 }));
+    cells.forEach((cell, i) =>
+      doc.text(text(cell), cols[i] + 4, y + 5, { width: (cols[i + 1] ?? LEFT + WIDTH) - cols[i] - 8 }),
+    );
   const tableTop = doc.y;
   let y = tableTop;
   doc.fontSize(10);
   doc.rect(LEFT, y, WIDTH, 22).stroke();
-  row(['Tập', 'Tên tập', 'Thời lượng', 'Hạn giao'], y);
+  row(bySeason ? ['Mùa', 'Tập', 'Tên tập', 'Thời lượng', 'Hạn giao'] : ['Tập', 'Tên tập', 'Thời lượng', 'Hạn giao'], y);
   for (const e of c.episodes) {
     y += 22;
     doc.rect(LEFT, y, WIDTH, 22).stroke();
-    row([String(e.number), e.title, `${e.minutes} phút`, e.dueDate], y);
+    const cells = [String(e.number), e.title, `${e.minutes} phút`, e.dueDate];
+    row(bySeason ? [String(e.season ?? '-'), ...cells] : cells, y);
   }
   for (const x of cols.slice(1))
     doc
@@ -82,7 +89,7 @@ function annex(doc: PDFKit.PDFDocument, c: ContractDraft, text: Text): void {
       .stroke();
   doc.text(
     text(
-      `Tổng số tập: ${c.episodes.length}. Giá trị Hợp đồng: ${money(c.costVnd)}. Ngân sách trần: ${money(c.budgetVnd)}.`,
+      `Tổng số: ${episodeCount(c.episodes)}. Giá trị Hợp đồng: ${money(c.costVnd)}. Giá trị đề nghị: ${money(c.budgetVnd)}.`,
     ),
     LEFT,
     y + 34,

@@ -28,8 +28,8 @@ export interface OpenedSession {
  * bug (keys must be fresh UUIDs per intent), answered 409 — never another session.
  */
 function assertSameIntent(prior: StreamingSession, input: CreateSessionInput): void {
-  const { userId, guestKey } = input;
-  const same = prior.episodeId === input.episodeId && (userId ? prior.userId === userId : prior.guestKey === guestKey);
+  const { userId } = input;
+  const same = prior.episodeId === input.episodeId && prior.userId === userId;
   if (!same) {
     throw new ConflictException({
       message: 'This Idempotency-Key was already used for another session',
@@ -44,13 +44,13 @@ export async function openSessionRow(
   input: CreateSessionInput,
   context: { verified: VerifiedPlayback; memberPlan: RunningPlanSnapshot | null; deviceId: string | null },
 ): Promise<OpenedSession> {
-  const { userId, guestKey, idempotencyKey } = input;
+  const { userId, idempotencyKey } = input;
   const { verified, memberPlan, deviceId } = context;
   // F-2: the device count, the live-session lookup and the insert serialize on a
   // per-owner advisory lock. The lock releases with the transaction, so a second
   // concurrent tap always sees the first tap's row and reuses it instead of
   // doubling the session.
-  const ownerKey = userId ? `member:${userId}` : `guest:${guestKey}`;
+  const ownerKey = `member:${userId}`;
   try {
     return await deps.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'playback:' + ownerKey}))`;
@@ -92,7 +92,8 @@ export async function openSessionRow(
           episodeId: input.episodeId,
           status: StreamingSessionStatus.ACTIVE,
           lastHeartbeatAt: { gt: aliveSince },
-          ...(userId ? { userId, deviceId } : { guestKey }),
+          userId,
+          deviceId,
         },
         orderBy: { startedAt: 'desc' },
       });
@@ -107,12 +108,11 @@ export async function openSessionRow(
       }
       // Only a new row takes a slot: the reuse above runs first so a member at the limit who
       // reloads the episode gets the session back, and a superseded row is already freed.
-      if (userId) await deps.devices.check(userId, memberPlan, tx, deviceId);
+      await deps.devices.check(userId, memberPlan, tx, deviceId);
 
       const created = await tx.streamingSession.create({
         data: {
-          userId: userId ?? null,
-          guestKey: guestKey ?? null,
+          userId,
           deviceId,
           episodeId: verified.episodeId,
           mediaAssetId: verified.mediaAssetId,
@@ -124,6 +124,7 @@ export async function openSessionRow(
           status: StreamingSessionStatus.ACTIVE,
           startPositionSeconds: 0,
           lastPositionSeconds: 0,
+          lastPlayedAt: now,
           ipAddress: input.ipAddress ?? null,
           userAgent: input.userAgent?.slice(0, 500) ?? null,
           idempotencyKey: idempotencyKey ?? null,

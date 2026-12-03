@@ -21,6 +21,7 @@ import { MEMBER_CONTEXT_SECTIONS, type MemberContextSection } from './member-con
 import { StaffAiAssistService } from './staff-ai-assist.service';
 import { StaffAiSuggestionRequestDto } from './dto/staff-ai-suggestion.request.dto';
 import { StaffSupportService } from './staff-support.service';
+import { SupportRealtimeGateway } from '../realtime/support-realtime.gateway';
 import { AssignSupportCaseRequestDto } from 'src/modules/support/staff/dto/assign-support-case.request.dto';
 import { ResolveSupportCaseRequestDto } from 'src/modules/support/staff/dto/resolve-support-case.request.dto';
 import { StaffReplySupportCaseRequestDto } from 'src/modules/support/staff/dto/staff-reply-support-case.request.dto';
@@ -35,6 +36,7 @@ export class StaffSupportController {
   constructor(
     private readonly staff: StaffSupportService,
     private readonly aiAssist: StaffAiAssistService,
+    private readonly desk: SupportRealtimeGateway,
   ) {}
 
   @Get('conversations')
@@ -75,7 +77,7 @@ export class StaffSupportController {
   @RequirePermission(PERMISSION.SUPPORT_CASE_MANAGE)
   @ApiOperation({ summary: 'Claim a case waiting for Staff' })
   claim(@CurrentUser('id') staffId: string, @Param('id', ID) id: string) {
-    return this.staff.claim(id, staffId);
+    return this.desk.after(id, this.staff.claim(id, staffId));
   }
 
   @Post('conversations/:id/release')
@@ -83,7 +85,7 @@ export class StaffSupportController {
   @RequirePermission(PERMISSION.SUPPORT_CASE_MANAGE)
   @ApiOperation({ summary: 'Return a case to the queue' })
   release(@CurrentUser() user: AuthenticatedUser, @Param('id', ID) id: string) {
-    return this.staff.release(id, user);
+    return this.desk.after(id, this.staff.release(id, user));
   }
 
   @Post('conversations/:id/ai-suggestion')
@@ -107,7 +109,7 @@ export class StaffSupportController {
     @Param('id', ID) id: string,
     @Body() dto?: StaffReplySupportCaseRequestDto,
   ) {
-    return this.staff.reply(id, user, dto ?? {});
+    return this.desk.after(id, this.staff.reply(id, user, dto ?? {}));
   }
 
   @Post('conversations/:id/resolve')
@@ -119,7 +121,7 @@ export class StaffSupportController {
     @Param('id', ID) id: string,
     @Body() dto?: ResolveSupportCaseRequestDto,
   ) {
-    return this.staff.resolve(id, user, dto?.note);
+    return this.desk.after(id, this.staff.resolve(id, user, dto?.note));
   }
 
   @Post('conversations/:id/assign')
@@ -127,7 +129,7 @@ export class StaffSupportController {
   @RequirePermission(PERMISSION.SUPPORT_CASE_ASSIGN)
   @ApiOperation({ summary: 'Assign the case to a Staff member (Admin)' })
   assign(@CurrentUser('id') adminId: string, @Param('id', ID) id: string, @Body() dto: AssignSupportCaseRequestDto) {
-    return this.staff.assign(id, dto.staffId, adminId);
+    return this.desk.after(id, this.staff.assign(id, dto.staffId, adminId));
   }
 }
 

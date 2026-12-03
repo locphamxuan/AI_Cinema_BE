@@ -37,13 +37,35 @@ export class PublishingController {
 
   @Patch('episodes/:episodeId/access-flags')
   @RequirePermission(PERMISSION.EPISODE_PRICE)
-  @ApiOperation({ summary: 'Admin opens or locks an episode before publish; Guest-free implies Member-free (BR-03)' })
+  @ApiOperation({ summary: 'Content Manager makes an episode free for members (price cleared) or paid again' })
   setAccessFlags(
     @Param('episodeId', ID) episodeId: string,
     @Body() dto: SetAccessFlagsRequestDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.pricing.setAccessFlags(episodeId, dto, user);
+  }
+
+  @Patch('admin/episodes/:episodeId/coin-price')
+  @RequirePermission(PERMISSION.PROJECT_OVERSEE)
+  @ApiOperation({ summary: 'Admin reprices a listed episode from the film list, in the Admin range' })
+  adminSetPrice(
+    @Param('episodeId', ID) episodeId: string,
+    @Body() dto: SetCoinPriceRequestDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.pricing.setPrice(episodeId, dto.coinPrice, user, 'read');
+  }
+
+  @Patch('admin/episodes/:episodeId/access-flags')
+  @RequirePermission(PERMISSION.PROJECT_OVERSEE)
+  @ApiOperation({ summary: 'Admin makes a listed episode free for members (a paid one is repriced instead)' })
+  adminSetAccessFlags(
+    @Param('episodeId', ID) episodeId: string,
+    @Body() dto: SetAccessFlagsRequestDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.pricing.setAccessFlags(episodeId, dto, user, 'read');
   }
 
   @Get('episodes/:episodeId/publications')

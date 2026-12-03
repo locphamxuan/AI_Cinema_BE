@@ -40,7 +40,8 @@ export class ContractCompletionService {
       this.notifications,
       tx,
       signed,
-      `Hợp đồng với studio "${signed.studio.name}" đã đủ chữ ký hai bên (${vnd(signed.costVnd!)}); bản hợp đồng đủ hai chữ ký đã sẵn sàng, Studio bắt đầu sản xuất.`,
+      `Hợp đồng với hãng phim "${signed.studio.name}" đã đủ chữ ký hai bên (${vnd(signed.costVnd!)}); bản hợp đồng đủ hai chữ ký đã sẵn sàng, Hãng phim bắt đầu sản xuất.`,
+      `Hợp đồng đã đủ chữ ký của bạn và AI Cinema (${vnd(signed.costVnd!)}); tải bản đủ hai chữ ký trên Cổng hãng phim và bắt đầu sản xuất.`,
     );
     const title = signed.project.movie.title;
     // Oversight: the Admins hear of every signed contract.
@@ -49,7 +50,7 @@ export class ContractCompletionService {
       {
         type: NOTIFICATION_TYPE.CONTRACT_UPDATED,
         title: `Đã ký hợp đồng phim "${title}"`,
-        body: `Studio "${signed.studio.name}", giá ${vnd(signed.costVnd!)}.`,
+        body: `Hãng phim "${signed.studio.name}", giá ${vnd(signed.costVnd!)}.`,
         link: `/projects/${signed.projectId}/contract`,
         payload: { projectId: signed.projectId, contractId: signed.id },
       },
@@ -65,8 +66,8 @@ export class ContractCompletionService {
         `/projects/${signed.projectId}`,
         [
           `Hợp đồng phim "${title}" đã đủ chữ ký hai bên, chi phí sản xuất ${vnd(signed.costVnd!)}.`,
-          'Bản PDF hợp đồng mang đủ hai chữ ký (cùng mẫu với bản chưa ký) đã sẵn sàng để tải về trên Studio Web.',
-          'Studio có thể bắt đầu sản xuất. Kịch bản Final và hạn giao từng tập nằm trên Studio Web.',
+          'Bản PDF hợp đồng mang đủ hai chữ ký (cùng mẫu với bản chưa ký) đã sẵn sàng để tải về trên Cổng hãng phim.',
+          'Hãng phim có thể bắt đầu sản xuất. Kịch bản Final và hạn giao từng tập nằm trên Cổng hãng phim.',
         ],
       ),
     );

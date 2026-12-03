@@ -6,12 +6,16 @@ import type { NotificationService } from 'src/modules/platform/notification/noti
 import type { StudioMailService } from 'src/modules/production/studio/studio-mail.service';
 import type { Detailed } from './contract-rounds';
 
-/** The Content Manager follows the negotiation; the studio's accounts see their side of it. */
+/**
+ * The Content Manager follows the negotiation; the studio's accounts see their side of it, in their own words: to a
+ * studio the platform side is "AI Cinema", never a staff role.
+ */
 export async function tellContractUpdate(
   notifications: NotificationService,
   tx: PrismaTx,
   contract: Detailed,
   body: string,
+  studioBody: string = body,
 ): Promise<void> {
   const { project } = contract;
   const title = `Hợp đồng phim "${project.movie.title}" có cập nhật`;
@@ -23,7 +27,7 @@ export async function tellContractUpdate(
   );
   await notifications.notify(
     await notifications.studioAccountIds(contract.studioId, tx),
-    { type: NOTIFICATION_TYPE.CONTRACT_UPDATED, title, body, link: '/contracts', payload },
+    { type: NOTIFICATION_TYPE.CONTRACT_UPDATED, title, body: studioBody, link: '/contracts', payload },
     tx,
   );
 }

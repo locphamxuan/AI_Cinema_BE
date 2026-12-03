@@ -59,7 +59,7 @@ export class TopUpExpirySweep implements OnModuleInit {
       for (const order of claimed) {
         await this.notifications?.notify([order.userId], {
           type: NOTIFICATION_TYPE.COIN_TOPUP_FAILED,
-          title: 'Đơn nạp Coin đã hết hạn',
+          title: 'Đơn nạp Xu đã hết hạn',
           body: 'Đơn chưa được thanh toán kịp nên đã đóng; không có khoản tiền nào bị trừ. Tạo đơn mới để nạp.',
           link: '/wallet',
           payload: { topUpId: order.id },

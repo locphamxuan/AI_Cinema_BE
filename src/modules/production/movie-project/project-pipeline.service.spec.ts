@@ -1,5 +1,5 @@
 import { paginate, type PaginateQuery } from '@nestarc/pagination';
-import { ContractStatus, ScriptStatus, UserRole } from '@prisma/client';
+import { ContractStatus, UserRole } from '@prisma/client';
 import type { PrismaService } from 'src/infrastructure/prisma/prisma.service';
 import type { ProjectAccessService } from 'src/modules/production/project-access/project-access.service';
 import { ProjectPipelineService } from './project-pipeline.service';
@@ -23,7 +23,7 @@ const row = (id: string, overrides: Record<string, unknown> = {}) => ({
       { id: 'e1', episodeNumber: 1, title: 'Tập 1', status: 'DRAFT', finalConfirmedAt: null, coinPrice: null },
     ],
   },
-  script: null,
+  scriptCompletedAt: null,
   contracts: [],
   ...overrides,
 });
@@ -56,7 +56,7 @@ describe('ProjectPipelineService', () => {
       expect.objectContaining({
         where: { AND: [{ managerId: 'rev' }, {}] },
         sortableColumns: ['status', 'createdAt', 'updatedAt'],
-        filterableColumns: { status: ['$eq', '$in'], managerId: ['$eq'] },
+        filterableColumns: { status: ['$eq', '$in'], managerId: ['$eq'], projectType: ['$eq', '$in'] },
       }),
     );
     expect(page.meta).toEqual({ totalItems: 3 });
@@ -91,14 +91,14 @@ describe('ProjectPipelineService', () => {
     );
   });
 
-  it('flattens each project with its script, episodes, contract and last activity', async () => {
+  it('flattens each project with its script completion, episodes, contract and last activity', async () => {
     const logged = new Date('2026-02-01T00:00:00Z');
-    const versionAt = new Date('2026-01-15T00:00:00Z');
+    const completedAt = new Date('2026-01-15T00:00:00Z');
     const contract = { id: 'c1', status: ContractStatus.STUDIO_SIGNED };
     paginateMock.mockResolvedValueOnce({
       data: [
         row('p1', {
-          script: { status: ScriptStatus.SUBMITTED, currentVersion: 2, versions: [{ createdAt: versionAt }] },
+          scriptCompletedAt: completedAt,
           contracts: [contract],
         }),
         row('p2'),
@@ -115,21 +115,12 @@ describe('ProjectPipelineService', () => {
       _count: { episodes: 1 },
       lastActivityAt: logged,
       genres: [{ id: 'g1', name: 'Kinh dị' }],
-      script: { status: ScriptStatus.SUBMITTED, currentVersion: 2, latestVersionAt: versionAt },
+      scriptCompletedAt: completedAt,
       episodes: [{ id: 'e1', episodeNumber: 1 }],
       contract,
     });
     expect(data[0]).not.toHaveProperty('movie');
     expect(data[0]).not.toHaveProperty('contracts');
-    expect(data[1]).toMatchObject({ script: null, contract: null, lastActivityAt: UPDATED_AT });
-  });
-
-  it('copes with a script that has no version row', async () => {
-    paginateMock.mockResolvedValueOnce({
-      data: [row('p1', { script: { status: ScriptStatus.SUBMITTED, currentVersion: 1, versions: [] } })],
-      meta: {},
-    } as never);
-    const { data } = await service.list(QUERY, REVIEWER);
-    expect(data[0].script).toMatchObject({ latestVersionAt: null });
+    expect(data[1]).toMatchObject({ scriptCompletedAt: null, contract: null, lastActivityAt: UPDATED_AT });
   });
 });

@@ -7,6 +7,7 @@ import type { RunningPlanSnapshot } from 'src/modules/episode-access/subscriptio
 import { AuditLogService } from 'src/modules/platform/audit-log/audit-log.service';
 import { PlatformSettingService } from 'src/modules/platform/platform-setting/platform-setting.service';
 import { DeviceEligibilityPort, deviceLimitsOf, type DeviceIdentity } from '../playback-access/device-eligibility.port';
+import { playingStreamsWhere } from '../playback-access/playing-streams';
 import { sessionEnded } from '../streaming-session/playback-events';
 import { WatchProgressService } from '../watch-progress/watch-progress.service';
 
@@ -94,9 +95,8 @@ export class DeviceEligibilityService extends DeviceEligibilityPort {
     const client: PrismaService | PrismaTx = db ?? this.prisma;
     if (deviceId) await this.stopWhatDevicePlays(userId, deviceId, client);
     const { playbackHeartbeatTimeoutSeconds } = await this.settings.get();
-    const aliveSince = new Date(Date.now() - playbackHeartbeatTimeoutSeconds * 1000);
     const liveSessions = await client.streamingSession.count({
-      where: { userId, status: StreamingSessionStatus.ACTIVE, lastHeartbeatAt: { gt: aliveSince } },
+      where: playingStreamsWhere(userId, playbackHeartbeatTimeoutSeconds),
     });
     const { maxConcurrentStreams } = deviceLimitsOf(memberPlan);
     if (liveSessions >= maxConcurrentStreams) {

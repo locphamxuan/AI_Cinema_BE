@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from 'src/infrastructure/prisma/prisma.service';
+import { VISIBLE_EPISODE } from 'src/modules/catalog/episode-visibility';
 
 const MOVIE_TASTE = {
   select: { id: true, genres: { select: { genre: { select: { name: true } } } } },
@@ -33,7 +34,8 @@ export class ViewingHistoryService {
 
   async listIncomplete(userId: string, limit: number) {
     return this.prisma.watchProgress.findMany({
-      where: { userId, completed: false, positionSeconds: { gt: 0 } },
+      // An episode taken down for good leaves "Đang xem dở" (owner, 2026-12-01); one being fixed stays.
+      where: { userId, completed: false, positionSeconds: { gt: 0 }, episode: VISIBLE_EPISODE },
       orderBy: { lastWatchedAt: 'desc' },
       take: limit,
       select: {

@@ -8,13 +8,22 @@ import { EpisodeRevisionService } from './episode-revision.service';
 import { FinalFilmController } from './final-film.controller';
 import { FinalFilmService } from './final-film.service';
 import { PricingService } from './pricing.service';
+import { ProjectDeletionController } from './project-deletion.controller';
+import { ProjectDeletionService } from './project-deletion.service';
 import { PublicationSweepJob } from './publication-sweep.job';
 import { PublicationService } from './publication.service';
 import { PublishingController } from './publishing.controller';
 
 @Module({
   imports: [MovieProjectModule, PlatformSettingModule, ContentReviewModule, EntitlementModule, WatchRoomModule],
-  controllers: [PublishingController, FinalFilmController],
-  providers: [PricingService, PublicationService, EpisodeRevisionService, PublicationSweepJob, FinalFilmService],
+  controllers: [PublishingController, FinalFilmController, ProjectDeletionController],
+  providers: [
+    PricingService,
+    PublicationService,
+    EpisodeRevisionService,
+    PublicationSweepJob,
+    FinalFilmService,
+    ProjectDeletionService,
+  ],
 })
 export class PublishingModule {}

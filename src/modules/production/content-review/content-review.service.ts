@@ -130,7 +130,7 @@ export class ContentReviewService {
       await this.notifications.studioAccountIds(episode.project.studioId, tx),
       {
         type: NOTIFICATION_TYPE.CONTENT_CHANGES_REQUESTED,
-        title: `Reviewer yêu cầu sửa tập ${episode.episodeNumber} của phim "${episode.movie.title}"`,
+        title: `AI Cinema yêu cầu sửa tập ${episode.episodeNumber} của phim "${episode.movie.title}"`,
         body: `Sửa theo góp ý rồi gửi lại bản mới: ${comments}`,
         link: `/projects/${episode.movieId}`,
         payload: { projectId: episode.movieId, episodeId: episode.id, mediaAssetId: asset.id },
@@ -138,9 +138,9 @@ export class ContentReviewService {
       tx,
     );
     return this.mailStudio(tx, asset, `Yêu cầu sửa tập ${episode.episodeNumber} của phim "${episode.movie.title}"`, [
-      `Reviewer yêu cầu sửa tập ${episode.episodeNumber} (bản ${asset.version}) của phim "${episode.movie.title}":`,
+      `AI Cinema yêu cầu sửa tập ${episode.episodeNumber} (bản ${asset.version}) của phim "${episode.movie.title}":`,
       comments,
-      'Sau khi sửa, vui lòng nộp lại bản mới trên Studio Web.',
+      'Sau khi sửa, vui lòng nộp lại bản mới trên Cổng hãng phim.',
     ]);
   }
 
@@ -258,7 +258,7 @@ export class ContentReviewService {
       tx,
     );
     return this.mailStudio(tx, asset, `Tập ${episode.episodeNumber} của phim "${episode.movie.title}" đã được duyệt`, [
-      `Reviewer đã duyệt bản ${asset.version} của tập ${episode.episodeNumber}, phim "${episode.movie.title}".`,
+      `AI Cinema đã duyệt bản ${asset.version} của tập ${episode.episodeNumber}, phim "${episode.movie.title}".`,
       'Tập phim chuyển sang gắn nhãn AI và kiểm tra tuân thủ.',
     ]);
   }

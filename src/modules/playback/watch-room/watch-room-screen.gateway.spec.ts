@@ -76,12 +76,27 @@ describe('WatchRoomScreenGateway', () => {
     expect(roomEmit).toHaveBeenCalledWith(ROOM_EVENT.QUALITY_CHANGED, { quality: '720p' });
   });
 
-  it('hands a member who just joined the quality and the chat', async () => {
+  it('lets whoever holds the Host seat set the room speed, mirrored to the other instances', async () => {
+    const { prisma, gateway, roomEmit, client, emit, publish } = setup();
+    prisma.watchRoom.findUnique.mockResolvedValue({ hostUserId: 'someone-else' });
+    await gateway.onRate(client, { roomId: R1, rate: 1.5 });
+    expect(emit).toHaveBeenCalledWith(ROOM_EVENT.ERROR, { reason: 'NOT_HOST' });
+    // The seat was handed over: the new Host may change the speed.
+    prisma.watchRoom.findUnique.mockResolvedValue({ hostUserId: 'host' });
+    await gateway.onRate(client, { roomId: R1, rate: 7 });
+    expect(emit).toHaveBeenCalledWith(ROOM_EVENT.ERROR, { reason: 'INVALID_RATE' });
+    await gateway.onRate(client, { roomId: R1, rate: 1.5 });
+    expect(roomEmit).toHaveBeenCalledWith(ROOM_EVENT.RATE_CHANGED, { rate: 1.5 });
+    expect(publish).toHaveBeenCalledWith({ t: 'rate', roomId: R1, rate: 1.5 });
+  });
+
+  it('hands a member who just joined the quality, the speed and the chat', async () => {
     const { prisma, gateway, client, emit } = setup();
     prisma.roomParticipant.findFirst.mockResolvedValue({ participant: { fullName: 'An' } });
     gateway.screen.setQuality(R1, '480p');
+    gateway.screen.setRate(R1, 1.25);
     await gateway.onScreenState(client, { roomId: R1 });
-    expect(emit).toHaveBeenCalledWith(ROOM_EVENT.SCREEN, { quality: '480p', chat: [] });
+    expect(emit).toHaveBeenCalledWith(ROOM_EVENT.SCREEN, { quality: '480p', rate: 1.25, chat: [] });
   });
 
   it('answers INVALID_PAYLOAD to a room id that is not a UUID, before any query', async () => {

@@ -1,7 +1,8 @@
 import { paginate, type PaginateQuery } from '@nestarc/pagination';
+import { MovieProjectType } from '@prisma/client';
 import type { PrismaService } from 'src/infrastructure/prisma/prisma.service';
 import type { PlatformSettingService } from 'src/modules/platform/platform-setting/platform-setting.service';
-import { CatalogService, episodeView } from './catalog.service';
+import { CatalogService, LISTED_MOVIE, episodeView } from './catalog.service';
 import { REVISION_NOTICE, VISIBLE_EPISODE } from './episode-visibility';
 
 jest.mock('@nestarc/pagination', () => ({ paginate: jest.fn() }));
@@ -12,19 +13,18 @@ const base = {
   seasonId: 's1',
   episodeNumber: 3,
   title: 'Tập 3',
-  synopsis: null,
+  script: null,
   thumbnailUrl: null,
   status: 'PUBLISHED',
   targetDurationSeconds: 900,
   dueDate: null,
   approvedMediaAssetId: 'a1',
   coinPrice: 12,
-  isFreeForGuest: true,
   isFreeForMember: true,
   revisionStartedAt: null as Date | null,
   createdAt: new Date(),
   updatedAt: new Date(),
-  season: { seasonNumber: 1, title: null },
+  season: { seasonNumber: 1, title: null, episodes: [{ episodeNumber: 1 }, { episodeNumber: 2 }] },
   approvedMediaAsset: {
     durationSeconds: 600,
     qualities: ['360p', '720p'],
@@ -34,16 +34,12 @@ const base = {
 } as unknown as Parameters<typeof episodeView>[0];
 
 describe('Catalog episode view', () => {
-  it("shows the Admin's free flags, Guest-free implying Member-free (BR-03)", () => {
-    expect(episodeView(base)).toMatchObject({ isFreeStarter: true, isFreeForGuest: true, isFreeForMember: true });
-    const membersOnly = { ...base, isFreeForGuest: false, isFreeForMember: true } as typeof base;
-    expect(episodeView(membersOnly)).toMatchObject({
-      isFreeStarter: false,
-      isFreeForGuest: false,
-      isFreeForMember: true,
-    });
-    const locked = { ...base, isFreeForGuest: false, isFreeForMember: false } as typeof base;
-    expect(episodeView(locked)).toMatchObject({ isFreeForGuest: false, isFreeForMember: false });
+  it('shows only the Member free flag', () => {
+    expect(episodeView(base)).toMatchObject({ isFreeForMember: true });
+    const locked = { ...base, isFreeForMember: false } as typeof base;
+    expect(episodeView(locked)).toMatchObject({ isFreeForMember: false });
+    expect(episodeView(locked)).not.toHaveProperty('isFreeForGuest');
+    expect(episodeView(locked)).not.toHaveProperty('isFreeStarter');
   });
 
   it('shows a released episode with its label and length', () => {
@@ -135,6 +131,32 @@ describe('Catalog movie list', () => {
         relations: expect.objectContaining({ _count: { select: { episodes: { where: VISIBLE_EPISODE } } } }),
       }),
     );
+  });
+});
+
+describe('Catalog movie list filters', () => {
+  const paginateMock = paginate as jest.MockedFunction<typeof paginate>;
+  const prisma = { movie: {} };
+  const service = new CatalogService(prisma as unknown as PrismaService, {} as unknown as PlatformSettingService);
+  const QUERY = { path: '', page: 1, limit: 20 } as PaginateQuery;
+  const whereOfLastCall = () => (paginateMock.mock.calls.at(-1)?.[2] as { where: unknown }).where;
+
+  beforeEach(() => paginateMock.mockResolvedValue({ data: [], meta: {} } as never));
+
+  it('lists every listed movie when nothing narrows it', async () => {
+    await service.listMovies(QUERY);
+    expect(whereOfLastCall()).toBe(LISTED_MOVIE);
+  });
+
+  it('narrows to one format and one genre while keeping the listing rule', async () => {
+    await service.listMovies(QUERY, 'g1', MovieProjectType.MULTI_SEASON);
+    expect(whereOfLastCall()).toEqual({
+      AND: [
+        LISTED_MOVIE,
+        { genres: { some: { genreId: 'g1' } } },
+        { project: { projectType: MovieProjectType.MULTI_SEASON } },
+      ],
+    });
   });
 });
 

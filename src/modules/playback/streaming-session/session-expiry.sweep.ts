@@ -16,7 +16,6 @@ const PROGRESS_CONCURRENCY = 10;
 const SESSION_COLUMNS = {
   id: true,
   userId: true,
-  guestKey: true,
   episodeId: true,
   lastPositionSeconds: true,
   totalWatchedSeconds: true,
@@ -124,7 +123,6 @@ export class SessionExpirySweep implements OnModuleInit {
   private async saveProgress(closed: ClosedSession[], now: Date, episodeCompletionPercent: number): Promise<void> {
     const targets = new Map<string, { session: ClosedSession; userId: string }>();
     for (const session of closed) {
-      if (!session.userId) continue; // Guests have no watch_progress row.
       const key = `${session.userId}:${session.episodeId}`;
       const previous = targets.get(key);
       if (!previous || previous.session.lastHeartbeatAt <= session.lastHeartbeatAt) {

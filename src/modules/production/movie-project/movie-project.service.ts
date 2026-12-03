@@ -9,10 +9,14 @@ import { ProductionCostService } from 'src/modules/production/production-cost/pr
 import { CreateMovieProjectRequestDto } from './dto/create-movie-project.request.dto';
 import { UpdateMovieProjectRequestDto } from './dto/update-movie-project.request.dto';
 import { ProjectAccessService } from 'src/modules/production/project-access/project-access.service';
-import { assertProjectStatus, OPEN_PROJECT_STATUSES } from 'src/modules/production/project-access/project-rules';
+import {
+  assertFormatAllows,
+  assertProjectStatus,
+  OPEN_PROJECT_STATUSES,
+} from 'src/modules/production/project-access/project-rules';
 import { revisionSummary } from './revision-summary';
 import { resolveGenreIds } from './genre-resolver';
-import { newEpisodeSchedule, seasonWindow } from './episode-schedule';
+import { assertDeliveredBeforeRelease, deadlineDay, seasonRelease } from './episode-schedule';
 import { StudioService } from 'src/modules/production/studio/studio.service';
 import { ProjectLifecycleService } from './project-lifecycle.service';
 import { studioPosterOf } from 'src/modules/production/studio-portal/poster/studio-poster.view';
@@ -55,7 +59,7 @@ const PROJECT_DETAIL = {
 type ListRow = Prisma.MovieProjectGetPayload<{ include: typeof LIST_ROW }>;
 
 /** Fields of an update that the catalog shows; the others belong to the project row. */
-const MOVIE_FIELDS: ReadonlySet<string> = new Set(['title', 'synopsis', 'defaultLanguage', 'ageRating', 'releaseYear']);
+const MOVIE_FIELDS: ReadonlySet<string> = new Set(['title', 'synopsis', 'ageRating', 'releaseYear']);
 
 function splitUpdate(fields: Omit<UpdateMovieProjectRequestDto, 'genreIds' | 'genreNames'>) {
   const entries = Object.entries(fields);
@@ -84,13 +88,20 @@ export class MovieProjectService {
    */
   async create(dto: CreateMovieProjectRequestDto, user: AuthenticatedUser) {
     const studio = dto.studioId ? await this.studios.assertUsable(dto.studioId) : null;
+    for (const season of dto.seasons ?? []) {
+      assertFormatAllows(dto.projectType, { seasons: dto.seasons!.length, episodesInSeason: season.episodes.length });
+    }
     const seasons = (dto.seasons ?? []).map((season) => {
-      const window = seasonWindow(season);
-      return {
-        season,
-        window,
-        episodes: season.episodes.map((episode) => ({ episode, ...newEpisodeSchedule(episode, window) })),
-      };
+      const release = seasonRelease(season);
+      const episodes = season.episodes.map((episode) => ({
+        episode,
+        deliveryDeadline: deadlineDay(episode.deliveryDeadline),
+      }));
+      assertDeliveredBeforeRelease(
+        episodes.map((e) => e.deliveryDeadline),
+        release.releaseStartDate,
+      );
+      return { season, release, episodes };
     });
     const projectId = await this.prisma.$transaction(async (tx) => {
       const genreIds = await resolveGenreIds(tx, dto.genreIds, dto.genreNames);
@@ -100,33 +111,36 @@ export class MovieProjectService {
           synopsis: dto.synopsis?.trim() || undefined,
           releaseYear: dto.releaseYear,
           ageRating: dto.ageRating,
-          defaultLanguage: dto.defaultLanguage,
           genres: { create: genreIds.map((genreId) => ({ genreId })) },
           project: {
-            create: { ideaDescription: dto.ideaDescription.trim(), studioId: dto.studioId, managerId: user.id },
+            create: {
+              ideaDescription: dto.ideaDescription.trim(),
+              projectType: dto.projectType,
+              studioId: dto.studioId,
+              managerId: user.id,
+            },
           },
         },
       });
       let episodeNumber = 1;
-      for (const [index, { season, window, episodes }] of seasons.entries()) {
+      for (const [index, { season, release, episodes }] of seasons.entries()) {
         const created = await tx.season.create({
           data: {
             movieId: movie.id,
             seasonNumber: index + 1,
             title: season.title,
-            ...window,
+            ...release,
           },
         });
         await tx.episode.createMany({
-          data: episodes.map(({ episode, deliveryDeadline, expectedReleaseDate }) => ({
+          data: episodes.map(({ episode, deliveryDeadline }) => ({
             movieId: movie.id,
             seasonId: created.id,
             episodeNumber: episodeNumber++,
             title: episode.title.trim(),
-            synopsis: episode.synopsis,
+            script: episode.script,
             targetDurationSeconds: episode.targetDurationSeconds,
             deliveryDeadline,
-            expectedReleaseDate,
           })),
         });
       }

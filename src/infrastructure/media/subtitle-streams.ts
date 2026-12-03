@@ -11,7 +11,7 @@ export interface SubtitleStream {
 /** A subtitle stream worth turning into a WebVTT track. */
 export interface SubtitleTrackPlan {
   position: number;
-  /** BCP-47 code the apps use (`common/validation/language-code.ts`), e.g. 'vi'. */
+  /** BCP-47 code the apps use, e.g. 'vi'. */
   language: string;
   isDefault: boolean;
 }
@@ -90,6 +90,16 @@ export function planSubtitles(streams: SubtitleStream[]): SubtitlePlan {
     }
   }
   return { tracks, skipped };
+}
+
+/**
+ * Why the subtitle tracks of a delivery are not enough, or null when an English text track can be kept: every
+ * delivered film carries at least English as a soft track (owner, 2026-12-01); other languages are optional. Subtitles
+ * drawn into the picture are not tracks: they cannot be switched off, so they never count.
+ */
+export function missingSubtitlesReason(streams: SubtitleStream[]): string | null {
+  const kept = planSubtitles(streams).tracks.some((track) => track.language === 'en');
+  return kept ? null : 'The film has no English subtitle track';
 }
 
 /** A WebVTT file players can read: the WEBVTT header and at least one cue. */

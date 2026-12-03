@@ -1,20 +1,20 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
-import { ProjectStatus, PriceAlertStatus } from '@prisma/client';
+import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
+import { EpisodeStatus, ProjectStatus } from '@prisma/client';
 import type { AuthenticatedUser } from 'src/common/auth/authenticated-user';
 import { PrismaService } from 'src/infrastructure/prisma/prisma.service';
 import { AuditLogService } from 'src/modules/platform/audit-log/audit-log.service';
 import { CONTENT_EVENT } from 'src/modules/platform/audit-log/content-events';
 import { PlatformSettingService } from 'src/modules/platform/platform-setting/platform-setting.service';
-import { ProjectAccessService } from 'src/modules/production/project-access/project-access.service';
+import { ProjectAccessService, type ProjectRole } from 'src/modules/production/project-access/project-access.service';
 import { assertProjectStatus, OPEN_PROJECT_STATUSES } from 'src/modules/production/project-access/project-rules';
-
-const UNRESOLVED: PriceAlertStatus[] = [PriceAlertStatus.OPEN, PriceAlertStatus.CHANGE_REQUESTED];
 
 /**
  * MF-1 (2026-11-28): the Content Manager of the project prices each episode and flags which ones are free before
  * publishing (BR-29, BR-03/BR-19). The price must sit inside the Coin range the Admin sets (BR-47); a later change of
- * the range leaves the prices already set alone. A free-for-Guest episode is always free for Members too.
+ * the range leaves the prices already set alone. Free access is only defined for Members.
  */
+const RELEASED: EpisodeStatus[] = [EpisodeStatus.PUBLISHED, EpisodeStatus.SCHEDULED];
+
 @Injectable()
 export class PricingService {
   constructor(
@@ -24,8 +24,12 @@ export class PricingService {
     private readonly auditLog: AuditLogService,
   ) {}
 
-  async setPrice(episodeId: string, coinPrice: number, user: AuthenticatedUser) {
-    const episode = await this.access.episode(episodeId, user, 'manager');
+  /**
+   * The Content Manager in charge prices an episode, also once it is released (the new price applies to the next
+   * unlocks); the Admin may reprice any listed episode from the film list (`role` 'read', checked by PROJECT_OVERSEE).
+   */
+  async setPrice(episodeId: string, coinPrice: number, user: AuthenticatedUser, role: ProjectRole = 'manager') {
+    const episode = await this.access.episode(episodeId, user, role);
     assertProjectStatus(
       episode.project.status,
       [...OPEN_PROJECT_STATUSES, ProjectStatus.COMPLETED, ProjectStatus.UNDER_REVISION],
@@ -40,11 +44,10 @@ export class PricingService {
     }
 
     await this.prisma.$transaction(async (tx) => {
-      await tx.episode.update({ where: { id: episodeId }, data: { coinPrice } });
-      // A new price settles any alert left from before the range became binding.
-      await tx.priceAlert.updateMany({
-        where: { episodeId, status: { in: UNRESOLVED } },
-        data: { status: PriceAlertStatus.RESOLVED, handledAt: new Date() },
+      // A price means the episode is no longer free (owner, 2026-12-01).
+      await tx.episode.update({
+        where: { id: episodeId },
+        data: { coinPrice, isFreeForMember: false },
       });
       await this.auditLog.record(
         {
@@ -62,31 +65,36 @@ export class PricingService {
   }
 
   /**
-   * BR-03/BR-19 — before publishing, the Admin says which episodes are open: free for Guests,
-   * free for Members, or paid. A free-for-Guest episode is free for Members too (the inheritance
-   * rule), so `isFreeForMember` is raised along with `isFreeForGuest` and can never sit below it.
+   * The Content Manager ticks "Miễn phí cho thành viên chưa mua gói" (owner, 2026-12-01): the episode is free for every
+   * member and carries no price; unticked, it waits for a price in the Admin range before it can be
+   * released. Free access is a Member-only choice.
    */
   async setAccessFlags(
     episodeId: string,
-    flags: { isFreeForGuest?: boolean; isFreeForMember?: boolean },
+    flags: { isFreeForMember: boolean },
     user: AuthenticatedUser,
+    role: ProjectRole = 'manager',
   ) {
-    if (flags.isFreeForGuest == null && flags.isFreeForMember == null) {
-      throw new BadRequestException({
-        message: 'Send isFreeForGuest, isFreeForMember or both',
-        details: { reason: 'NO_ACCESS_FLAG' },
-      });
-    }
-    const episode = await this.access.episode(episodeId, user, 'manager');
+    const episode = await this.access.episode(episodeId, user, role);
     assertProjectStatus(
       episode.project.status,
       [...OPEN_PROJECT_STATUSES, ProjectStatus.COMPLETED, ProjectStatus.UNDER_REVISION],
       'flag an episode',
     );
-    const isFreeForGuest = flags.isFreeForGuest ?? episode.isFreeForGuest;
-    const isFreeForMember = isFreeForGuest || (flags.isFreeForMember ?? episode.isFreeForMember);
+    const { isFreeForMember } = flags;
+    // A released episode is never left without a price: it becomes paid again by setting a price instead.
+    if (!isFreeForMember && RELEASED.includes(episode.status)) {
+      throw new ConflictException({
+        message: 'A released episode becomes paid again by setting its Coin price',
+        details: { reason: 'PRICE_REQUIRED' },
+      });
+    }
+    const coinPrice = isFreeForMember ? 0 : null;
     await this.prisma.$transaction(async (tx) => {
-      await tx.episode.update({ where: { id: episodeId }, data: { isFreeForGuest, isFreeForMember } });
+      await tx.episode.update({
+        where: { id: episodeId },
+        data: { isFreeForMember, coinPrice },
+      });
       await this.auditLog.record(
         {
           action: CONTENT_EVENT.EPISODE_FLAGS_SET,
@@ -95,14 +103,14 @@ export class PricingService {
           projectId: episode.movieId,
           actorId: user.id,
           payload: {
-            previous: { isFreeForGuest: episode.isFreeForGuest, isFreeForMember: episode.isFreeForMember },
-            isFreeForGuest,
+            previous: { isFreeForMember: episode.isFreeForMember, coinPrice: episode.coinPrice },
             isFreeForMember,
+            coinPrice,
           },
         },
         tx,
       );
     });
-    return { episodeId, isFreeForGuest, isFreeForMember };
+    return { episodeId, isFreeForMember, coinPrice };
   }
 }
