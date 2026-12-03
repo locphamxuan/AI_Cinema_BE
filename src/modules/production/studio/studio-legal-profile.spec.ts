@@ -3,6 +3,7 @@ import { assertLegalProfileComplete, missingLegalFields } from './studio-legal-p
 
 const COMPLETE = {
   contactName: 'Nguyễn Thị Lan',
+  phone: '028 3822 1234',
   address: '12 Nguyễn Huệ, Quận 1',
   taxCode: '0312345678',
   bankAccount: '0123456789',

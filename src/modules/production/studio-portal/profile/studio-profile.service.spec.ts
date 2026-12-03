@@ -17,6 +17,7 @@ const STUDIO = {
 };
 
 const PROFILE = {
+  phone: '028 3822 1234',
   address: '12 Nguyễn Huệ, Quận 1, TP. Hồ Chí Minh',
   taxCode: '0312345678-001',
   bankAccount: '0123456789',
@@ -47,11 +48,11 @@ describe('StudioProfileService', () => {
     expect(profile).toMatchObject({
       name: 'Lumen Studio',
       complete: false,
-      missing: ['address', 'taxCode', 'bankAccount', 'bankName', 'representativeTitle'],
+      missing: ['phone', 'address', 'taxCode', 'bankAccount', 'bankName', 'representativeTitle'],
     });
   });
 
-  it('saves only the legal fields, never the name, email or representative the Admin keeps', async () => {
+  it('saves only the legal fields and the phone, never the name, email or representative the Admin keeps', async () => {
     prisma.studio.update.mockResolvedValue({ ...STUDIO, ...PROFILE });
 
     const saved = await service.update(user, { ...PROFILE, name: 'Đổi tên', email: 'x@y.z' } as never);

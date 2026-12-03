@@ -36,10 +36,10 @@ export class StudioProfileService {
 
   async update(user: AuthenticatedUser, dto: UpdateStudioLegalProfileRequestDto) {
     const studioId = await this.accounts.studioOf(user);
-    const { address, taxCode, bankAccount, bankName, representativeTitle } = dto;
+    const { phone, address, taxCode, bankAccount, bankName, representativeTitle } = dto;
     const studio = await this.prisma.studio.update({
       where: { id: studioId },
-      data: { address, taxCode, bankAccount, bankName, representativeTitle },
+      data: { phone, address, taxCode, bankAccount, bankName, representativeTitle },
       select: PROFILE,
     });
     return this.view(studio);

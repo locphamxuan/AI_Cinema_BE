@@ -3,6 +3,7 @@ import { validate } from 'class-validator';
 import { UpdateStudioLegalProfileRequestDto } from './studio-legal-profile.request.dto';
 
 const VALID = {
+  phone: ' 028 3822 1234 ',
   address: '  12 Nguyễn Huệ, Quận 1, TP. Hồ Chí Minh ',
   taxCode: ' 0312345678 ',
   bankAccount: '0123 4567-89.01',
@@ -21,6 +22,7 @@ describe('UpdateStudioLegalProfileRequestDto', () => {
     const { dto, invalid } = await check(VALID);
     expect(invalid).toEqual([]);
     expect(dto).toMatchObject({
+      phone: '028 3822 1234',
       address: '12 Nguyễn Huệ, Quận 1, TP. Hồ Chí Minh',
       taxCode: '0312345678',
       bankAccount: '01234567890 1'.replace(' ', ''),
@@ -42,8 +44,12 @@ describe('UpdateStudioLegalProfileRequestDto', () => {
     }
   });
 
+  it('refuses a phone number with letters', async () => {
+    expect((await check({ ...VALID, phone: 'gọi tôi' })).invalid).toEqual(['phone']);
+  });
+
   it('requires every field, a blank one included', async () => {
     const { invalid } = await check({ address: '   ', taxCode: '0312345678', bankAccount: '0123456789' });
-    expect(invalid.sort()).toEqual(['address', 'bankName', 'representativeTitle']);
+    expect(invalid.sort()).toEqual(['address', 'bankName', 'phone', 'representativeTitle']);
   });
 });

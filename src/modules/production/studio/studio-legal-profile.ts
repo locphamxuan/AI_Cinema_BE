@@ -3,7 +3,14 @@ import type { Studio } from '@prisma/client';
 import type { PrismaTx } from 'src/infrastructure/prisma/prisma.service';
 
 /** The legal profile (Bên B of the contract) the studio fills in itself on Studio Web. */
-export const LEGAL_PROFILE_FIELDS = ['address', 'taxCode', 'bankAccount', 'bankName', 'representativeTitle'] as const;
+export const LEGAL_PROFILE_FIELDS = [
+  'phone',
+  'address',
+  'taxCode',
+  'bankAccount',
+  'bankName',
+  'representativeTitle',
+] as const;
 
 /** Every field the contract prints for Bên B that is still empty: the studio's own, and the Admin's contactName. */
 export type LegalProfileField = (typeof LEGAL_PROFILE_FIELDS)[number] | 'contactName';
@@ -12,6 +19,7 @@ export type LegalProfileSource = Pick<Studio, 'contactName' | (typeof LEGAL_PROF
 
 export const LEGAL_PROFILE_SELECT = {
   contactName: true,
+  phone: true,
   address: true,
   taxCode: true,
   bankAccount: true,
