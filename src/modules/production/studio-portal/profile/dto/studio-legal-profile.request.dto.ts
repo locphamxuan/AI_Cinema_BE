@@ -9,7 +9,8 @@ const DigitsOnly = () =>
 
 /**
  * The legal profile a studio fills in itself on Studio Web (MF-1, 22/11/2026): Bên B of every contract it signs.
- * All fields are required; the studio name, contract email, representative and phone stay with the Admin.
+ * All fields are required; the studio name, contract email and representative stay with the Admin. The phone
+ * joined them on 03/12/2026: the studio keeps the number its contracts print up to date itself.
  */
 export class UpdateStudioLegalProfileRequestDto {
   @ApiProperty({ example: '12 Nguyễn Huệ, Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh' })
@@ -18,6 +19,11 @@ export class UpdateStudioLegalProfileRequestDto {
   @MinLength(10)
   @MaxLength(500)
   address: string;
+
+  @ApiProperty({ example: '028 3822 1234', description: 'Phone number printed for Bên B' })
+  @Trim()
+  @Matches(/^[0-9+().\s-]{6,30}$/, { message: 'phone must be a phone number' })
+  phone: string;
 
   @ApiProperty({ example: '0319876543', description: '10 digits, or 10 digits, "-" and 3 digits for a branch' })
   @Trim()

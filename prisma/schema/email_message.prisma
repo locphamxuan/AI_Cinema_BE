@@ -4,7 +4,7 @@ enum EmailStatus {
     FAILED
 }
 
-/// Outgoing email: OTP codes and what the Admin and Reviewer tell a studio (BR-53).
+/// Outgoing email: password-reset OTP codes only; studios are told in the app since 03/12/2026.
 model EmailMessage {
     id             String      @id @default(uuid()) @db.Uuid
     toEmail        String      @map("to_email") @db.VarChar(255)
@@ -19,7 +19,6 @@ model EmailMessage {
     sentAt         DateTime?   @map("sent_at") @db.Timestamptz(6)
     createdAt      DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
 
-    studioHandoffs StudioHandoff[]
 
     @@index([status])
     @@map("email_messages")

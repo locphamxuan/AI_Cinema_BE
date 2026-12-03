@@ -38,7 +38,6 @@ export const PERMISSION = {
   COIN_TRANSACTION_READ: 'coin.transaction.read',
   REWARD_RULE_MANAGE: 'reward.rule.manage',
   ANALYTICS_REVENUE_READ: 'analytics.revenue.read',
-  ANALYTICS_CHURN_READ: 'analytics.churn.read',
   // MF-5 — Admin only: profit, BR-48 revenue sharing
   FINANCE_REPORT_READ: 'finance:report.read',
 
@@ -134,7 +133,6 @@ export const PERMISSION_CATALOG: Record<PermissionKey, { area: string; descripti
   'coin.transaction.read': { area: 'coin', description: 'Read the Coin ledger of the whole platform' },
   'reward.rule.manage': { area: 'coin', description: 'Configure the daily check-in reward ladder' },
   'analytics.revenue.read': { area: 'billing', description: 'Read the plan revenue reports' },
-  'analytics.churn.read': { area: 'billing', description: 'Read the plan churn reports' },
   'finance:report.read': {
     area: 'finance',
     description: 'Read profit and the Monthly-plan revenue shared per movie',
@@ -225,7 +223,6 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<UserRole, PermissionKey[]> = {
     PERMISSION.COIN_TRANSACTION_READ,
     PERMISSION.REWARD_RULE_MANAGE,
     PERMISSION.ANALYTICS_REVENUE_READ,
-    PERMISSION.ANALYTICS_CHURN_READ,
     PERMISSION.FINANCE_REPORT_READ,
     PERMISSION.SUPPORT_CASE_READ,
     PERMISSION.SUPPORT_KNOWLEDGE_MANAGE,

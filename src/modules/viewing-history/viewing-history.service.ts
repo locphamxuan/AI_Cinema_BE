@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from 'src/infrastructure/prisma/prisma.service';
+import { EPISODE_PLACE_SELECT } from 'src/modules/catalog/episode-place';
 import { VISIBLE_EPISODE } from 'src/modules/catalog/episode-visibility';
 
 const MOVIE_TASTE = {
@@ -45,7 +46,16 @@ export class ViewingHistoryService {
           select: {
             id: true,
             episodeNumber: true,
-            movie: { select: { id: true, title: true, ageRating: true, posterUrl: true } },
+            ...EPISODE_PLACE_SELECT,
+            movie: {
+              select: {
+                id: true,
+                title: true,
+                ageRating: true,
+                posterUrl: true,
+                project: { select: { projectType: true } },
+              },
+            },
           },
         },
       },

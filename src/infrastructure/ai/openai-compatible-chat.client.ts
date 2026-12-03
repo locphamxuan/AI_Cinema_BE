@@ -12,10 +12,15 @@ export interface OpenAiCompatibleChatOptions {
   maxRetries?: number;
   /** First retry wait; each later attempt doubles it. */
   retryBaseDelayMs?: number;
+  /**
+   * Models tried in turn once the main one still answers 429 or 5xx after its retries: a busy model (Gemini's
+   * "503 overloaded") then still gives the member an answer instead of a hand-off to Staff (03/12/2026).
+   */
+  fallbackModels?: string[];
 }
 
 const DEFAULT_MAX_RETRIES = 2;
-const DEFAULT_RETRY_BASE_DELAY_MS = 500;
+const DEFAULT_RETRY_BASE_DELAY_MS = 1000;
 const MAX_RETRY_DELAY_MS = 10_000;
 
 interface OpenAiToolCall {
@@ -62,11 +67,13 @@ export class OpenAiCompatibleChatClient implements ChatClient {
   readonly model: string;
 
   private readonly endpoint: string;
+  private readonly models: string[];
   private readonly maxRetries: number;
   private readonly retryBaseDelayMs: number;
 
   constructor(private readonly options: OpenAiCompatibleChatOptions) {
     this.model = options.model;
+    this.models = [...new Set([options.model, ...(options.fallbackModels ?? [])].filter(Boolean))];
     this.endpoint = `${options.baseUrl.replace(/\/+$/, '')}/chat/completions`;
     this.maxRetries = Math.max(options.maxRetries ?? DEFAULT_MAX_RETRIES, 0);
     this.retryBaseDelayMs = Math.max(options.retryBaseDelayMs ?? DEFAULT_RETRY_BASE_DELAY_MS, 0);
@@ -80,13 +87,23 @@ export class OpenAiCompatibleChatClient implements ChatClient {
       throw new SupportAiUnavailableError('NOT_CONFIGURED', 'AI_CHAT_API_KEY is not configured');
     }
 
-    const body = await this.post(this.payload(request), request.timeoutMs ?? this.options.timeoutMs);
-    return this.parse(body);
+    const failures: string[] = [];
+    for (const model of this.models) {
+      const outcome = await this.post(this.payload(request, model), request.timeoutMs ?? this.options.timeoutMs);
+      if ('body' in outcome) return this.parse(outcome.body, model);
+      failures.push(this.models.length > 1 ? `${model}: ${outcome.failure}` : outcome.failure);
+      // A refusal that is not about load (a bad key, a bad request) would fail the same on every model.
+      if (!outcome.busy) break;
+    }
+    throw new SupportAiUnavailableError(
+      'PROVIDER_ERROR',
+      `Chat provider request failed after ${this.maxRetries + 1} attempt(s): ${failures.join('; ')}`,
+    );
   }
 
-  private payload(request: ChatRequest): Record<string, unknown> {
+  private payload(request: ChatRequest, model: string): Record<string, unknown> {
     return {
-      model: this.model,
+      model,
       messages: request.messages.map((message) => this.mapMessage(message)),
       ...(request.tools?.length ? { tools: request.tools.map(toOpenAiTool) } : {}),
       ...(request.toolChoice ? { tool_choice: request.toolChoice } : {}),
@@ -115,11 +132,18 @@ export class OpenAiCompatibleChatClient implements ChatClient {
     return { role: message.role, content: message.content };
   }
 
-  /** 429 and 5xx are retried with exponential backoff; `Retry-After` wins when present. */
-  private async post(payload: Record<string, unknown>, timeoutMs: number): Promise<OpenAiResponseBody> {
+  /**
+   * 429 and 5xx are retried with exponential backoff; `Retry-After` wins when present. `busy` says the last failure
+   * was about load or the network, so another model may still answer.
+   */
+  private async post(
+    payload: Record<string, unknown>,
+    timeoutMs: number,
+  ): Promise<{ body: OpenAiResponseBody } | { failure: string; busy: boolean }> {
     const attempts = this.maxRetries + 1;
     let delayMs = 0;
     let lastFailure = 'no response';
+    let busy = true;
 
     for (let attempt = 0; attempt < attempts; attempt++) {
       if (attempt > 0) await sleep(delayMs);
@@ -145,21 +169,19 @@ export class OpenAiCompatibleChatClient implements ChatClient {
       }
 
       const body = await readBody(response);
-      if (response.ok) return body;
+      if (response.ok) return { body };
 
       lastFailure = `HTTP ${response.status}${providerDetail(body)}`;
-      if (!isRetryableStatus(response.status) || attempt + 1 >= attempts) break;
+      busy = isRetryableStatus(response.status);
+      if (!busy || attempt + 1 >= attempts) break;
 
       delayMs = retryAfterMs(response) ?? this.backoffMs(attempt + 1);
     }
 
-    throw new SupportAiUnavailableError(
-      'PROVIDER_ERROR',
-      `Chat provider request failed after ${attempts} attempt(s): ${lastFailure}`,
-    );
+    return { failure: lastFailure, busy };
   }
 
-  private parse(body: OpenAiResponseBody): ChatResult {
+  private parse(body: OpenAiResponseBody, model: string): ChatResult {
     const choice = body.choices?.[0];
     if (!choice) {
       throw new SupportAiUnavailableError('PROVIDER_ERROR', 'Chat provider returned no choices');
@@ -183,7 +205,7 @@ export class OpenAiCompatibleChatClient implements ChatClient {
     return {
       content: typeof message.content === 'string' ? message.content : '',
       toolCalls,
-      model: body.model || this.model,
+      model: body.model || model,
       finishReason: choice.finish_reason,
       promptTokens: body.usage?.prompt_tokens,
       completionTokens: body.usage?.completion_tokens,

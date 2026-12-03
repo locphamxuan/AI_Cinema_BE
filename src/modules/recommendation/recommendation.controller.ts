@@ -20,7 +20,7 @@ export class RecommendationController {
   }
 
   @Get('trending')
-  @ApiOperation({ summary: 'Trending AI sample films from the R2 catalog, age-gated for cold starts' })
+  @ApiOperation({ summary: 'Trending films from the R2 catalog, age-gated for cold starts' })
   @ApiOkResponse({ type: [RecommendationResponseDto] })
   trending(@CurrentUser() user: AuthenticatedUser, @Paginate() query: PaginateQuery) {
     return this.recommendations.trending(user.id, query);
@@ -41,8 +41,7 @@ export class RecommendationController {
   @Get('after/:movieId')
   @PaginateDefaults({ defaultLimit: 12 })
   @ApiOperation({
-    summary:
-      'AI suggestions under the player once a movie ends: close to it and to the member viewing behavior (BR-68)',
+    summary: 'Suggestions under the player once a movie ends: close to it and to the member viewing behavior (BR-68)',
   })
   @ApiOkResponse({ type: [RecommendationResponseDto] })
   after(

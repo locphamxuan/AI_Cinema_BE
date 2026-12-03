@@ -7,16 +7,17 @@ import { CONTENT_EVENT } from 'src/modules/platform/audit-log/content-events';
 import { NotificationService } from 'src/modules/platform/notification/notification.service';
 import { ProjectAccessService } from 'src/modules/production/project-access/project-access.service';
 import { assertLegalProfileComplete } from 'src/modules/production/studio/studio-legal-profile';
-import { StudioMailService } from 'src/modules/production/studio/studio-mail.service';
 import { ContractCompletionService, vnd } from './contract-completion.service';
 import { ContractHandoffService } from './contract-handoff.service';
 import { assertStudioCanSign } from './studio-login';
-import { queueContractMail, recordContractEvent, tellContractUpdate } from './contract-notice';
+import { recordContractEvent, tellContractUpdate } from './contract-notice';
 import {
   assertContractStatus,
   assertNewCost,
+  assertSameCeiling,
   CONTRACT_DETAIL,
   lockedContract,
+  nextRoundStamp,
   OPEN_CONTRACT_STATUSES,
   openNextRound,
   reloadContract,
@@ -24,12 +25,6 @@ import {
   type Detailed,
 } from './contract-rounds';
 import { ContractSignatureService, type PreparedSignature } from './contract-signature.service';
-
-export interface SentTemplate {
-  contract: Detailed;
-  /** The email telling the studio; send it with StudioMailService.dispatch once the transaction committed. */
-  mailId: string | null;
-}
 
 /**
  * MF-1 §3–4 contract negotiation: once the Admin approves the Final Script the system sends the project's studio
@@ -53,11 +48,10 @@ export class ContractService {
     private readonly completion: ContractCompletionService,
     private readonly notifications: NotificationService,
     private readonly auditLog: AuditLogService,
-    private readonly mails: StudioMailService,
   ) {}
 
   /** The system sends the project's studio its template contract (no cost yet); also the Admin's resend. */
-  async sendTemplate(tx: PrismaTx, projectId: string, actorId: string, terms?: string): Promise<SentTemplate> {
+  async sendTemplate(tx: PrismaTx, projectId: string, actorId: string, terms?: string): Promise<Detailed> {
     // Two sends at once (a double click on resend) would each count no contract and open two rounds.
     await tx.$queryRaw`SELECT id FROM movie_projects WHERE id = ${projectId}::uuid FOR UPDATE`;
     const project = await tx.movieProject.findUniqueOrThrow({ where: { id: projectId } });
@@ -69,29 +63,12 @@ export class ContractService {
       where: { projectId, status: { in: [...OPEN_CONTRACT_STATUSES, ContractStatus.SIGNED] } },
     });
     if (open) throw new ConflictException('This project already has a contract');
-    const contract = await this.openRound(tx, { projectId, studioId: project.studioId, actorId, terms });
-    const title = contract.project.movie.title;
-    const ceiling = await this.handoffs.ceiling(tx, projectId, contract.handoffId);
-    const mailId = await queueContractMail(
-      this.mails,
-      tx,
-      contract,
-      actorId,
-      `Hợp đồng phim "${title}": mời Hãng phim báo giá`,
-      '/contracts',
-      [
-        `Kịch bản Final của phim "${title}" đã được duyệt và hợp đồng mẫu đã sẵn sàng.`,
-        `Giá trị hợp đồng đề nghị: ${vnd(ceiling)}. Hãng phim ký ở mức này hoặc đề xuất mức giá khác.`,
-        'Vui lòng đăng nhập Cổng hãng phim, hoàn thiện hồ sơ pháp lý của Hãng phim (nếu chưa có), tải bản hợp đồng chưa ký ' +
-          '(đã điền thông tin dự án và giá trị đề nghị) để kiểm tra, rồi tải lên ảnh chữ ký để ký hợp đồng.',
-      ],
-    );
-    return { contract, mailId };
+    return this.openRound(tx, { projectId, studioId: project.studioId, actorId, terms });
   }
 
   /**
    * BR-59 studio change: the rounds still being negotiated are SUPERSEDED (a SIGNED one stays as history) and
-   * the new studio gets a template for the hand-off waiting on it. The caller emails the studio with its brief.
+   * the new studio gets a template for the hand-off waiting on it. The studio reads the brief on Studio Web.
    */
   async sendForStudioChange(
     tx: PrismaTx,
@@ -127,11 +104,7 @@ export class ContractService {
   /** Admin: send the template again, e.g. once the project's studio changed. */
   async resend(projectId: string, terms: string | undefined, admin: AuthenticatedUser): Promise<Detailed> {
     await this.access.project(projectId, admin, 'read');
-    const { contract, mailId } = await this.prisma.$transaction((tx) =>
-      this.sendTemplate(tx, projectId, admin.id, terms),
-    );
-    await this.mails.dispatch(mailId);
-    return contract;
+    return this.prisma.$transaction((tx) => this.sendTemplate(tx, projectId, admin.id, terms));
   }
 
   /** Every negotiation round of a project, oldest first. */
@@ -156,16 +129,17 @@ export class ContractService {
     await assertLegalProfileComplete(this.prisma, round.studioId);
     await this.signatures.assertCounterpartSigned(this.prisma, contractId, ContractDocumentSide.ADMIN);
     const prepared = await this.signatures.prepare(round.projectId, ContractDocumentSide.ADMIN, file);
-    return this.signing(prepared, async (tx, mailIds) => {
+    // Drawn while the round is still open, so the FINAL copy prints the same ceiling as the studio's copy.
+    const draw = () => this.signatures.render(contractId, prepared, admin.id, true);
+    return this.signing(prepared, draw, async (tx) => {
       const contract = await lockedContract(tx, contractId);
       assertContractStatus(contract, ContractStatus.STUDIO_SIGNED, 'countersign');
-      // Rendered while the round is still open, so the FINAL copy prints the same ceiling as the studio's copy.
       await this.signatures.attach(tx, contractId, prepared, admin.id, true);
       await tx.contract.update({
         where: { id: contractId },
         data: { status: ContractStatus.SIGNED, adminSignedAt: prepared.signedAt, adminSignedById: admin.id },
       });
-      return this.completion.complete(tx, contractId, admin.id, mailIds);
+      return this.completion.complete(tx, contractId, admin.id);
     });
   }
 
@@ -186,12 +160,23 @@ export class ContractService {
     // The copy the Admin signs prints Bên B: it must be complete before anyone signs.
     await assertLegalProfileComplete(this.prisma, round.studioId);
     const prepared = await this.signatures.prepare(round.projectId, ContractDocumentSide.ADMIN, file);
-    return this.signing(prepared, async (tx, mailIds) => {
+    const next = nextRoundStamp(round);
+    const drawnCeiling = await this.handoffs.ceiling(this.prisma, round.projectId, round.handoffId);
+    const draw = () =>
+      this.signatures.render(contractId, prepared, admin.id, false, {
+        ...next,
+        costVnd: BigInt(costVnd),
+        ceilingVnd: BigInt(drawnCeiling),
+      });
+    return this.signing(prepared, draw, async (tx) => {
       const contract = await lockedContract(tx, contractId);
       assertContractStatus(contract, ADMIN_OFFER_FROM, 'counter');
       assertNewCost(contract, costVnd);
       const ceiling = await this.handoffs.ceiling(tx, contract.projectId, contract.handoffId);
+      assertSameCeiling(drawnCeiling, ceiling);
       const opened = await openNextRound(tx, contract, {
+        id: next.id,
+        createdAt: next.createdAt,
         costVnd: BigInt(costVnd),
         ceilingVnd: BigInt(ceiling),
         proposedBy: ContractProposedBy.ADMIN,
@@ -200,31 +185,16 @@ export class ContractService {
         adminSignedById: admin.id,
       });
       await this.signatures.attach(tx, opened.id, prepared, admin.id, false);
-      const next = await reloadContract(tx, opened.id);
-      await recordContractEvent(this.auditLog, tx, next, CONTENT_EVENT.CONTRACT_COUNTERED, admin.id, { costVnd });
+      const countered = await reloadContract(tx, opened.id);
+      await recordContractEvent(this.auditLog, tx, countered, CONTENT_EVENT.CONTRACT_COUNTERED, admin.id, { costVnd });
       await tellContractUpdate(
         this.notifications,
         tx,
-        next,
-        `Đã đề xuất giá mới ${vnd(costVnd)} và ký hợp đồng, chờ hãng phim "${next.studio.name}".`,
+        countered,
+        `Đã đề xuất giá mới ${vnd(costVnd)} và ký hợp đồng, chờ hãng phim "${countered.studio.name}".`,
         `AI Cinema đề xuất giá mới ${vnd(costVnd)} và đã ký hợp đồng; vui lòng ký hoặc đề xuất lại trên Cổng hãng phim.`,
       );
-      const title = next.project.movie.title;
-      mailIds.push(
-        await queueContractMail(
-          this.mails,
-          tx,
-          next,
-          admin.id,
-          `Hợp đồng phim "${title}": AI Cinema đề xuất chi phí mới`,
-          '/contracts',
-          [
-            `AI Cinema đề xuất chi phí sản xuất ${vnd(costVnd)} cho phim "${title}" và đã ký hợp đồng.`,
-            'Vui lòng đăng nhập Cổng hãng phim để xem bản hợp đồng AI Cinema đã ký, rồi tải lên ảnh chữ ký của Hãng phim để ký, hoặc đề xuất mức chi phí khác.',
-          ],
-        ),
-      );
-      return next;
+      return countered;
     });
   }
 
@@ -243,18 +213,17 @@ export class ContractService {
   }
 
   /**
-   * The signing transaction: emails it queued go out once it committed, and a failure takes back the signature
+   * Draws the signed copies, then runs the short signing transaction; a failure of either takes back the signature
    * image and the copies already written to storage, so no object is ever left without its row.
    */
   private async signing<T>(
     prepared: PreparedSignature,
-    work: (tx: PrismaTx, mailIds: (string | null)[]) => Promise<T>,
+    draw: () => Promise<void>,
+    work: (tx: PrismaTx) => Promise<T>,
   ): Promise<T> {
-    const mailIds: (string | null)[] = [];
     try {
-      const result = await this.prisma.$transaction((tx) => work(tx, mailIds));
-      await this.mails.dispatch(...mailIds);
-      return result;
+      await draw();
+      return await this.prisma.$transaction((tx) => work(tx));
     } catch (error) {
       await this.signatures.discard(prepared);
       throw error;

@@ -73,6 +73,7 @@ import { AiPlaygroundService } from './ai-console/ai-playground.service';
           baseUrl: config.support.aiChatBaseUrl,
           apiKey: config.support.aiChatApiKey,
           model: config.support.aiChatModel,
+          fallbackModels: config.support.aiChatFallbackModels,
           timeoutMs: config.support.aiTimeoutMs,
           temperature: config.support.aiTemperature,
           maxOutputTokens: config.support.aiMaxOutputTokens,

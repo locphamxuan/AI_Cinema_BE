@@ -93,16 +93,16 @@ export class WatchRoomService {
       await this.close(room.id);
       throw new ConflictException({ message: 'Room has expired', details: { reason: 'ROOM_EXPIRED' } });
     }
-    await this.guard.assertMayJoin(userId, room.episodeId, room, deviceKey);
-
-    const already = room.participants.find((p) => p.userId === userId);
-    if (already) {
-      if (already.leftAt) {
-        await this.prisma.roomParticipant.update({ where: { id: already.id }, data: { leftAt: null } });
-      }
-    } else {
-      await this.prisma.roomParticipant.create({ data: { roomId: room.id, userId, role: 'PARTICIPANT' } });
-    }
+    // A member already seated was let in a moment ago: the app joins over HTTP and over the socket at once, and by the
+    // second call the member's own stream may be playing, so the gates would count it against them (03/12/2026).
+    const seated = room.participants.some((p) => p.userId === userId && !p.leftAt);
+    if (!seated) await this.guard.assertMayJoin(userId, room.episodeId, room, deviceKey);
+    // An upsert, so the two joins racing for the same seat never collide on (roomId, userId).
+    await this.prisma.roomParticipant.upsert({
+      where: { roomId_userId: { roomId: room.id, userId } },
+      create: { roomId: room.id, userId, role: 'PARTICIPANT' },
+      update: { leftAt: null },
+    });
     const updated = await this.findRoom(room.id);
     return roomSnapshot(updated!);
   }

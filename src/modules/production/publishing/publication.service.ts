@@ -28,7 +28,7 @@ import { afterRemoval, tellBack, tellUnderMaintenance } from './audience-notice'
 import type { PublishEpisodeRequestDto, UnpublishRequestDto } from './dto/publishing.request.dto';
 import { EpisodeRevisionService } from './episode-revision.service';
 import { isRefusal, withdrawFailedRelease } from './failed-release';
-import { announceTakedown, missingForRelease } from './release-gate';
+import { announceTakedown, assertProjectComplete, missingForRelease } from './release-gate';
 import { RoomTerminationService } from 'src/modules/playback/watch-room/room-termination.service';
 import { liftProject, WITH_PROJECT } from 'src/modules/production/project-access/project-relations';
 
@@ -50,6 +50,7 @@ type EpisodeWithMovie = Episode & { movie: Movie };
  * take it down, and complete the project once every episode is out (BR-38). The same gate is
  * enforced by database triggers, so no other code path can publish around it.
  */
+
 @Injectable()
 export class PublicationService {
   private readonly logger = new Logger(PublicationService.name);
@@ -80,6 +81,7 @@ export class PublicationService {
     if (missing.length) {
       throw new ConflictException({ message: 'The episode cannot be released yet (BR-19)', details: missing });
     }
+    await assertProjectComplete(this.prisma, episode.movieId, episodeId);
 
     await this.prisma.$transaction(async (tx) => {
       const pending = await this.pendingPublication(tx, episodeId);
@@ -128,7 +130,6 @@ export class PublicationService {
     const mode = live ? dto.mode! : null;
     // BR-102: a stopped project gets no new delivery, so its episodes can only be taken down for good.
     if (mode === UnpublishMode.REVISION) assertProjectStatus(episode.project.status, RELEASING_PROJECT, 'send back');
-    let mailId: string | null = null;
     await this.prisma.$transaction(async (tx) => {
       const { count } = await tx.publication.updateMany({
         where: { id: publicationId, unpublishedAt: null, publishedAt: live ? { not: null } : null },
@@ -142,7 +143,7 @@ export class PublicationService {
       });
       if (count === 0) throw changedMeanwhile('The release changed meanwhile; reload it');
       if (mode === UnpublishMode.REVISION) {
-        mailId = await this.revisions.sendBack(tx, publication, user.id, dto.note.trim());
+        await this.revisions.sendBack(tx, publication, user.id, dto.note.trim());
         await tellUnderMaintenance(tx, this.notifications, episode);
       } else {
         // A cancelled schedule goes back to the checked state; a removed episode can be released again.
@@ -168,7 +169,6 @@ export class PublicationService {
       );
       if (live) await announceTakedown(tx, this.notifications, episode, { mode, note: dto.note.trim(), publicationId });
     });
-    await this.revisions.announce(mailId);
     // The episode is down: drop its HLS objects from the edge cache, so a signed URL issued
     // before the take-down cannot keep playing cached segments. Best effort, never blocking.
     if (live) await this.cdn.purgeAsset(publication.mediaAssetId);

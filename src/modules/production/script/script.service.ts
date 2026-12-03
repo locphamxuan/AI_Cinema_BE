@@ -10,7 +10,6 @@ import { assertScriptEditable, STATUS_REASON } from 'src/modules/production/proj
 import { ContractService } from 'src/modules/production/contract/contract.service';
 import { ProjectLifecycleService } from 'src/modules/production/movie-project/project-lifecycle.service';
 import { ProjectAccessService, type TitledProject } from 'src/modules/production/project-access/project-access.service';
-import { StudioMailService } from 'src/modules/production/studio/studio-mail.service';
 import { StudioService } from 'src/modules/production/studio/studio.service';
 import type { CompleteScriptRequestDto } from './dto/script.request.dto';
 
@@ -38,7 +37,6 @@ export class ScriptService {
     private readonly studios: StudioService,
     private readonly notifications: NotificationService,
     private readonly auditLog: AuditLogService,
-    private readonly mails: StudioMailService,
     private readonly lifecycle: ProjectLifecycleService,
   ) {}
 
@@ -46,7 +44,6 @@ export class ScriptService {
     const project = await this.access.project(projectId, user, 'manager');
     this.assertDraft(project.status);
     const completedAt = new Date();
-    let mailId: string | null = null;
     const { studio } = await this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM movie_projects WHERE id = ${projectId}::uuid FOR UPDATE`;
       const current = await tx.movieProject.findUniqueOrThrow({
@@ -96,10 +93,9 @@ export class ScriptService {
         },
         tx,
       );
-      ({ mailId } = await this.contracts.sendTemplate(tx, projectId, user.id, dto.terms));
+      await this.contracts.sendTemplate(tx, projectId, user.id, dto.terms);
       return { studio };
     });
-    await this.mails.dispatch(mailId);
     return { projectId, scriptCompletedAt: completedAt.toISOString(), studioId: studio.id };
   }
 

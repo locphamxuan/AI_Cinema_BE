@@ -6,6 +6,7 @@ import { PrismaService } from 'src/infrastructure/prisma/prisma.service';
 import { PlatformSettingService } from 'src/modules/platform/platform-setting/platform-setting.service';
 import { EPISODE_AVAILABILITY, REVISION_NOTICE, VISIBLE_EPISODE } from './episode-visibility';
 import { blendPopularity } from './popularity';
+import { episodePlace } from './episode-place';
 
 /** A movie is listed once one of its episodes is out (MF-1 step 14), never once cancelled. */
 export const LISTED_MOVIE: Prisma.MovieWhereInput = {
@@ -212,7 +213,7 @@ export function episodeView(episode: EpisodeRow) {
     seasonTitle: episode.season.title,
     episodeNumber: episode.episodeNumber,
     // Episode numbers run across the film; viewers of a multi-season film count them within the season.
-    numberInSeason: episode.season.episodes.filter((other) => other.episodeNumber <= episode.episodeNumber).length,
+    numberInSeason: episodePlace(episode).numberInSeason,
     title: episode.title,
     thumbnailUrl: episode.thumbnailUrl,
     availability: underRevision ? EPISODE_AVAILABILITY.UNDER_REVISION : EPISODE_AVAILABILITY.AVAILABLE,

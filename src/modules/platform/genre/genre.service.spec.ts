@@ -24,3 +24,32 @@ describe('GenreService.create', () => {
     expect(prisma.genre.create).not.toHaveBeenCalled();
   });
 });
+
+describe('GenreService.remove', () => {
+  const tx = {
+    genre: { findUnique: jest.fn(), delete: jest.fn() },
+    movieGenre: { deleteMany: jest.fn() },
+  };
+  const prisma = { $transaction: jest.fn((work: (db: typeof tx) => Promise<unknown>) => work(tx)) };
+  const service = new GenreService(prisma as unknown as PrismaService);
+
+  beforeEach(() => jest.clearAllMocks());
+
+  it('takes the genre off every film, released ones included, then deletes it', async () => {
+    tx.genre.findUnique.mockResolvedValue({ id: 'g1' });
+
+    await service.remove('g1');
+
+    expect(tx.movieGenre.deleteMany).toHaveBeenCalledWith({ where: { genreId: 'g1' } });
+    expect(tx.genre.delete).toHaveBeenCalledWith({ where: { id: 'g1' } });
+    expect(tx.movieGenre.deleteMany.mock.invocationCallOrder[0]).toBeLessThan(
+      tx.genre.delete.mock.invocationCallOrder[0],
+    );
+  });
+
+  it('answers 404 for a genre that is not there', async () => {
+    tx.genre.findUnique.mockResolvedValue(null);
+    await expect(service.remove('nope')).rejects.toMatchObject({ status: 404 });
+    expect(tx.genre.delete).not.toHaveBeenCalled();
+  });
+});

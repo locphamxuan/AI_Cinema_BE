@@ -67,7 +67,7 @@ describe('ComplianceService.run', () => {
       ingestStatus: 'READY',
       episode: { status: 'LABELED', approvedMediaAssetId: 'a1', project: { status: 'IN_PRODUCTION' } },
     };
-    const reviews = new ContentReviewService({} as never, {} as never, {} as never, {} as never, {} as never);
+    const reviews = new ContentReviewService({} as never, {} as never, {} as never, {} as never);
     const service = new ComplianceService(
       { $transaction: jest.fn((work: (db: unknown) => Promise<unknown>) => work(tx)) } as never,
       { mediaAsset: jest.fn().mockResolvedValue(asset) } as never,

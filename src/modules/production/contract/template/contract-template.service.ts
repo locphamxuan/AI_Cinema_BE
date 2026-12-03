@@ -65,6 +65,12 @@ const TEMPLATE_SOURCE = {
 
 type Source = Prisma.ContractGetPayload<{ select: typeof TEMPLATE_SOURCE }>;
 
+/**
+ * What a signing is about to change on the round, so its copy is drawn before the signing transaction: the cost a
+ * side proposes, or the next round (its id, number and date) a counter-offer opens.
+ */
+export type RoundOverrides = Partial<Pick<Source, 'id' | 'round' | 'createdAt' | 'costVnd' | 'ceilingVnd'>>;
+
 const FOOTNOTE = 'Hợp đồng do Hệ thống AI Cinema tạo; mỗi bên ký bằng cách tải ảnh chữ ký của mình lên hệ thống.';
 
 /** "17 tháng 11 năm 2026" as a contract preamble writes it. */
@@ -106,9 +112,15 @@ export class ContractTemplateService {
     return this.file(contract, await this.render(contract));
   }
 
-  /** The same contract, read through the signing transaction, with the given signatures drawn in. */
-  async signedCopy(client: PrismaTx, contractId: string, stamps: SignatureStamp[]): Promise<Buffer> {
-    return this.render(await this.load({ id: contractId }, client), stamps, client);
+  /** The same contract with the given signatures drawn in, as the signing about to commit leaves it. */
+  async signedCopy(
+    client: PrismaTx,
+    contractId: string,
+    stamps: SignatureStamp[],
+    overrides: RoundOverrides = {},
+  ): Promise<Buffer> {
+    const contract = await this.load({ id: contractId }, client);
+    return this.render({ ...contract, ...overrides }, stamps, client);
   }
 
   /** Who signs for a side, as the contract prints it now: the representative and title of that party. */

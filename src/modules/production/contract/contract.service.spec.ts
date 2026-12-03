@@ -5,7 +5,6 @@ import type { AuditLogService } from 'src/modules/platform/audit-log/audit-log.s
 import { CONTENT_EVENT } from 'src/modules/platform/audit-log/content-events';
 import type { NotificationService } from 'src/modules/platform/notification/notification.service';
 import type { ProjectAccessService } from 'src/modules/production/project-access/project-access.service';
-import type { StudioMailService } from 'src/modules/production/studio/studio-mail.service';
 import type { ContractCompletionService } from './contract-completion.service';
 import type { ContractHandoffService } from './contract-handoff.service';
 import type { ContractSignatureService, PreparedSignature } from './contract-signature.service';
@@ -35,6 +34,7 @@ const prepared = (): PreparedSignature => ({
 const STUDIO_PROFILE = {
   name: 'Studio A',
   contactName: 'Lan',
+  phone: '028 3822 1234',
   address: '12 Nguyễn Huệ, Quận 1',
   taxCode: '0312345678',
   bankAccount: '0123456789',
@@ -85,11 +85,16 @@ describe('ContractService', () => {
   const prisma = { ...db, $transaction: jest.fn((work: (tx: unknown) => Promise<unknown>) => work(db)) };
   const access = { project: jest.fn() };
   const handoffs = { open: jest.fn(), ceiling: jest.fn() };
-  const signatures = { prepare: jest.fn(), attach: jest.fn(), discard: jest.fn(), assertCounterpartSigned: jest.fn() };
+  const signatures = {
+    prepare: jest.fn(),
+    render: jest.fn(),
+    attach: jest.fn(),
+    discard: jest.fn(),
+    assertCounterpartSigned: jest.fn(),
+  };
   const completion = { complete: jest.fn() };
   const notifications = { notify: jest.fn(), adminIds: jest.fn(), studioAccountIds: jest.fn() };
   const auditLog = { record: jest.fn() };
-  const mails = { queue: jest.fn(), dispatch: jest.fn() };
   const service = new ContractService(
     prisma as unknown as PrismaService,
     access as unknown as ProjectAccessService,
@@ -98,14 +103,12 @@ describe('ContractService', () => {
     completion as unknown as ContractCompletionService,
     notifications as unknown as NotificationService,
     auditLog as unknown as AuditLogService,
-    mails as unknown as StudioMailService,
   );
   const file = { buffer: Buffer.from('png'), originalname: 'chu-ky.png', size: 3 } as Express.Multer.File;
 
   beforeEach(() => {
     jest.clearAllMocks();
     notifications.adminIds.mockResolvedValue(['admin']);
-    mails.queue.mockResolvedValue('m1');
     notifications.studioAccountIds.mockResolvedValue(['studio-user']);
     access.project.mockResolvedValue(PROJECT);
     db.studio.findUniqueOrThrow.mockResolvedValue(STUDIO_PROFILE);
@@ -113,20 +116,13 @@ describe('ContractService', () => {
     db.movieProject.findUniqueOrThrow.mockResolvedValue({ id: 'p1', studioId: 's1', status: ProjectStatus.DRAFT });
     completion.complete.mockImplementation((_tx, id: string) => Promise.resolve(contract({ id, status: 'SIGNED' })));
     signatures.prepare.mockResolvedValue(prepared());
+    handoffs.ceiling.mockResolvedValue(200_000_000);
   });
 
   it("sends the project's studio a template with no cost and tells the studio accounts", async () => {
     db.contract.count.mockResolvedValue(0);
     db.contract.create.mockResolvedValue(contract());
-    handoffs.ceiling.mockResolvedValue(200_000_000);
-    await expect(service.sendTemplate(db as never, 'p1', 'admin')).resolves.toMatchObject({ mailId: 'm1' });
-    expect(handoffs.ceiling).toHaveBeenCalledWith(db, 'p1', null);
-    expect(mails.queue).toHaveBeenCalledWith(
-      db,
-      expect.objectContaining({
-        lines: expect.arrayContaining([expect.stringContaining('Giá trị hợp đồng đề nghị: 200.000.000')]),
-      }),
-    );
+    await expect(service.sendTemplate(db as never, 'p1', 'admin')).resolves.toBeDefined();
     expect(db.contract.create).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ projectId: 'p1', studioId: 's1' }) }),
     );
@@ -151,7 +147,6 @@ describe('ContractService', () => {
       response: { details: { reason: 'STUDIO_HAS_NO_LOGIN', studioId: 's1' } },
     });
     expect(db.contract.create).not.toHaveBeenCalled();
-    expect(mails.queue).not.toHaveBeenCalled();
   });
 
   it('supersedes the open rounds and sends the new studio a template tied to its waiting hand-off', async () => {
@@ -177,7 +172,6 @@ describe('ContractService', () => {
       db,
     );
     // The studio change emails the brief itself, so no second invitation goes out here.
-    expect(mails.queue).not.toHaveBeenCalled();
   });
 
   it('refuses a second contract and a project without a studio', async () => {
@@ -202,8 +196,7 @@ describe('ContractService', () => {
     // The FINAL copy is rendered before the round closes, so it prints the ceiling the studio's copy printed.
     expect(signatures.attach).toHaveBeenCalledWith(db, 'c1', prepared(), 'admin', true);
     expect(signatures.attach.mock.invocationCallOrder[0]).toBeLessThan(db.contract.update.mock.invocationCallOrder[0]);
-    expect(completion.complete).toHaveBeenCalledWith(db, 'c1', 'admin', []);
-    expect(mails.dispatch).toHaveBeenCalled();
+    expect(completion.complete).toHaveBeenCalledWith(db, 'c1', 'admin');
   });
 
   it('leaves no stored object behind when the signing transaction fails', async () => {
@@ -290,7 +283,6 @@ describe('ContractService', () => {
     expect(signatures.attach).toHaveBeenCalledWith(db, 'c2', prepared(), 'admin', false);
     expect(next.round).toBe(2);
     expect(completion.complete).not.toHaveBeenCalled();
-    expect(mails.dispatch).toHaveBeenCalledWith('m1');
   });
 
   it('records the ceiling the Admin signed at on the new round', async () => {

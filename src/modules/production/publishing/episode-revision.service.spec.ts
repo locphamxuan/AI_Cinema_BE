@@ -19,7 +19,7 @@ describe('EpisodeRevisionService', () => {
     episode: { update: jest.fn() },
     movieProject: { updateMany: jest.fn() },
   };
-  const reviews = { requestChanges: jest.fn(), announce: jest.fn() };
+  const reviews = { requestChanges: jest.fn() };
   const auditLog = { record: jest.fn() };
   const service = new EpisodeRevisionService(
     reviews as unknown as ContentReviewService,
@@ -31,11 +31,11 @@ describe('EpisodeRevisionService', () => {
     jest.clearAllMocks();
     tx.mediaAsset.findUniqueOrThrow.mockResolvedValue(ASSET);
     tx.movieProject.updateMany.mockResolvedValue({ count: 1 });
-    reviews.requestChanges.mockResolvedValue('mail-1');
+    reviews.requestChanges.mockResolvedValue(undefined);
   });
 
   it('asks the studio for a fix, flags the episode under maintenance and reopens a completed movie', async () => {
-    await expect(sendBack()).resolves.toBe('mail-1');
+    await sendBack();
     expect(reviews.requestChanges).toHaveBeenCalledWith(
       tx,
       expect.objectContaining({ id: 'm1', episode: expect.objectContaining({ project: PROJECT }) as unknown }),
@@ -63,11 +63,5 @@ describe('EpisodeRevisionService', () => {
     tx.movieProject.updateMany.mockResolvedValue({ count: 0 });
     await sendBack();
     expect(auditLog.record).not.toHaveBeenCalled();
-  });
-
-  it('hands the queued mail to the review service once committed', async () => {
-    reviews.announce.mockResolvedValue(undefined);
-    await service.announce('mail-1');
-    expect(reviews.announce).toHaveBeenCalledWith('mail-1');
   });
 });

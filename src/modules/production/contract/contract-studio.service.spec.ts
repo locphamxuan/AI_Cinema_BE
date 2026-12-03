@@ -3,7 +3,6 @@ import { ContractDocumentSide, ContractStatus } from '@prisma/client';
 import type { PrismaService } from 'src/infrastructure/prisma/prisma.service';
 import type { AuditLogService } from 'src/modules/platform/audit-log/audit-log.service';
 import type { NotificationService } from 'src/modules/platform/notification/notification.service';
-import type { StudioMailService } from 'src/modules/production/studio/studio-mail.service';
 import type { ContractCompletionService } from './contract-completion.service';
 import type { ContractHandoffService } from './contract-handoff.service';
 import type { ContractSignatureService, PreparedSignature } from './contract-signature.service';
@@ -29,6 +28,7 @@ const PREPARED: PreparedSignature = {
 
 const PROFILE = {
   contactName: 'Lan',
+  phone: '028 3822 1234',
   address: '12 Nguyễn Huệ, Quận 1',
   taxCode: '0312345678-001',
   bankAccount: '0123456789',
@@ -72,11 +72,16 @@ describe('StudioContractService', () => {
     $queryRaw: jest.fn(),
   };
   const prisma = { ...db, $transaction: jest.fn((work: (tx: unknown) => Promise<unknown>) => work(db)) };
-  const signatures = { prepare: jest.fn(), attach: jest.fn(), discard: jest.fn(), assertCounterpartSigned: jest.fn() };
+  const signatures = {
+    prepare: jest.fn(),
+    render: jest.fn(),
+    attach: jest.fn(),
+    discard: jest.fn(),
+    assertCounterpartSigned: jest.fn(),
+  };
   const completion = { complete: jest.fn() };
   const notifications = { notify: jest.fn(), adminIds: jest.fn(), studioAccountIds: jest.fn() };
   const auditLog = { record: jest.fn() };
-  const mails = { queue: jest.fn(), dispatch: jest.fn() };
   const handoffs = { budgetOf: jest.fn(), ceiling: jest.fn() };
   const service = new StudioContractService(
     prisma as unknown as PrismaService,
@@ -84,7 +89,6 @@ describe('StudioContractService', () => {
     completion as unknown as ContractCompletionService,
     notifications as unknown as NotificationService,
     auditLog as unknown as AuditLogService,
-    mails as unknown as StudioMailService,
     handoffs as unknown as ContractHandoffService,
   );
   const file = { buffer: Buffer.from('png'), originalname: 'chu-ky.png', size: 3 } as Express.Multer.File;
@@ -221,7 +225,7 @@ describe('StudioContractService', () => {
       where: { id: 'c1' },
       data: { status: ContractStatus.SIGNED, studioSignedAt: SIGNED_AT },
     });
-    expect(completion.complete).toHaveBeenCalledWith(db, 'c1', null, []);
+    expect(completion.complete).toHaveBeenCalledWith(db, 'c1', null);
   });
 
   it('refuses to sign a round the Admin has not countered, and only one side may answer a round', async () => {
@@ -251,7 +255,6 @@ describe('StudioContractService', () => {
     expect(next.status).toBe(ContractStatus.STUDIO_SIGNED);
     expect(completion.complete).not.toHaveBeenCalled();
     // The studio just acted: the Admin hears about it in the app, nothing is mailed back to the studio.
-    expect(mails.queue).not.toHaveBeenCalled();
   });
 
   it('refuses to sign an Admin counter that has no Admin signature image, storing nothing', async () => {

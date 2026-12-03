@@ -10,6 +10,8 @@ export interface SupportConfig {
   aiChatBaseUrl?: string;
   aiChatApiKey?: string;
   aiChatModel: string;
+  /** Models tried in turn when the main one is overloaded (429/5xx). */
+  aiChatFallbackModels: string[];
   aiEmbeddingBaseUrl?: string;
   aiEmbeddingApiKey?: string;
   aiEmbeddingModel: string;
@@ -36,6 +38,11 @@ export function supportConfig(read: EnvReader): SupportConfig {
     aiChatBaseUrl: read.optional('AI_CHAT_BASE_URL'),
     aiChatApiKey: read.optional('AI_CHAT_API_KEY'),
     aiChatModel: read.string('AI_CHAT_MODEL', 'gemini-3.1-flash-lite'),
+    aiChatFallbackModels: read
+      .string('AI_CHAT_FALLBACK_MODELS', 'gemini-2.5-flash-lite,gemini-2.5-flash')
+      .split(',')
+      .map((model) => model.trim())
+      .filter(Boolean),
     aiEmbeddingBaseUrl: read.optional('AI_EMBEDDING_BASE_URL'),
     aiEmbeddingApiKey: read.optional('AI_EMBEDDING_API_KEY'),
     aiEmbeddingModel: read.string('AI_EMBEDDING_MODEL', 'gemini-embedding-001'),

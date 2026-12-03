@@ -165,24 +165,10 @@ describe('Studio contract and hand-off (e2e)', () => {
     await creator.patch(`/projects/${project.id}/handoffs/${handoffId}/milestone`, { status: 'DELIVERED' }, 404);
   });
 
-  it('emails the studio under the name of the Content Manager, with no attachment', async () => {
+  it('never emails the studio: it reads contracts and change requests on Studio Web (03/12/2026)', async () => {
     const prisma = app.get(PrismaService);
     const { email } = await prisma.studio.findUniqueOrThrow({ where: { id: project.studio!.id } });
-    const mails = await prisma.emailMessage.findMany({ where: { toEmail: email }, orderBy: { createdAt: 'asc' } });
-    const sent = mails.map((mail) => ({
-      replyTo: (mail.payload as { replyTo: string }).replyTo,
-      template: mail.template,
-      status: mail.status,
-      attachments: mail.attachmentKeys.length,
-    }));
-    const from = (replyTo: string) => ({ replyTo, template: 'STUDIO_UPDATE', status: 'SENT', attachments: 0 });
-    // Template, the counter, the signature, then the change request: all from the Content Manager.
-    expect(sent).toEqual([
-      from('reviewer01@aicinema.com'),
-      from('reviewer01@aicinema.com'),
-      from('reviewer01@aicinema.com'),
-      from('reviewer01@aicinema.com'),
-    ]);
+    expect(await prisma.emailMessage.count({ where: { toEmail: email } })).toBe(0);
   });
 
   it('changes the studio only with a reason, from the catalog, and keeps the history', async () => {

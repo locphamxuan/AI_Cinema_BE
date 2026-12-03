@@ -5,15 +5,16 @@ import { AuditLogService } from 'src/modules/platform/audit-log/audit-log.servic
 import { CONTENT_EVENT } from 'src/modules/platform/audit-log/content-events';
 import { NotificationService } from 'src/modules/platform/notification/notification.service';
 import { assertLegalProfileComplete } from 'src/modules/production/studio/studio-legal-profile';
-import { StudioMailService } from 'src/modules/production/studio/studio-mail.service';
 import { ContractCompletionService, vnd } from './contract-completion.service';
 import { ContractHandoffService } from './contract-handoff.service';
 import { recordContractEvent, tellContractUpdate } from './contract-notice';
 import {
   assertContractStatus,
   assertNewCost,
+  assertSameCeiling,
   CONTRACT_DETAIL,
   lockedContract,
+  nextRoundStamp,
   openNextRound,
   reloadContract,
   type Detailed,
@@ -40,7 +41,6 @@ export class StudioContractService {
     private readonly completion: ContractCompletionService,
     private readonly notifications: NotificationService,
     private readonly auditLog: AuditLogService,
-    private readonly mails: StudioMailService,
     private readonly handoffs: ContractHandoffService,
   ) {}
 
@@ -73,19 +73,21 @@ export class StudioContractService {
     const round = await this.own(contractId, actor.studioId);
     assertContractStatus(round, ContractStatus.SENT, 'sign');
     const prepared = await this.prepare(round, file);
-    return this.signing(prepared, async (tx) => {
+    const drawnCeiling = await this.handoffs.ceiling(this.prisma, round.projectId, round.handoffId);
+    const costVnd = proposedVnd ?? drawnCeiling;
+    const draw = () => {
+      assertBudgetLeft(costVnd);
+      return this.signatures.render(contractId, prepared, actor.userId, false, {
+        costVnd: BigInt(costVnd),
+        ceilingVnd: BigInt(drawnCeiling),
+      });
+    };
+    return this.signing(prepared, draw, async (tx) => {
       const contract = await lockedContract(tx, contractId, actor.studioId);
       assertContractStatus(contract, ContractStatus.SENT, 'sign');
-      // The project row is locked, so the ceiling read here is the one the signed copy prints and stays fixed.
+      // The project row is locked: the ceiling must still be the one the signed copy printed.
       const ceiling = await this.handoffs.ceiling(tx, contract.projectId, contract.handoffId);
-      const costVnd = proposedVnd ?? ceiling;
-      // Signing at the ceiling needs one: an unfunded or fully committed budget leaves nothing to sign for.
-      if (costVnd <= 0) {
-        throw new ConflictException({
-          message: 'The project has no production budget left to sign this contract for; contact AI Cinema',
-          details: { reason: 'NO_BUDGET_LEFT' },
-        });
-      }
+      assertSameCeiling(drawnCeiling, ceiling);
       await tx.contract.update({
         where: { id: contractId },
         data: {
@@ -116,16 +118,17 @@ export class StudioContractService {
     assertContractStatus(round, ContractStatus.ADMIN_COUNTERED, 'sign');
     await this.signatures.assertCounterpartSigned(this.prisma, contractId, ContractDocumentSide.STUDIO);
     const prepared = await this.prepare(round, file);
-    return this.signing(prepared, async (tx, mailIds) => {
+    // Drawn while the round is still open, so the FINAL copy prints the same ceiling as the Admin's copy.
+    const draw = () => this.signatures.render(contractId, prepared, actor.userId, true);
+    return this.signing(prepared, draw, async (tx) => {
       const contract = await lockedContract(tx, contractId, actor.studioId);
       assertContractStatus(contract, ContractStatus.ADMIN_COUNTERED, 'sign');
-      // Rendered while the round is still open, so the FINAL copy prints the same ceiling as the Admin's copy.
       await this.signatures.attach(tx, contractId, prepared, actor.userId, true);
       await tx.contract.update({
         where: { id: contractId },
         data: { status: ContractStatus.SIGNED, studioSignedAt: prepared.signedAt },
       });
-      return this.completion.complete(tx, contractId, null, mailIds);
+      return this.completion.complete(tx, contractId, null);
     });
   }
 
@@ -140,12 +143,23 @@ export class StudioContractService {
     assertContractStatus(round, ContractStatus.ADMIN_COUNTERED, 'answer with another price');
     assertNewCost(round, costVnd);
     const prepared = await this.prepare(round, file);
-    return this.signing(prepared, async (tx) => {
+    const next = nextRoundStamp(round);
+    const drawnCeiling = await this.handoffs.ceiling(this.prisma, round.projectId, round.handoffId);
+    const draw = () =>
+      this.signatures.render(contractId, prepared, actor.userId, false, {
+        ...next,
+        costVnd: BigInt(costVnd),
+        ceilingVnd: BigInt(drawnCeiling),
+      });
+    return this.signing(prepared, draw, async (tx) => {
       const contract = await lockedContract(tx, contractId, actor.studioId);
       assertContractStatus(contract, ContractStatus.ADMIN_COUNTERED, 'answer with another price');
       assertNewCost(contract, costVnd);
       const ceiling = await this.handoffs.ceiling(tx, contract.projectId, contract.handoffId);
+      assertSameCeiling(drawnCeiling, ceiling);
       const opened = await openNextRound(tx, contract, {
+        id: next.id,
+        createdAt: next.createdAt,
         costVnd: BigInt(costVnd),
         ceilingVnd: BigInt(ceiling),
         proposedBy: ContractProposedBy.STUDIO,
@@ -153,16 +167,16 @@ export class StudioContractService {
         studioSignedAt: prepared.signedAt,
       });
       await this.signatures.attach(tx, opened.id, prepared, actor.userId, false);
-      const next = await reloadContract(tx, opened.id);
-      await recordContractEvent(this.auditLog, tx, next, CONTENT_EVENT.CONTRACT_COUNTERED, null, { costVnd });
+      const countered = await reloadContract(tx, opened.id);
+      await recordContractEvent(this.auditLog, tx, countered, CONTENT_EVENT.CONTRACT_COUNTERED, null, { costVnd });
       await tellContractUpdate(
         this.notifications,
         tx,
-        next,
-        `Hãng phim "${next.studio.name}" đề xuất giá khác ${vnd(costVnd)} và đã ký hợp đồng, chờ bạn ký hoặc đề xuất giá khác.`,
+        countered,
+        `Hãng phim "${countered.studio.name}" đề xuất giá khác ${vnd(costVnd)} và đã ký hợp đồng, chờ bạn ký hoặc đề xuất giá khác.`,
         `Bạn đã đề xuất giá ${vnd(costVnd)} và ký hợp đồng, chờ AI Cinema ký xác nhận.`,
       );
-      return next;
+      return countered;
     });
   }
 
@@ -184,16 +198,24 @@ export class StudioContractService {
 
   private async signing<T>(
     prepared: PreparedSignature,
-    work: (tx: PrismaTx, mailIds: (string | null)[]) => Promise<T>,
+    draw: () => Promise<void>,
+    work: (tx: PrismaTx) => Promise<T>,
   ): Promise<T> {
-    const mailIds: (string | null)[] = [];
     try {
-      const result = await this.prisma.$transaction((tx) => work(tx, mailIds));
-      await this.mails.dispatch(...mailIds);
-      return result;
+      await draw();
+      return await this.prisma.$transaction((tx) => work(tx));
     } catch (error) {
       await this.signatures.discard(prepared);
       throw error;
     }
   }
+}
+
+/** Signing at the ceiling needs one: an unfunded or fully committed budget leaves nothing to sign for. */
+function assertBudgetLeft(costVnd: number): void {
+  if (costVnd > 0) return;
+  throw new ConflictException({
+    message: 'The project has no production budget left to sign this contract for; contact AI Cinema',
+    details: { reason: 'NO_BUDGET_LEFT' },
+  });
 }

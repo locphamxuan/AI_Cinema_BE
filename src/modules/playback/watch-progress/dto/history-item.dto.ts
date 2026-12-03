@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import type { MovieProjectType } from '@prisma/client';
 
 /** One row of the member's watch history, newest first. */
 export class HistoryItemDto {
@@ -8,8 +9,20 @@ export class HistoryItemDto {
   @ApiProperty({ example: 'Tập 5: Thành phố Neon' })
   episodeTitle: string;
 
-  @ApiProperty({ example: 5 })
+  @ApiProperty({ example: 5, description: 'Runs across the whole film.' })
   episodeNumber: number;
+
+  @ApiProperty({ example: 3 })
+  seasonNumber: number;
+
+  @ApiProperty({
+    example: 3,
+    description: 'Number within its season: what a viewer of a film of several seasons reads.',
+  })
+  numberInSeason: number;
+
+  @ApiProperty({ enum: ['FEATURE_FILM', 'EPISODIC_SERIES', 'MULTI_SEASON'], nullable: true })
+  projectType: MovieProjectType | null;
 
   @ApiProperty({ example: null, nullable: true })
   thumbnailUrl: string | null;

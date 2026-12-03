@@ -1,12 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import { CycleStatus, SubscriptionEndReason, SubscriptionStatus } from '@prisma/client';
+import { CycleStatus, SubscriptionStatus } from '@prisma/client';
 import { PrismaService } from 'src/infrastructure/prisma/prisma.service';
 import { businessDate } from 'src/common/time/business-day';
 import type { ReportRange } from './report-range';
 
 const DAY_MS = 86_400_000;
 
-/** Reads the billing history, so revenue and churn are two views of the same cycles. */
+/** Reads the billing history: the plan revenue the Admin overview shows (the churn page went 03/12/2026). */
 @Injectable()
 export class BillingReportService {
   constructor(private readonly prisma: PrismaService) {}
@@ -74,50 +74,6 @@ export class BillingReportService {
       byDay.set(date, row);
     }
     return [...byDay.values()];
-  }
-
-  /**
-   * Churn over a range: how many plans started, renewed, were cancelled, were left to expire, or
-   * never renewed. A member whose renewal failed is counted as churn only once the plan really ends.
-   */
-  async churn(range: ReportRange) {
-    const inRange = { gte: range.from, lte: range.to };
-    const [started, renewed, cancelledByMember, cancelledByAdmin, expiredForPayment, expiredUnused, failed] =
-      await Promise.all([
-        this.prisma.subscription.count({ where: { startedAt: inRange } }),
-        this.prisma.subscriptionCycle.count({
-          where: { status: CycleStatus.PAID, cycleNumber: { gt: 1 }, attemptedAt: inRange },
-        }),
-        this.prisma.subscription.count({
-          where: { endedAt: inRange, endReason: SubscriptionEndReason.CANCELLED_BY_MEMBER },
-        }),
-        this.prisma.subscription.count({
-          where: { endedAt: inRange, endReason: SubscriptionEndReason.CANCELLED_BY_ADMIN },
-        }),
-        this.prisma.subscription.count({
-          where: { endedAt: inRange, endReason: SubscriptionEndReason.PAYMENT_FAILED },
-        }),
-        this.prisma.subscription.count({
-          where: { endedAt: inRange, endReason: SubscriptionEndReason.NOT_RENEWED },
-        }),
-        this.prisma.subscriptionCycle.count({ where: { status: CycleStatus.FAILED, attemptedAt: inRange } }),
-      ]);
-    const ended = cancelledByMember + cancelledByAdmin + expiredForPayment + expiredUnused;
-    const running = await this.prisma.subscription.count({ where: { status: SubscriptionStatus.ACTIVE } });
-    return {
-      from: range.from,
-      to: range.to,
-      started,
-      renewed,
-      ended,
-      cancelledByMember,
-      cancelledByAdmin,
-      expiredForPayment,
-      expiredUnused,
-      failedRenewals: failed,
-      running,
-      churnRate: started ? Number((ended / started).toFixed(4)) : 0,
-    };
   }
 
   /** The member count and the Coin revenue of the last `days` days, for the dashboard cards. */

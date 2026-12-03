@@ -3,7 +3,6 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { PERMISSION } from 'src/common/auth/permissions';
 import { RequirePermission } from 'src/common/decorators/require-permission.decorator';
 import { BillingReportService } from './billing-report.service';
-import { ChurnQueryDto } from 'src/modules/episode-access/billing-reports/dto/churn.query.dto';
 import { RevenueQueryDto } from 'src/modules/episode-access/billing-reports/dto/revenue.query.dto';
 import { reportRangeOf } from './report-range';
 
@@ -25,12 +24,5 @@ export class BillingReportController {
     ]);
 
     return { ...totals, byDay };
-  }
-
-  @Get('churn')
-  @RequirePermission(PERMISSION.ANALYTICS_CHURN_READ)
-  @ApiOperation({ summary: 'Cancellations, non-renewals and expiries per range' })
-  churn(@Query() query: ChurnQueryDto) {
-    return this.reports.churn(reportRangeOf(query.from, query.to));
   }
 }

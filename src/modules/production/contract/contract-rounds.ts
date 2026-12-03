@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { ContractStatus, ProjectStatus, type Prisma } from '@prisma/client';
 import type { PrismaTx } from 'src/infrastructure/prisma/prisma.service';
@@ -86,7 +87,15 @@ export async function openNextRound(
   contract: Detailed,
   data: Pick<
     Prisma.ContractUncheckedCreateInput,
-    'costVnd' | 'ceilingVnd' | 'proposedBy' | 'status' | 'adminSignedAt' | 'adminSignedById' | 'studioSignedAt'
+    | 'id'
+    | 'createdAt'
+    | 'costVnd'
+    | 'ceilingVnd'
+    | 'proposedBy'
+    | 'status'
+    | 'adminSignedAt'
+    | 'adminSignedById'
+    | 'studioSignedAt'
   >,
 ): Promise<Detailed> {
   await tx.contract.update({ where: { id: contract.id }, data: { status: ContractStatus.SUPERSEDED } });
@@ -103,5 +112,22 @@ export async function openNextRound(
       ...data,
     },
     include: CONTRACT_DETAIL,
+  });
+}
+
+/**
+ * The next round a counter-offer opens, fixed before the signing transaction so its signed copy can be drawn first
+ * and carries the same contract number as the row the transaction creates.
+ */
+export function nextRoundStamp(contract: Pick<Detailed, 'round'>): { id: string; round: number; createdAt: Date } {
+  return { id: randomUUID(), round: contract.round + 1, createdAt: new Date() };
+}
+
+/** The copy drawn before the transaction printed this ceiling: refuse if the budget moved in between. */
+export function assertSameCeiling(drawnVnd: number, nowVnd: number): void {
+  if (drawnVnd === nowVnd) return;
+  throw new ConflictException({
+    message: 'The project budget changed while signing; sign again',
+    details: { reason: 'CONTRACT_CHANGED' },
   });
 }

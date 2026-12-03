@@ -1,3 +1,4 @@
+import os from 'node:os';
 import { spawn } from 'node:child_process';
 import { mkdir } from 'node:fs/promises';
 import * as path from 'node:path';
@@ -107,17 +108,23 @@ export function hlsArguments(inputPath: string, probed: ProbedFile): string[] {
     ...['-map', `[o${i}]`, `-c:v:${i}`, 'libx264', `-b:v:${i}`, rungs[i].bitrate],
     ...[`-preset:v:${i}`, 'veryfast', `-pix_fmt:v:${i}`, 'yuv420p', `-sc_threshold:v:${i}`, '0'],
     ...[`-force_key_frames:v:${i}`, `expr:gte(t,n_forced*${SEGMENT_SECONDS})`],
+    // libx264 carries the source's closed captions over by default: the app's WebVTT tracks are the only subtitles.
+    ...[`-a53cc:v:${i}`, '0'],
   ];
 
   return [
     '-y',
     ...['-i', inputPath],
     ...(encoded.length ? ['-filter_complex', [split, ...scaled].join(';')] : []),
-    ...(copied ? ['-map', '0:v:0', '-c:v:0', 'copy'] : []),
+    // A copied picture keeps its SEI units, closed captions among them: drop them (NAL type 6), the picture stays.
+    ...(copied ? ['-map', '0:v:0', '-c:v:0', 'copy', '-bsf:v:0', 'filter_units=remove_types=6'] : []),
     ...encoded.flatMap(encode),
     ...(audio ? rungs.flatMap(() => ['-map', '0:a:0']) : []),
     ...(audio && probed.audioCodec === 'aac' ? ['-c:a', 'copy'] : []),
     ...(audio && probed.audioCodec !== 'aac' ? ['-c:a', 'aac', '-b:a', '128k', '-ac', '2'] : []),
+    // Muxed subtitles become WebVTT files of their own (subtitleArguments); none rides along in the HLS output.
+    '-sn',
+    '-dn',
     ...['-f', 'hls', '-hls_time', String(SEGMENT_SECONDS), '-hls_playlist_type', 'vod'],
     ...['-hls_segment_filename', '%v/seg_%03d.ts', '-master_pl_name', 'master.m3u8'],
     ...['-var_stream_map', rungs.map((r, i) => `v:${i},${audio ? `a:${i},` : ''}name:${r.name}`).join(' ')],
@@ -186,9 +193,21 @@ export function parseFfprobe(json: string): ProbedFile {
   };
 }
 
+/** Nice 10 on Linux, "below normal" on Windows; a platform that refuses keeps the default priority. */
+function lowerPriority(pid: number | undefined): void {
+  if (pid === undefined) return;
+  try {
+    os.setPriority(pid, 10);
+  } catch {
+    // Not permitted here: ffmpeg runs at the normal priority.
+  }
+}
+
 function run(binary: string, args: string[], options: { cwd?: string; timeoutMs: number }): Promise<string> {
   return new Promise((resolve, reject) => {
     const child = spawn(binary, args, { cwd: options.cwd, stdio: ['ignore', 'pipe', 'pipe'] });
+    // Encoding runs at a lower priority, so the API (signing a contract, playback) stays responsive meanwhile.
+    lowerPriority(child.pid);
     let stdout = '';
     let stderr = '';
     child.stdout.on('data', (chunk: Buffer) => (stdout += chunk.toString()));

@@ -4,9 +4,8 @@ import { AuditLogService } from 'src/modules/platform/audit-log/audit-log.servic
 import { CONTENT_EVENT } from 'src/modules/platform/audit-log/content-events';
 import { NotificationService } from 'src/modules/platform/notification/notification.service';
 import { NOTIFICATION_TYPE } from 'src/modules/platform/notification/notification-types';
-import { StudioMailService } from 'src/modules/production/studio/studio-mail.service';
 import { ContractHandoffService } from './contract-handoff.service';
-import { queueContractMail, recordContractEvent, tellContractUpdate } from './contract-notice';
+import { recordContractEvent, tellContractUpdate } from './contract-notice';
 import { reloadContract, type Detailed } from './contract-rounds';
 
 export const vnd = (amount: number | bigint) => `${new Intl.NumberFormat('vi-VN').format(amount)} VND`;
@@ -22,15 +21,9 @@ export class ContractCompletionService {
     private readonly handoffs: ContractHandoffService,
     private readonly notifications: NotificationService,
     private readonly auditLog: AuditLogService,
-    private readonly mails: StudioMailService,
   ) {}
 
-  async complete(
-    tx: PrismaTx,
-    contractId: string,
-    actorId: string | null,
-    mailIds: (string | null)[],
-  ): Promise<Detailed> {
+  async complete(tx: PrismaTx, contractId: string, actorId: string | null): Promise<Detailed> {
     const signed = await reloadContract(tx, contractId);
     await this.handoffs.open(tx, signed);
     await recordContractEvent(this.auditLog, tx, signed, CONTENT_EVENT.CONTRACT_SIGNED, actorId, {
@@ -55,21 +48,6 @@ export class ContractCompletionService {
         payload: { projectId: signed.projectId, contractId: signed.id },
       },
       tx,
-    );
-    mailIds.push(
-      await queueContractMail(
-        this.mails,
-        tx,
-        signed,
-        signed.adminSignedById ?? signed.createdById,
-        `Hợp đồng phim "${title}" đã hoàn tất`,
-        `/projects/${signed.projectId}`,
-        [
-          `Hợp đồng phim "${title}" đã đủ chữ ký hai bên, chi phí sản xuất ${vnd(signed.costVnd!)}.`,
-          'Bản PDF hợp đồng mang đủ hai chữ ký (cùng mẫu với bản chưa ký) đã sẵn sàng để tải về trên Cổng hãng phim.',
-          'Hãng phim có thể bắt đầu sản xuất. Kịch bản Final và hạn giao từng tập nằm trên Cổng hãng phim.',
-        ],
-      ),
     );
     return reloadContract(tx, contractId);
   }

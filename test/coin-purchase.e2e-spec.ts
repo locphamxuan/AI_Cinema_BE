@@ -5,7 +5,7 @@ import type { App } from 'supertest/types';
 import type { ApiErrorBody } from 'src/common/http/api-exception.filter';
 import { PrismaService } from 'src/infrastructure/prisma/prisma.service';
 import { Actor, bootApp, type Row, signIn } from './support/api';
-import { compliantEpisode, priceEpisode, release } from './support/media';
+import { readyEpisode, release } from './support/media';
 import { fundWallet } from './support/members';
 import { episodesOf, projectInProduction, type ProjectDetail } from './support/projects';
 
@@ -111,8 +111,9 @@ describe('Coin purchases and the monthly plan (e2e)', () => {
     });
     // Two paid episodes and a third the Admin frees for Members (BR-03).
     for (let i = 0; i < 3; i += 1) {
-      await compliantEpisode(reviewer, creator, episodeId(i));
-      await priceEpisode(reviewer, episodeId(i), PRICE, i === 2 ? { isFreeForMember: true } : undefined);
+      await readyEpisode(reviewer, creator, episodeId(i), PRICE, i === 2 ? { isFreeForMember: true } : undefined);
+    }
+    for (let i = 0; i < 3; i += 1) {
       await release(reviewer, `/episodes/${episodeId(i)}/publications`, {});
     }
     const plan = await admin.post(

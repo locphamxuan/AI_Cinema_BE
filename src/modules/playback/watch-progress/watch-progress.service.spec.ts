@@ -1,5 +1,5 @@
 import { paginate, type PaginateQuery } from '@nestarc/pagination';
-import { EpisodeStatus, Prisma } from '@prisma/client';
+import { EpisodeStatus, Prisma, MovieProjectType } from '@prisma/client';
 import type { PrismaService } from 'src/infrastructure/prisma/prisma.service';
 import { REMOVED_NOTICE, REVISION_NOTICE } from 'src/modules/catalog/episode-visibility';
 import { historyItem, WatchProgressService } from './watch-progress.service';
@@ -123,7 +123,7 @@ describe('WatchProgressService', () => {
   });
 
   describe('history query (P3-5)', () => {
-    it('selects only the columns the page reads', async () => {
+    it('selects only the columns the page reads, and leaves out episodes removed from the platform', async () => {
       paginateMock.mockResolvedValueOnce({ data: [] } as never);
 
       await service.history('u-1', {} as PaginateQuery);
@@ -132,7 +132,10 @@ describe('WatchProgressService', () => {
         {},
         prisma.watchProgress,
         expect.objectContaining({
-          where: { userId: 'u-1' },
+          where: {
+            userId: 'u-1',
+            episode: { OR: [{ status: EpisodeStatus.PUBLISHED }, { revisionStartedAt: { not: null } }] },
+          },
           select: ['id', 'positionSeconds', 'durationSeconds', 'completed', 'lastWatchedAt'],
           relations: {
             episode: {
@@ -140,11 +143,12 @@ describe('WatchProgressService', () => {
                 id: true,
                 title: true,
                 episodeNumber: true,
+                season: { select: { seasonNumber: true, episodes: { select: { episodeNumber: true } } } },
                 thumbnailUrl: true,
                 movieId: true,
                 status: true,
                 revisionStartedAt: true,
-                movie: { select: { title: true, posterUrl: true } },
+                movie: { select: { title: true, posterUrl: true, project: { select: { projectType: true } } } },
               },
             },
           },
@@ -162,13 +166,23 @@ describe('WatchProgressService', () => {
       episode: {
         id: 'ep-1',
         title: 'Tập 1',
-        episodeNumber: 1,
+        episodeNumber: 5,
+        season: { seasonNumber: 3, episodes: [{ episodeNumber: 4 }, { episodeNumber: 5 }] },
         thumbnailUrl: null,
         movieId: 'm-1',
         status: overrides.status ?? EpisodeStatus.PUBLISHED,
         revisionStartedAt: overrides.revisionStartedAt ?? null,
-        movie: { title: 'Phim', posterUrl: null },
+        movie: { title: 'Phim', posterUrl: null, project: { projectType: MovieProjectType.MULTI_SEASON } },
       },
+    });
+
+    it('names the season and the number within it, as the viewer counts', () => {
+      expect(historyItem(row())).toMatchObject({
+        episodeNumber: 5,
+        seasonNumber: 3,
+        numberInSeason: 2,
+        projectType: MovieProjectType.MULTI_SEASON,
+      });
     });
 
     it('leaves a published episode openable', () => {
