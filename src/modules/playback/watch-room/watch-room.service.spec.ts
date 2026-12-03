@@ -16,7 +16,7 @@ describe('WatchRoomService', () => {
       findMany: jest.fn(),
       updateMany: jest.fn(),
     },
-    roomParticipant: { create: jest.fn(), update: jest.fn(), updateMany: jest.fn() },
+    roomParticipant: { create: jest.fn(), update: jest.fn(), updateMany: jest.fn(), upsert: jest.fn() },
     $transaction: jest.fn(),
   };
   prisma.$transaction.mockImplementation((work: unknown) =>
@@ -76,6 +76,11 @@ describe('WatchRoomService', () => {
     prisma.roomParticipant.create.mockResolvedValue({});
     const res = await newService().join('u2', 'r1');
     expect(guard.assertMayJoin).toHaveBeenCalledWith('u2', 'ep-1', expect.objectContaining({ id: 'r1' }), undefined);
+    expect(prisma.roomParticipant.upsert).toHaveBeenCalledWith({
+      where: { roomId_userId: { roomId: 'r1', userId: 'u2' } },
+      create: { roomId: 'r1', userId: 'u2', role: 'PARTICIPANT' },
+      update: { leftAt: null },
+    });
     expect(res.participantCount).toBe(2);
     expect(res.serverTimestamp).toEqual(expect.any(Number));
   });
@@ -84,7 +89,18 @@ describe('WatchRoomService', () => {
     prisma.watchRoom.findUnique.mockResolvedValue(room());
     guard.assertMayJoin.mockRejectedValue(new ForbiddenException({ details: { reason: 'ENTITLEMENT_REQUIRED' } }));
     await expect(newService().join('u2', 'r1')).rejects.toThrow(ForbiddenException);
-    expect(prisma.roomParticipant.create).not.toHaveBeenCalled();
+    expect(prisma.roomParticipant.upsert).not.toHaveBeenCalled();
+  });
+
+  it('lets a member already seated join again over the socket without the door checks', async () => {
+    // The app joins over HTTP and over the socket at once; by the second join the member's own stream may be playing.
+    prisma.watchRoom.findUnique.mockResolvedValue(
+      room({ status: WatchRoomStatus.PLAYING, participants: [host, member] }),
+    );
+    guard.assertMayJoin.mockRejectedValue(new ConflictException({ details: { reason: 'DEVICE_LIMIT_EXCEEDED' } }));
+    const res = await newService().join('u2', 'r1');
+    expect(guard.assertMayJoin).not.toHaveBeenCalled();
+    expect(res.participantCount).toBe(2);
   });
 
   it('refuses to join a closed room', async () => {
