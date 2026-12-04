@@ -11,6 +11,9 @@ export function applyGuardrails(
   guardrails: GuardrailsService,
   promptBuilder: PromptBuilderService,
 ): AgentOutput {
+  if (guardrails.asksAboutAnotherAccount(turn.message)) {
+    return { reply: OTHER_ACCOUNT_REPLY, resolution: 'ANSWERED', confidence: 1, quickReplies: [] };
+  }
   const verdict = guardrails.check(output.reply, output.confidence);
   if (verdict.action === 'proceed') return output;
 
@@ -48,6 +51,11 @@ export function applyGuardrails(
     quickReplies: [],
   };
 }
+
+/** 04/12/2026: the AI never reads, confirms or looks up another account, even for a relative of its owner. */
+export const OTHER_ACCOUNT_REPLY =
+  'Vì bảo mật, mình chỉ hỗ trợ thông tin của chính tài khoản bạn đang đăng nhập. Mình không thể tra cứu hay cung cấp ' +
+  'thông tin của tài khoản khác. Chủ tài khoản đó cần tự đăng nhập AI Cinema và hỏi Trợ lý AI.';
 
 /** What the assistant says when a question is outside AI Cinema (audit 2026-11-12). */
 export const OUT_OF_SCOPE_REPLY =
