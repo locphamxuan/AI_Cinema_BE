@@ -126,11 +126,10 @@ describe('Movie projects (e2e)', () => {
     const admin = await reviewer.signInAs('admin@aicinema.com');
     // A plain edit never changes the studio (creation, Final Script or studio change do); only the Admin manages the catalog.
     await reviewer.patch(`/projects/${projectId}`, { studioId: studio.id }, 403);
-    await reviewer.patch(`/studios/${studio.id}`, { isActive: false }, 403);
-    await admin.patch(`/studios/${studio.id}`, { isActive: false });
-    const inactive = await admin.get<{ isActive: boolean }>(`/studios/${studio.id}`);
-    expect(inactive.isActive).toBe(false);
-    await admin.patch(`/studios/${studio.id}`, { isActive: true });
+    await reviewer.patch(`/studios/${studio.id}`, { note: 'Đối tác' }, 403);
+    // 04/12/2026: the Admin no longer deactivates a studio; an unknown isActive field is refused.
+    await admin.patch(`/studios/${studio.id}`, { isActive: false }, 400);
+    expect((await admin.get<{ isActive: boolean }>(`/studios/${studio.id}`)).isActive).toBe(true);
   });
 
   it('keeps a project private to its Content Manager', async () => {
