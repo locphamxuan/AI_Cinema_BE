@@ -10,6 +10,7 @@ import { MovieProjectService } from './movie-project.service';
 import { ProjectLifecycleService } from './project-lifecycle.service';
 import { ProjectPipelineService } from './project-pipeline.service';
 import { ProjectStructureController } from './structure/project-structure.controller';
+import { EpisodeRemovalService } from './structure/episode-removal.service';
 import { ProjectStructureService } from './structure/project-structure.service';
 
 @Module({
@@ -20,6 +21,7 @@ import { ProjectStructureService } from './structure/project-structure.service';
     ProjectLifecycleService,
     ProjectPipelineService,
     ProjectStructureService,
+    EpisodeRemovalService,
     ArtworkService,
     IdeaFileService,
   ],
