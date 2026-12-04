@@ -36,7 +36,6 @@ import { MemberContextService } from './staff/member-context.service';
 import { StaffSupportController } from './staff/staff-support.controller';
 import { StaffAiAssistService } from './staff/staff-ai-assist.service';
 import { StaffSupportService } from './staff/staff-support.service';
-import { SupportStatsService } from './staff/support-stats.service';
 import { SupportAutoCloseSweep } from './support-auto-close.sweep';
 import { AiAnswerLogService } from './ai-console/ai-answer-log.service';
 import { AiConsoleController } from './ai-console/ai-console.controller';
@@ -118,7 +117,6 @@ import { AiPlaygroundService } from './ai-console/ai-playground.service';
     // Staff side
     StaffSupportService,
     StaffAiAssistService,
-    SupportStatsService,
     MemberContextService,
     SupportRecipientsService,
     // Knowledge / RAG

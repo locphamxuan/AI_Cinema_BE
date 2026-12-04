@@ -46,14 +46,6 @@ export class StaffSupportController {
     return this.staff.list(query);
   }
 
-  // Declared before ':id' routes; this is a literal sibling of 'conversations'.
-  @Get('stats')
-  @RequirePermission(PERMISSION.SUPPORT_CASE_READ)
-  @ApiOperation({ summary: 'Queue depth, waiting time, today’s escalations and the AI resolution rate' })
-  stats() {
-    return this.staff.stats();
-  }
-
   @Get('conversations/:id')
   @RequirePermission(PERMISSION.SUPPORT_CASE_READ)
   @ApiOperation({ summary: 'One case with its transcript, internal notes included' })

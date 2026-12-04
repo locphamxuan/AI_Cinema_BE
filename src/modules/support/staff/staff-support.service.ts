@@ -19,7 +19,6 @@ import { ResolutionService } from '../chat/resolution.service';
 import type { SupportStaffCaseView } from '../shared/support-view';
 import { messageView } from '../shared/support-presenter';
 import { CASE_RELATIONS, staffCaseView, type CaseRow } from './support-case-view';
-import { SupportStatsService } from './support-stats.service';
 import { MemberContextService, type MemberContextSection } from './member-context.service';
 import { SupportRecipientsService } from './support-recipients.service';
 
@@ -44,7 +43,6 @@ export class StaffSupportService {
     private readonly memberContext: MemberContextService,
     private readonly audit: AuditLogService,
     private readonly notifications: NotificationService,
-    private readonly supportStats: SupportStatsService,
   ) {}
 
   async list(query: PaginateQuery) {
@@ -263,11 +261,6 @@ export class StaffSupportService {
     assertNotOthersCase(conversation, user);
     await this.resolution.staffResolve(id, user.id, note ?? undefined);
     return staffCaseView(await this.caseById(id));
-  }
-
-  /** Plan A8.4 dashboard; the counts are of the whole platform, not one operator. */
-  stats() {
-    return this.supportStats.stats();
   }
 
   getMemberContext(id: string, user: AuthenticatedUser, section?: MemberContextSection) {
