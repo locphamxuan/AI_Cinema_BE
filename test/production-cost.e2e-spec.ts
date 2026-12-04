@@ -39,25 +39,19 @@ describe('Production cost in VND (e2e)', () => {
     });
   });
 
-  it('lets only the Content Manager set the budget once and correct it, never below what is committed', async () => {
+  it('locks the budget once the contract is signed (04/12/2026): no new budget nor correction', async () => {
     const entries = `/projects/${project.id}/costs/entries`;
-    await reviewer.post(entries, { entryType: 'BUDGET', amountVnd: 1000 }, 409);
+    const before = await ledger();
     await reviewer.post(entries, { entryType: 'ADDITIONAL', amountVnd: 1000, reason: 'x' }, 400);
-    await reviewer.post(entries, { entryType: 'CORRECTION', amountVnd: -1000 }, 400);
-    await reviewer.post(entries, { entryType: 'CORRECTION', amountVnd: -70_000_000, reason: 'Cắt giảm' }, 400);
     await admin.post(entries, { entryType: 'CORRECTION', amountVnd: 1000, reason: 'x' }, 403);
     await otherReviewer.post(entries, { entryType: 'CORRECTION', amountVnd: 1000, reason: 'x' }, 404);
-
-    const corrected = await reviewer.post<Ledger>(entries, {
-      entryType: 'CORRECTION',
-      amountVnd: -10_000_000,
-      reason: 'Bỏ một tập khỏi kế hoạch.',
-    });
-    expect(corrected).toMatchObject({ budgetVnd: 90_000_000, remainingVnd: 50_000_000 });
+    await reviewer.post(entries, { entryType: 'BUDGET', amountVnd: 1000 }, 409);
+    await reviewer.post(entries, { entryType: 'CORRECTION', amountVnd: -10_000_000, reason: 'Bỏ một tập.' }, 409);
+    expect(await ledger()).toMatchObject({ budgetVnd: before.budgetVnd, remainingVnd: before.remainingVnd });
   });
 
-  it('records the cost events on the project timeline', async () => {
+  it('records the budget event on the project timeline', async () => {
     const events = await reviewer.get<{ action: string }[]>(`/projects/${project.id}/events`);
-    expect(events.map((e) => e.action)).toEqual(expect.arrayContaining(['COST_BUDGET_SET', 'COST_CORRECTED']));
+    expect(events.map((e) => e.action)).toEqual(expect.arrayContaining(['COST_BUDGET_SET']));
   });
 });
