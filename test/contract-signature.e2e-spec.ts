@@ -57,20 +57,17 @@ describe('Contract signing by signature image (e2e)', () => {
 
   const rounds = () => manager.get<Contract[]>(`/projects/${project.id}/contracts`);
 
-  it('refuses anything that is not a signature image, and stores nothing for it', async () => {
+  it('refuses to sign without a profile signature image, and a profile image that is not one', async () => {
+    await studio.post(`/studio-portal/contracts/${contractId}/propose`, { costVnd: HANDOFF_FEE_VND }, 400);
     await studio.upload(
-      `/studio-portal/contracts/${contractId}/propose`,
-      { field: 'file', name: 'hop-dong.pdf', content: Buffer.from('%PDF-1.7 ban ky') },
-      { costVnd: String(HANDOFF_FEE_VND) },
+      '/me/signature',
+      { field: 'file', name: 'hop-dong.pdf', content: Buffer.from('%PDF-1.7') },
+      {},
       400,
     );
     // A real PNG under a name that claims another type is refused the same way.
-    await studio.upload(
-      `/studio-portal/contracts/${contractId}/propose`,
-      { field: 'file', name: 'chu-ky.jpg', content: SIGNATURE_PNG },
-      { costVnd: String(HANDOFF_FEE_VND) },
-      400,
-    );
+    await studio.upload('/me/signature', { field: 'file', name: 'chu-ky.jpg', content: SIGNATURE_PNG }, {}, 400);
+    await expect(studio.get('/me/signature')).resolves.toMatchObject({ hasSignature: false });
     const [template] = await rounds();
     expect(template).toMatchObject({ status: 'SENT', costVnd: null, documents: [] });
   });

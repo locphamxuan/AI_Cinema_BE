@@ -104,7 +104,6 @@ describe('ContractService', () => {
     notifications as unknown as NotificationService,
     auditLog as unknown as AuditLogService,
   );
-  const file = { buffer: Buffer.from('png'), originalname: 'chu-ky.png', size: 3 } as Express.Multer.File;
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -186,9 +185,9 @@ describe('ContractService', () => {
     db.contract.findUnique.mockResolvedValue(round);
     db.contract.findUniqueOrThrow.mockResolvedValue(round);
 
-    await service.sign('c1', ADMIN, file);
+    await service.sign('c1', ADMIN);
 
-    expect(signatures.prepare).toHaveBeenCalledWith('p1', ContractDocumentSide.ADMIN, file);
+    expect(signatures.prepare).toHaveBeenCalledWith('p1', ContractDocumentSide.ADMIN, ADMIN.id);
     expect(db.contract.update).toHaveBeenCalledWith({
       where: { id: 'c1' },
       data: { status: ContractStatus.SIGNED, adminSignedAt: SIGNED_AT, adminSignedById: 'admin' },
@@ -203,7 +202,7 @@ describe('ContractService', () => {
     db.contract.findUnique.mockResolvedValue(contract({ status: ContractStatus.STUDIO_SIGNED, costVnd: 1_000n }));
     db.contract.findUniqueOrThrow.mockResolvedValue(contract({ status: ContractStatus.SENT }));
 
-    await expect(service.sign('c1', ADMIN, file)).rejects.toThrow(ConflictException);
+    await expect(service.sign('c1', ADMIN)).rejects.toThrow(ConflictException);
 
     expect(signatures.discard).toHaveBeenCalledWith(prepared());
     expect(completion.complete).not.toHaveBeenCalled();
@@ -211,16 +210,16 @@ describe('ContractService', () => {
 
   it('refuses to countersign a round the studio has not signed, without storing anything', async () => {
     db.contract.findUnique.mockResolvedValue(contract());
-    await expect(service.sign('c1', ADMIN, file)).rejects.toThrow(ConflictException);
+    await expect(service.sign('c1', ADMIN)).rejects.toThrow(ConflictException);
     expect(signatures.prepare).not.toHaveBeenCalled();
   });
 
   it('404s a contract of a project the caller may not read', async () => {
     db.contract.findUnique.mockResolvedValue(null);
-    await expect(service.sign('c9', ADMIN, file)).rejects.toBeInstanceOf(NotFoundException);
+    await expect(service.sign('c9', ADMIN)).rejects.toBeInstanceOf(NotFoundException);
     db.contract.findUnique.mockResolvedValue(contract({ status: ContractStatus.STUDIO_SIGNED }));
     access.project.mockRejectedValue(new NotFoundException());
-    await expect(service.sign('c1', ADMIN, file)).rejects.toBeInstanceOf(NotFoundException);
+    await expect(service.sign('c1', ADMIN)).rejects.toBeInstanceOf(NotFoundException);
     expect(signatures.prepare).not.toHaveBeenCalled();
   });
 
@@ -232,7 +231,7 @@ describe('ContractService', () => {
     db.contract.create.mockResolvedValue(offer);
     signatures.prepare.mockResolvedValue(prepared());
 
-    const next = await service.counter('c1', 150_000_000, ADMIN, file);
+    const next = await service.counter('c1', 150_000_000, ADMIN);
 
     expect(db.contract.update).toHaveBeenCalledWith({
       where: { id: 'c1' },
@@ -247,7 +246,7 @@ describe('ContractService', () => {
 
   it('refuses a signed offer on a round that is already signed by both sides', async () => {
     db.contract.findUnique.mockResolvedValue(contract({ status: ContractStatus.SIGNED }));
-    await expect(service.counter('c1', 150_000_000, ADMIN, file)).rejects.toThrow(ConflictException);
+    await expect(service.counter('c1', 150_000_000, ADMIN)).rejects.toThrow(ConflictException);
     expect(signatures.prepare).not.toHaveBeenCalled();
   });
 
@@ -255,7 +254,7 @@ describe('ContractService', () => {
     db.contract.findUnique.mockResolvedValue(contract({ status: ContractStatus.STUDIO_SIGNED, costVnd: 1_000n }));
     db.studio.findUniqueOrThrow.mockResolvedValue({ ...STUDIO_PROFILE, taxCode: null, bankName: ' ' });
 
-    await expect(service.counter('c1', 150_000_000, ADMIN, file)).rejects.toMatchObject({
+    await expect(service.counter('c1', 150_000_000, ADMIN)).rejects.toMatchObject({
       response: { details: { reason: 'STUDIO_PROFILE_INCOMPLETE', missing: ['taxCode', 'bankName'] } },
     });
     expect(signatures.prepare).not.toHaveBeenCalled();
@@ -270,9 +269,9 @@ describe('ContractService', () => {
     db.contract.create.mockResolvedValue(contract({ id: 'c2', round: 2, status: ContractStatus.ADMIN_COUNTERED }));
     signatures.prepare.mockResolvedValue(prepared());
 
-    const next = await service.counter('c1', 160_000_000, ADMIN, file);
+    const next = await service.counter('c1', 160_000_000, ADMIN);
 
-    expect(signatures.prepare).toHaveBeenCalledWith('p1', ContractDocumentSide.ADMIN, file);
+    expect(signatures.prepare).toHaveBeenCalledWith('p1', ContractDocumentSide.ADMIN, ADMIN.id);
     expect(db.contract.update).toHaveBeenCalledWith({
       where: { id: 'c1' },
       data: { status: ContractStatus.SUPERSEDED },
@@ -293,7 +292,7 @@ describe('ContractService', () => {
     db.contract.create.mockResolvedValue(offer);
     handoffs.ceiling.mockResolvedValue(210_000_000);
 
-    await service.counter('c1', 160_000_000, ADMIN, file);
+    await service.counter('c1', 160_000_000, ADMIN);
 
     expect(handoffs.ceiling).toHaveBeenCalledWith(db, 'p1', null);
     expect(db.contract.create).toHaveBeenCalledWith(
@@ -304,7 +303,7 @@ describe('ContractService', () => {
   it('refuses a counter-offer at the price the studio already signed, storing nothing', async () => {
     db.contract.findUnique.mockResolvedValue(contract({ status: ContractStatus.STUDIO_SIGNED, costVnd: 150_000_000n }));
 
-    await expect(service.counter('c1', 150_000_000, ADMIN, file)).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.counter('c1', 150_000_000, ADMIN)).rejects.toBeInstanceOf(BadRequestException);
     expect(signatures.prepare).not.toHaveBeenCalled();
   });
 
@@ -312,7 +311,7 @@ describe('ContractService', () => {
     db.contract.findUnique.mockResolvedValue(contract({ status: ContractStatus.STUDIO_SIGNED, costVnd: 1_000n }));
     db.studio.findUniqueOrThrow.mockResolvedValue({ ...STUDIO_PROFILE, contactName: null });
 
-    await expect(service.sign('c1', ADMIN, file)).rejects.toMatchObject({
+    await expect(service.sign('c1', ADMIN)).rejects.toMatchObject({
       response: { details: { reason: 'STUDIO_PROFILE_INCOMPLETE', missing: ['contactName'] } },
     });
     expect(signatures.prepare).not.toHaveBeenCalled();
@@ -322,7 +321,7 @@ describe('ContractService', () => {
     db.contract.findUnique.mockResolvedValue(contract({ status: ContractStatus.STUDIO_SIGNED, costVnd: 1_000n }));
     signatures.assertCounterpartSigned.mockRejectedValueOnce(new ConflictException('missing'));
 
-    await expect(service.sign('c1', ADMIN, file)).rejects.toThrow('missing');
+    await expect(service.sign('c1', ADMIN)).rejects.toThrow('missing');
     expect(signatures.assertCounterpartSigned).toHaveBeenCalledWith(prisma, 'c1', ContractDocumentSide.ADMIN);
     expect(signatures.prepare).not.toHaveBeenCalled();
   });

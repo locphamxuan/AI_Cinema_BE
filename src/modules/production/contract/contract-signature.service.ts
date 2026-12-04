@@ -5,11 +5,12 @@ import { FILE_KINDS } from 'src/common/validation/uploaded-file';
 import { PrismaService, type PrismaTx } from 'src/infrastructure/prisma/prisma.service';
 import { ObjectStorage } from 'src/infrastructure/storage/object-storage';
 import { removeQuietly } from 'src/infrastructure/storage/remove-quietly';
-import { readSignatureImage, type SignatureImage } from './signature-image';
+import { MySignatureService } from './my-signature.service';
+import type { SignatureImage } from './signature-image';
 import type { ContractSide, SignatureStamp } from './template/contract-template-pdf';
 import { contractNo, ContractTemplateService, type RoundOverrides } from './template/contract-template.service';
 
-/** One party of a contract: ADMIN (Bên A) or STUDIO (Bên B); FINAL is the system's copy, never a signer. */
+/** One party of a contract: ADMIN = AI Cinema (Bên A, signed by the Content Manager) or STUDIO (Bên B); FINAL is the system's copy, never a signer. */
 export type SigningSide = typeof ContractDocumentSide.ADMIN | typeof ContractDocumentSide.STUDIO;
 
 /** A signature image validated and written to private storage, waiting for the signing transaction. */
@@ -60,11 +61,15 @@ export class ContractSignatureService {
     private readonly prisma: PrismaService,
     private readonly storage: ObjectStorage,
     private readonly templates: ContractTemplateService,
+    private readonly profileSignatures: MySignatureService,
   ) {}
 
-  /** Validates the uploaded image (400 otherwise) and stores it privately. */
-  async prepare(projectId: string, side: SigningSide, file: Express.Multer.File | undefined) {
-    const image = await readSignatureImage(file);
+  /**
+   * Takes the signer's signature image from its profile (400 when there is none) and stores a copy for this round,
+   * so changing the profile image later never changes a signed contract.
+   */
+  async prepare(projectId: string, side: SigningSide, signerId: string) {
+    const image = await this.profileSignatures.forSigning(signerId);
     const storageKey = `contracts/${projectId}/signature-${side.toLowerCase()}-${randomUUID()}.${image.extension}`;
     await this.storage.putBuffer(storageKey, image.buffer, image.mimeType, 'private');
     const prepared: PreparedSignature = {

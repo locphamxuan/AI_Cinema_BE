@@ -29,7 +29,7 @@ export interface StudioActor {
 
 /**
  * The studio side of the MF-1 negotiation: the studio signs the contract it was sent by uploading its signature
- * image (at the budget ceiling or a lower cost), then either signs the Admin's counter the same way — which
+ * image (at the budget ceiling or a lower cost), then either signs the Content Manager's counter the same way — which
  * completes the round and renders the FINAL copy with both signatures — or answers with another price and its
  * signature. Signing needs a complete legal profile (22/11/2026). A studio only ever reaches its own rounds.
  */
@@ -64,15 +64,10 @@ export class StudioContractService {
    * on it, the project budget; with one it proposes another price, higher or lower (owner, 2026-12-01). Either way the
    * Content Manager countersigns next, and a higher signed price raises the budget.
    */
-  async propose(
-    contractId: string,
-    proposedVnd: number | undefined,
-    actor: StudioActor,
-    file?: Express.Multer.File,
-  ): Promise<Detailed> {
+  async propose(contractId: string, proposedVnd: number | undefined, actor: StudioActor): Promise<Detailed> {
     const round = await this.own(contractId, actor.studioId);
     assertContractStatus(round, ContractStatus.SENT, 'sign');
-    const prepared = await this.prepare(round, file);
+    const prepared = await this.prepare(round, actor.userId);
     const drawnCeiling = await this.handoffs.ceiling(this.prisma, round.projectId, round.handoffId);
     const costVnd = proposedVnd ?? drawnCeiling;
     const draw = () => {
@@ -112,13 +107,13 @@ export class StudioContractService {
     });
   }
 
-  /** Studio: agrees with the Admin's countered cost and signs with its signature image, completing the contract. */
-  async studioSign(contractId: string, actor: StudioActor, file?: Express.Multer.File): Promise<Detailed> {
+  /** Studio: agrees with the Content Manager's countered cost and signs with its signature image, completing the contract. */
+  async studioSign(contractId: string, actor: StudioActor): Promise<Detailed> {
     const round = await this.own(contractId, actor.studioId);
     assertContractStatus(round, ContractStatus.ADMIN_COUNTERED, 'sign');
     await this.signatures.assertCounterpartSigned(this.prisma, contractId, ContractDocumentSide.STUDIO);
-    const prepared = await this.prepare(round, file);
-    // Drawn while the round is still open, so the FINAL copy prints the same ceiling as the Admin's copy.
+    const prepared = await this.prepare(round, actor.userId);
+    // Drawn while the round is still open, so the FINAL copy prints the same ceiling as AI Cinema's copy.
     const draw = () => this.signatures.render(contractId, prepared, actor.userId, true);
     return this.signing(prepared, draw, async (tx) => {
       const contract = await lockedContract(tx, contractId, actor.studioId);
@@ -132,17 +127,12 @@ export class StudioContractService {
     });
   }
 
-  /** Studio: disagrees with the Admin's countered cost, proposes another and signs it with its signature image. */
-  async studioCounter(
-    contractId: string,
-    costVnd: number,
-    actor: StudioActor,
-    file?: Express.Multer.File,
-  ): Promise<Detailed> {
+  /** Studio: disagrees with the Content Manager's countered cost, proposes another and signs it with its signature image. */
+  async studioCounter(contractId: string, costVnd: number, actor: StudioActor): Promise<Detailed> {
     const round = await this.own(contractId, actor.studioId);
     assertContractStatus(round, ContractStatus.ADMIN_COUNTERED, 'answer with another price');
     assertNewCost(round, costVnd);
-    const prepared = await this.prepare(round, file);
+    const prepared = await this.prepare(round, actor.userId);
     const next = nextRoundStamp(round);
     const drawnCeiling = await this.handoffs.ceiling(this.prisma, round.projectId, round.handoffId);
     const draw = () =>
@@ -190,10 +180,10 @@ export class StudioContractService {
     return contract;
   }
 
-  /** The studio signs only with a complete legal profile; the image is checked and stored before the transaction. */
-  private async prepare(contract: Detailed, file?: Express.Multer.File): Promise<PreparedSignature> {
+  /** The studio signs only with a complete legal profile; its profile signature is stored before the transaction. */
+  private async prepare(contract: Detailed, signerId: string): Promise<PreparedSignature> {
     await assertLegalProfileComplete(this.prisma, contract.studioId);
-    return this.signatures.prepare(contract.projectId, ContractDocumentSide.STUDIO, file);
+    return this.signatures.prepare(contract.projectId, ContractDocumentSide.STUDIO, signerId);
   }
 
   private async signing<T>(

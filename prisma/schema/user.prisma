@@ -24,6 +24,10 @@ model User {
   isActive        Boolean   @default(true) @map("is_active")
   /// Set on STUDIO accounts only: the studio the account speaks for.
   studioId        String?   @map("studio_id") @db.Uuid
+  /// 04/12/2026: the signature image (PNG/JPEG) an Admin, Content Manager or Studio account keeps in its profile.
+  /// Signing a contract draws this image into the signer's block; nobody uploads a signature when signing.
+  signatureStorageKey String?   @map("signature_storage_key") @db.VarChar(255)
+  signatureUpdatedAt  DateTime? @map("signature_updated_at") @db.Timestamptz(6)
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
 

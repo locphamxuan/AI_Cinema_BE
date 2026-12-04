@@ -16,27 +16,44 @@ export const LEGAL_PROFILE = {
   representativeTitle: 'Giám đốc',
 };
 
-/** Studio: signs the contract with its signature image at a cost. */
+/** Puts the signature image in the signer's profile once; every signing draws it from there (04/12/2026). */
+const withSignature = new WeakSet<Actor>();
+export async function ensureSignature(
+  actor: Actor,
+  content: Buffer = SIGNATURE_PNG,
+  name = 'chu-ky.png',
+): Promise<void> {
+  if (withSignature.has(actor)) return;
+  await actor.upload('/me/signature', file(content, name), {}, 200);
+  withSignature.add(actor);
+}
+
+/** Studio: signs the contract with its profile signature image at a cost. */
 export async function proposeCost(studio: Actor, contractId: string, costVnd: number, status = 200): Promise<Row> {
-  return studio.upload(`/studio-portal/contracts/${contractId}/propose`, file(), { costVnd: String(costVnd) }, status);
+  await ensureSignature(studio);
+  return studio.post(`/studio-portal/contracts/${contractId}/propose`, { costVnd }, status);
 }
 
-/** Admin: signs the round the studio signed with AI Cinema's signature image, completing it. */
+/** Content Manager: signs the round the studio signed with the profile signature image, completing it. */
 export async function adminSign(admin: Actor, contractId: string, status = 200): Promise<Row> {
-  return admin.upload(`/contracts/${contractId}/sign`, file(), {}, status);
+  await ensureSignature(admin);
+  return admin.post(`/contracts/${contractId}/sign`, {}, status);
 }
 
-/** Admin: signs the contract for another cost, opening a new round. */
+/** Content Manager: signs the contract for another cost, opening a new round. */
 export async function adminCounter(admin: Actor, contractId: string, costVnd: number, status = 200): Promise<Row> {
-  return admin.upload(`/contracts/${contractId}/counter`, file(), { costVnd: String(costVnd) }, status);
+  await ensureSignature(admin);
+  return admin.post(`/contracts/${contractId}/counter`, { costVnd }, status);
 }
 
-/** Studio: signs the Admin's counter, completing the round. */
+/** Studio: signs the Content Manager's counter, completing the round. */
 export async function studioSign(studio: Actor, contractId: string, status = 200): Promise<Row> {
-  return studio.upload(`/studio-portal/contracts/${contractId}/sign`, file(), {}, status);
+  await ensureSignature(studio);
+  return studio.post(`/studio-portal/contracts/${contractId}/sign`, {}, status);
 }
 
-/** Studio: answers the Admin's counter with another cost and its signature. */
+/** Studio: answers the Content Manager's counter with another cost and its signature. */
 export async function studioCounter(studio: Actor, contractId: string, costVnd: number, status = 200): Promise<Row> {
-  return studio.upload(`/studio-portal/contracts/${contractId}/counter`, file(), { costVnd: String(costVnd) }, status);
+  await ensureSignature(studio);
+  return studio.post(`/studio-portal/contracts/${contractId}/counter`, { costVnd }, status);
 }

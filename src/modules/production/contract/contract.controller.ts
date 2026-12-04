@@ -1,14 +1,4 @@
-import {
-  Body,
-  Controller,
-  Get,
-  HttpCode,
-  Param,
-  ParseEnumPipe,
-  ParseUUIDPipe,
-  Post,
-  UploadedFile,
-} from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, ParseEnumPipe, ParseUUIDPipe, Post } from '@nestjs/common';
 import { ContractDocumentSide } from '@prisma/client';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { AuthenticatedUser } from 'src/common/auth/authenticated-user';
@@ -18,13 +8,12 @@ import { RequirePermission } from 'src/common/decorators/require-permission.deco
 import { ContractDocumentService } from './contract-document.service';
 import { ContractService } from './contract.service';
 import { ContractCostRequestDto, CreateContractRequestDto } from './dto/contract.request.dto';
-import { SignatureUpload } from './signature-upload';
 import { ContractTemplateService } from './template/contract-template.service';
 
 const ID = new ParseUUIDPipe({ version: '4' });
 const SIDE = new ParseEnumPipe(ContractDocumentSide);
 
-/** MF-1 contract negotiation between the Admin and the project's studio (Admin side; the studio uses /studio-portal). */
+/** MF-1 contract negotiation between the project's Content Manager and its studio (AI Cinema side; the studio uses /studio-portal). */
 @ApiTags('contracts')
 @ApiBearerAuth()
 @Controller()
@@ -38,7 +27,8 @@ export class ContractController {
   @Post('projects/:projectId/contracts')
   @RequirePermission(PERMISSION.CONTRACT_MANAGE)
   @ApiOperation({
-    summary: "Admin: send the project's studio its template contract again (normally sent on Final Script)",
+    summary:
+      "Content Manager: send the project's studio its template contract again (normally sent when the scripts are completed)",
   })
   create(
     @Param('projectId', ID) projectId: string,
@@ -57,40 +47,33 @@ export class ContractController {
   @Post('contracts/:contractId/sign')
   @HttpCode(200)
   @RequirePermission(PERMISSION.CONTRACT_MANAGE)
-  @SignatureUpload()
   @ApiOperation({
     summary:
-      "Admin: agree with the studio's cost by uploading AI Cinema's signature image; both signatures complete the contract and the FINAL copy is rendered",
+      "Content Manager: agree with the studio's cost; the signature image of the profile is drawn in, both signatures complete the contract and the FINAL copy is rendered",
   })
-  sign(
-    @Param('contractId', ID) contractId: string,
-    @UploadedFile() file: Express.Multer.File | undefined,
-    @CurrentUser() user: AuthenticatedUser,
-  ) {
-    return this.contracts.sign(contractId, user, file);
+  sign(@Param('contractId', ID) contractId: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.contracts.sign(contractId, user);
   }
 
   @Post('contracts/:contractId/counter')
   @HttpCode(200)
   @RequirePermission(PERMISSION.CONTRACT_MANAGE)
-  @SignatureUpload('required')
   @ApiOperation({
     summary:
-      "Admin: sign the contract for a new cost with AI Cinema's signature image (on the template or on the studio offer); the studio then signs it",
+      'Content Manager: sign the contract for a new cost with the signature image of the profile (on the template or on the studio offer); the studio then signs it',
   })
   counter(
     @Param('contractId', ID) contractId: string,
-    @UploadedFile() file: Express.Multer.File | undefined,
     @Body() dto: ContractCostRequestDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.contracts.counter(contractId, dto.costVnd, user, file);
+    return this.contracts.counter(contractId, dto.costVnd, user);
   }
 
   @Get('contracts/:contractId/documents')
   @RequirePermission(PERMISSION.CONTRACT_DOCUMENT_READ)
   @ApiOperation({
-    summary: 'The signed copies of a round: with the Admin signature, the studio one, and FINAL with both',
+    summary: 'The signed copies of a round: with the AI Cinema signature, the studio one, and FINAL with both',
   })
   documentsOf(@Param('contractId', ID) contractId: string, @CurrentUser() user: AuthenticatedUser) {
     return this.documents.list(contractId, user);
@@ -107,7 +90,9 @@ export class ContractController {
 
   @Get('contracts/:contractId/documents/:side/content')
   @RequirePermission(PERMISSION.CONTRACT_DOCUMENT_READ)
-  @ApiOperation({ summary: 'Download the ADMIN, STUDIO or FINAL signed copy — the FINAL one carries both signatures' })
+  @ApiOperation({
+    summary: 'Download the ADMIN (AI Cinema), STUDIO or FINAL signed copy — the FINAL one carries both signatures',
+  })
   download(
     @Param('contractId', ID) contractId: string,
     @Param('side', SIDE) side: ContractDocumentSide,

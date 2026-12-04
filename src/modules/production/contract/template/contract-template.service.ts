@@ -99,7 +99,6 @@ export class ContractTemplateService {
     this.fontPath = unicodeFontPath(config.briefFontPath);
   }
 
-  /** The Admin and the Reviewer of the project download the contract of a round. */
   async forStaff(contractId: string, user: AuthenticatedUser): Promise<StreamableFile> {
     const contract = await this.load({ id: contractId });
     await this.access.project(contract.projectId, user, 'read');

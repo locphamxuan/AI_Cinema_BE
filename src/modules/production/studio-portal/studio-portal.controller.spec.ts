@@ -3,7 +3,6 @@ import { ContractController } from 'src/modules/production/contract/contract.con
 import { StudioPortalController } from './studio-portal.controller';
 
 const user = { id: 'u-studio', role: 'STUDIO' } as unknown as AuthenticatedUser;
-const file = { originalname: 'signed.pdf' } as Express.Multer.File;
 
 function portalController() {
   const portal = {
@@ -44,15 +43,15 @@ describe('StudioPortalController', () => {
     expect(documents.downloadForStudio).toHaveBeenCalledWith('k1', 'FINAL', 'st1');
   });
 
-  it('records every signature against both the studio and the account that uploaded it', async () => {
+  it('records every signature against both the studio and the account that signed', async () => {
     const { controller, contracts } = portalController();
     const actor = { studioId: 'st1', userId: 'u-studio' };
-    await controller.propose('k1', file, { costVnd: 150_000_000 }, user);
-    expect(contracts.propose).toHaveBeenCalledWith('k1', 150_000_000, actor, file);
-    await controller.sign('k1', file, user);
-    expect(contracts.studioSign).toHaveBeenCalledWith('k1', actor, file);
-    await controller.counter('k1', file, { costVnd: 160_000_000 }, user);
-    expect(contracts.studioCounter).toHaveBeenCalledWith('k1', 160_000_000, actor, file);
+    await controller.propose('k1', { costVnd: 150_000_000 }, user);
+    expect(contracts.propose).toHaveBeenCalledWith('k1', 150_000_000, actor);
+    await controller.sign('k1', user);
+    expect(contracts.studioSign).toHaveBeenCalledWith('k1', actor);
+    await controller.counter('k1', { costVnd: 160_000_000 }, user);
+    expect(contracts.studioCounter).toHaveBeenCalledWith('k1', 160_000_000, actor);
   });
 
   it('starts and completes a direct upload of a film for the episode', async () => {
