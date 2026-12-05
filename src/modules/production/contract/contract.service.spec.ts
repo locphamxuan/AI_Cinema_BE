@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
-import { ContractDocumentSide, ContractStatus, ProjectStatus } from '@prisma/client';
+import { ContractDocumentSide, ContractProposedBy, ContractStatus, ProjectStatus } from '@prisma/client';
 import type { PrismaService } from 'src/infrastructure/prisma/prisma.service';
 import type { AuditLogService } from 'src/modules/platform/audit-log/audit-log.service';
 import { CONTENT_EVENT } from 'src/modules/platform/audit-log/content-events';
@@ -223,25 +223,25 @@ describe('ContractService', () => {
     expect(signatures.prepare).not.toHaveBeenCalled();
   });
 
-  it('lets the Admin sign first: a signed offer straight on the unanswered template', async () => {
-    const template = contract({ status: ContractStatus.SENT, costVnd: null });
-    const offer = contract({ id: 'c2', round: 2, status: ContractStatus.ADMIN_COUNTERED });
-    db.contract.findUnique.mockResolvedValue(template);
-    db.contract.findUniqueOrThrow.mockResolvedValueOnce(template).mockResolvedValue(offer);
-    db.contract.create.mockResolvedValue(offer);
-    signatures.prepare.mockResolvedValue(prepared());
+  it('never proposes another price on the template itself: it already is the offer at the budget', async () => {
+    db.contract.findUnique.mockResolvedValue(contract({ status: ContractStatus.SENT, costVnd: null }));
+    await expect(service.counter('c1', 150_000_000, ADMIN)).rejects.toThrow(ConflictException);
+    expect(signatures.prepare).not.toHaveBeenCalled();
+    expect(db.contract.create).not.toHaveBeenCalled();
+  });
 
-    const next = await service.counter('c1', 150_000_000, ADMIN);
-
-    expect(db.contract.update).toHaveBeenCalledWith({
-      where: { id: 'c1' },
-      data: { status: ContractStatus.SUPERSEDED },
+  it('only countersigns a studio that signed the budget printed on the template', async () => {
+    const accepted = { status: ContractStatus.STUDIO_SIGNED, costVnd: 200_000_000n, ceilingVnd: 200_000_000n };
+    db.contract.findUnique.mockResolvedValue(contract({ ...accepted, proposedBy: ContractProposedBy.ADMIN }));
+    await expect(service.counter('c1', 150_000_000, ADMIN)).rejects.toMatchObject({
+      response: { details: { reason: 'NO_STUDIO_OFFER' } },
     });
-    expect(db.contract.create).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ status: ContractStatus.ADMIN_COUNTERED }) }),
-    );
-    expect(next.status).toBe(ContractStatus.ADMIN_COUNTERED);
-    expect(completion.complete).not.toHaveBeenCalled();
+    // A round signed before 05/12/2026 marked the accepted budget as the studio's: still no offer of its own.
+    db.contract.findUnique.mockResolvedValue(contract({ ...accepted, proposedBy: ContractProposedBy.STUDIO }));
+    await expect(service.counter('c1', 150_000_000, ADMIN)).rejects.toMatchObject({
+      response: { details: { reason: 'NO_STUDIO_OFFER' } },
+    });
+    expect(signatures.prepare).not.toHaveBeenCalled();
   });
 
   it('refuses a signed offer on a round that is already signed by both sides', async () => {
@@ -251,7 +251,9 @@ describe('ContractService', () => {
   });
 
   it('refuses to sign an offer while the studio legal profile is incomplete', async () => {
-    db.contract.findUnique.mockResolvedValue(contract({ status: ContractStatus.STUDIO_SIGNED, costVnd: 1_000n }));
+    db.contract.findUnique.mockResolvedValue(
+      contract({ status: ContractStatus.STUDIO_SIGNED, costVnd: 1_000n, proposedBy: ContractProposedBy.STUDIO }),
+    );
     db.studio.findUniqueOrThrow.mockResolvedValue({ ...STUDIO_PROFILE, taxCode: null, bankName: ' ' });
 
     await expect(service.counter('c1', 150_000_000, ADMIN)).rejects.toMatchObject({
@@ -261,7 +263,11 @@ describe('ContractService', () => {
   });
 
   it('counters within the budget, opening a new round the Admin signed', async () => {
-    const round = contract({ status: ContractStatus.STUDIO_SIGNED, costVnd: 200_000_000n });
+    const round = contract({
+      status: ContractStatus.STUDIO_SIGNED,
+      costVnd: 200_000_000n,
+      proposedBy: ContractProposedBy.STUDIO,
+    });
     db.contract.findUnique.mockResolvedValue(round);
     db.contract.findUniqueOrThrow
       .mockResolvedValueOnce(round)
@@ -285,7 +291,11 @@ describe('ContractService', () => {
   });
 
   it('records the ceiling the Admin signed at on the new round', async () => {
-    const round = contract({ status: ContractStatus.STUDIO_SIGNED, costVnd: 200_000_000n });
+    const round = contract({
+      status: ContractStatus.STUDIO_SIGNED,
+      costVnd: 200_000_000n,
+      proposedBy: ContractProposedBy.STUDIO,
+    });
     const offer = contract({ id: 'c2', round: 2, status: ContractStatus.ADMIN_COUNTERED });
     db.contract.findUnique.mockResolvedValue(round);
     db.contract.findUniqueOrThrow.mockResolvedValueOnce(round).mockResolvedValue(offer);
@@ -301,7 +311,9 @@ describe('ContractService', () => {
   });
 
   it('refuses a counter-offer at the price the studio already signed, storing nothing', async () => {
-    db.contract.findUnique.mockResolvedValue(contract({ status: ContractStatus.STUDIO_SIGNED, costVnd: 150_000_000n }));
+    db.contract.findUnique.mockResolvedValue(
+      contract({ status: ContractStatus.STUDIO_SIGNED, costVnd: 150_000_000n, proposedBy: ContractProposedBy.STUDIO }),
+    );
 
     await expect(service.counter('c1', 150_000_000, ADMIN)).rejects.toBeInstanceOf(BadRequestException);
     expect(signatures.prepare).not.toHaveBeenCalled();

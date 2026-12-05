@@ -14,6 +14,7 @@ import { recordContractEvent, tellContractUpdate } from './contract-notice';
 import {
   assertContractStatus,
   assertNewCost,
+  assertStudioNamedPrice,
   assertSameCeiling,
   CONTRACT_DETAIL,
   lockedContract,
@@ -28,16 +29,14 @@ import { ContractSignatureService, type PreparedSignature } from './contract-sig
 
 /**
  * MF-1 §3–4 contract negotiation: once the Content Manager completes the scripts the system sends the project's studio
- * the unsigned contract (round 1); the studio signs it by uploading its signature image, at the budget ceiling or
- * a lower cost, then the Content Manager in charge uploads AI Cinema's signature image to agree (`sign`) or counter-proposes a new cost
- * with it (`counter`), which opens a new round. Each signature is drawn into the same contract template (since
+ * the unsigned contract (round 1), AI Cinema's offer at the production budget. The studio signs it at that price or
+ * signs it with another price of its own; the Content Manager in charge then signs to agree (`sign`) and, only when
+ * the studio named its own price (owner, 05/12/2026), may counter-propose a new cost instead (`counter`), which opens
+ * a new round. Each signature is drawn into the same contract template (since
  * 22/11/2026); a round is complete once both are in and the FINAL copy carrying them is rendered, which hands
  * the project off to the studio.
  * The studio side of the same negotiation lives in StudioContractService.
  */
-/** The rounds the Content Manager may answer with a signed offer: the studio's signed cost, or the unanswered template. */
-const MANAGER_OFFER_FROM = [ContractStatus.STUDIO_SIGNED, ContractStatus.SENT];
-
 @Injectable()
 export class ContractService {
   constructor(
@@ -95,8 +94,9 @@ export class ContractService {
       include: CONTRACT_DETAIL,
     });
     await recordContractEvent(this.auditLog, tx, contract, CONTENT_EVENT.CONTRACT_SENT, actorId, { studioId });
-    const body = `Hợp đồng mẫu đã gửi cho hãng phim "${contract.studio.name}", chờ Hãng phim báo giá và ký.`;
-    const studioBody = 'AI Cinema đã gửi hợp đồng mẫu; vui lòng báo giá và ký trên Cổng hãng phim.';
+    const body = `Hợp đồng đã gửi cho hãng phim "${contract.studio.name}" với giá bằng ngân sách sản xuất, chờ Hãng phim ký hoặc đề xuất giá khác.`;
+    const studioBody =
+      'AI Cinema đã gửi hợp đồng với giá bằng ngân sách sản xuất; vui lòng ký hoặc đề xuất giá khác trên Cổng hãng phim.';
     await tellContractUpdate(this.notifications, tx, contract, body, studioBody);
     return contract;
   }
@@ -144,13 +144,14 @@ export class ContractService {
   }
 
   /**
-   * The Content Manager signs the contract for a new cost with the signature image of its profile, which opens a new round the
-   * studio answers with its own signature. Works on the studio's offer (a counter) and, for the order "AI Cinema
-   * signs first", straight on the template the studio has not answered yet.
+   * The Content Manager signs the contract for a new cost with the signature image of its profile, which opens a new
+   * round the studio answers with its own signature. Only an answer to a price the studio named itself: the template
+   * already is AI Cinema's offer at the budget, and a studio that signed it at that price is simply countersigned.
    */
   async counter(contractId: string, costVnd: number, manager: AuthenticatedUser): Promise<Detailed> {
     const round = await this.readable(contractId, manager);
-    assertContractStatus(round, MANAGER_OFFER_FROM, 'counter');
+    assertContractStatus(round, ContractStatus.STUDIO_SIGNED, 'counter');
+    assertStudioNamedPrice(round);
     assertNewCost(round, costVnd);
     // The copy the Content Manager signs prints Bên B: it must be complete before anyone signs.
     await assertLegalProfileComplete(this.prisma, round.studioId);
@@ -165,7 +166,8 @@ export class ContractService {
       });
     return this.signing(prepared, draw, async (tx) => {
       const contract = await lockedContract(tx, contractId);
-      assertContractStatus(contract, MANAGER_OFFER_FROM, 'counter');
+      assertContractStatus(contract, ContractStatus.STUDIO_SIGNED, 'counter');
+      assertStudioNamedPrice(contract);
       assertNewCost(contract, costVnd);
       const ceiling = await this.handoffs.ceiling(tx, contract.projectId, contract.handoffId);
       assertSameCeiling(drawnCeiling, ceiling);

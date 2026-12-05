@@ -72,10 +72,17 @@ describe('Contract signing by signature image (e2e)', () => {
     expect(template).toMatchObject({ status: 'SENT', costVnd: null, documents: [] });
   });
 
+  it('never lets the Content Manager price the template the studio has not answered (05/12/2026)', async () => {
+    await adminCounter(manager, contractId, HANDOFF_FEE_VND, 409);
+    const [template] = await rounds();
+    expect(template).toMatchObject({ status: 'SENT', costVnd: null, round: 1 });
+  });
+
   it('keeps the round open until both signatures are in', async () => {
     const proposed = (await proposeCost(studio, contractId, HANDOFF_FEE_VND)) as Contract;
 
     expect(proposed.status).toBe('STUDIO_SIGNED');
+    expect(proposed.proposedBy).toBe('STUDIO');
     expect(proposed.documents.map((document) => document.side)).toEqual(['STUDIO']);
     expect(proposed.documents[0].checksum).toMatch(/^[0-9a-f]{64}$/);
     // Still no film: production waits for both signatures, one signature is not enough.

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
-import { ContractStatus, ProjectStatus, type Prisma } from '@prisma/client';
+import { ContractProposedBy, ContractStatus, ProjectStatus, type Prisma } from '@prisma/client';
 import type { PrismaTx } from 'src/infrastructure/prisma/prisma.service';
 import { PROJECT_REF } from 'src/modules/production/project-access/project-relations';
 
@@ -55,6 +55,29 @@ export function assertContractStatus(
  * The project row is locked first, in the order the template send, a studio change and the cost ledger take, so a
  * signature racing them waits instead of deadlocking, and the budget it reads cannot move until it commits.
  */
+/**
+ * Owner, 05/12/2026: the template is AI Cinema's offer at the production budget, so the Content Manager proposes
+ * another price only once the studio named a price of its own on a signed round, never on the template itself nor
+ * when the studio simply signed the budget printed on it.
+ */
+export function studioNamedPrice(
+  contract: Pick<Detailed, 'status' | 'proposedBy' | 'round' | 'costVnd' | 'ceilingVnd'>,
+): boolean {
+  if (contract.status !== ContractStatus.STUDIO_SIGNED || contract.proposedBy !== ContractProposedBy.STUDIO) {
+    return false;
+  }
+  // Rounds signed before 05/12/2026 marked an accepted template as the studio's: the same price is no offer.
+  return !(contract.round === 1 && contract.costVnd !== null && contract.costVnd === contract.ceilingVnd);
+}
+
+export function assertStudioNamedPrice(contract: Detailed): void {
+  if (studioNamedPrice(contract)) return;
+  throw new ConflictException({
+    message: 'Another price is proposed only after the studio proposed one of its own',
+    details: { reason: 'NO_STUDIO_OFFER' },
+  });
+}
+
 export async function lockedContract(tx: PrismaTx, contractId: string, studioId?: string): Promise<Detailed> {
   const found = await tx.contract.findUnique({
     where: { id: contractId },
