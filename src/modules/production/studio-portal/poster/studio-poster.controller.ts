@@ -8,7 +8,7 @@ import { StudioPosterService } from './studio-poster.service';
 
 const ID = new ParseUUIDPipe({ version: '4' });
 
-/** The Reviewer in charge and the Admin download the poster the studio sent, then set it as the movie poster. */
+/** The Content Manager in charge and the Admin download the poster the studio sent, then set it as the movie poster. */
 @ApiTags('movie-projects')
 @ApiBearerAuth()
 @RequirePermission(PERMISSION.PROJECT_MANAGE, PERMISSION.PROJECT_READ_ALL)

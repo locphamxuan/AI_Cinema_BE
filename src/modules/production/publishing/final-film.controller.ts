@@ -9,7 +9,7 @@ import { FinalFilmService } from './final-film.service';
 
 const ID = new ParseUUIDPipe({ version: '4' });
 
-/** MF-1 §5–6: the Reviewer confirms the Final Film, the Admin publishes it or sends it back via the Reviewer. */
+/** MF-1 §5–6: the Content Manager confirms the Final Film, then publishes it or sends it back with a reason. */
 @ApiTags('publishing')
 @ApiBearerAuth()
 @Controller('episodes/:episodeId')

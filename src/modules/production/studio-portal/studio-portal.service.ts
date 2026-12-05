@@ -13,7 +13,7 @@ const CLOSURE_FIELDS = { stopReason: true, stoppedAt: true } as const;
 
 /**
  * What a logged-in studio sees (MF-1): the projects it was sent a contract for, each season and episode script,
- * the deadlines, and the Reviewer's change requests on what it delivered. Nothing
+ * the deadlines, and the Content Manager's change requests on what it delivered. Nothing
  * of other studios, budgets or the internal team leaks through here.
  */
 @Injectable()

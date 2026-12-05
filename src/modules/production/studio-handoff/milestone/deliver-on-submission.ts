@@ -61,7 +61,7 @@ export async function deliverOnSubmission(
 export const AUTO_REOPENED_NOTE = 'Tự chuyển về "Đang thực hiện" khi Reviewer yêu cầu Hãng phim sửa.';
 
 /**
- * The Reviewer asked the studio for changes: a DELIVERED hand-off goes back to IN_PROGRESS by itself, as the studio
+ * The Content Manager asked the studio for changes: a DELIVERED hand-off goes back to IN_PROGRESS by itself, as the studio
  * now owes a new version. Nobody moves milestones by hand since 08/11/2026.
  */
 export async function reopenOnChanges(

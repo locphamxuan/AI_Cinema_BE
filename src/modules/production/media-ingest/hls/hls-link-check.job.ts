@@ -15,7 +15,7 @@ export interface HlsCheckResult {
 /**
  * BR-17: external HLS links of approved episodes (scheduled or published) are checked again
  * on a schedule. `last_checked_at` is the last time the link worked; a dead link is reported
- * once to the Creator and the Reviewer until it works again.
+ * once to the studio, the Content Manager and the Admins until it works again.
  */
 @Injectable()
 export class HlsLinkCheckJob implements OnModuleInit {

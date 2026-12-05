@@ -5,7 +5,7 @@ enum IdeaFilePurpose {
     SCRIPT
 }
 
-/// Idea files the Reviewer uploads (BR-12); a re-upload adds a version, never overwrites.
+/// Idea files the Content Manager uploads (BR-12); a re-upload adds a version, never overwrites.
 model MovieIdeaFile {
     id           String   @id @default(uuid()) @db.Uuid
     projectId      String   @map("project_id") @db.Uuid

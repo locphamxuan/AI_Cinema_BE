@@ -41,7 +41,7 @@ model MovieProject {
   stoppedAt       DateTime?     @map("stopped_at") @db.Timestamptz(6)
   /// When the Content Manager pressed "Hoàn tất kịch bản" (every episode had its script); the contract went out then.
   scriptCompletedAt DateTime?   @map("script_completed_at") @db.Timestamptz(6)
-  /// The poster image the studio sent with its film (private object); the Reviewer downloads it and sets the movie poster.
+  /// The poster image the studio sent with its film (private object); the Content Manager downloads it and sets the movie poster.
   studioPosterKey        String?   @map("studio_poster_key") @db.VarChar(500)
   studioPosterFileName   String?   @map("studio_poster_file_name") @db.VarChar(255)
   studioPosterMimeType   String?   @map("studio_poster_mime_type") @db.VarChar(100)

@@ -15,7 +15,7 @@ import { ContentReviewService, REVIEWED_STATUSES } from './content-review.servic
 import type { ApplyAiLabelRequestDto } from './dto/content-review.request.dto';
 
 /**
- * MF-1 step 10 (BR-40): the Reviewer confirms or changes the label the Creator proposed. A
+ * MF-1 step 10 (BR-40): the Content Manager confirms or changes the label the studio proposed. A
  * version has one label; changing it after the compliance check sends the episode back to
  * LABELED, since that check covers the label.
  */

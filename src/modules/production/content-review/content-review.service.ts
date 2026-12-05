@@ -45,7 +45,7 @@ const DURATION_WARNING_RATIO = 0.2;
 /** A delivered version with its episode, the episode's catalog movie and its project. */
 export type ReviewedAsset = MediaAsset & { episode: Episode & { movie: Movie; project: MovieProject } };
 
-/** MF-1 §5: the Reviewer approves a delivered version or asks the studio for changes directly (BR-16, BR-18). */
+/** MF-1 §5: the Content Manager approves a delivered version or asks the studio for changes directly (BR-16, BR-18). */
 @Injectable()
 export class ContentReviewService {
   constructor(
@@ -114,7 +114,7 @@ export class ContentReviewService {
       },
       tx,
     );
-    // MF-1 §5 (07/11/2026): the Reviewer works with the studio directly; its accounts see the request on the portal.
+    // MF-1 §5 (07/11/2026): the Content Manager works with the studio directly; its accounts see the request on the portal.
     await this.notifications.notify(
       await this.notifications.studioAccountIds(episode.project.studioId, tx),
       {
@@ -128,7 +128,7 @@ export class ContentReviewService {
     );
   }
 
-  /** Everything the Reviewer looks at for one version: disclosure, length, history, label, compliance. */
+  /** Everything the Content Manager looks at for one version: disclosure, length, history, label, compliance. */
   async sheet(mediaAssetId: string, user: AuthenticatedUser) {
     await this.access.mediaAsset(mediaAssetId, user, 'read');
     const asset = await this.prisma.mediaAsset.findUniqueOrThrow({

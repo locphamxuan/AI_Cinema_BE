@@ -10,7 +10,7 @@ export interface OutgoingMail {
   attachments?: { filename: string; content: Buffer; contentType?: string }[];
   /** Display name shown instead of the platform's; the address stays the SMTP account's (Gmail rewrites others). */
   fromName?: string;
-  /** Where the recipient's reply goes, e.g. the Creator who sent the brief. */
+  /** Where the recipient's reply goes, when it is not the platform address. */
   replyTo?: string;
 }
 

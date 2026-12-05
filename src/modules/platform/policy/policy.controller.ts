@@ -10,7 +10,7 @@ import { PolicyService } from './policy.service';
 import { CreatePolicyDto } from './dto/create-policy.dto';
 import { UpdatePolicyDto } from './dto/update-policy.dto';
 
-/** The Reviewer reads the policies; only the Admin writes them. */
+/** The Content Manager reads the policies; only the Admin writes them. */
 @ApiTags('policies')
 @ApiBearerAuth()
 @RequirePermission(PERMISSION.CONTENT_REVIEW, PERMISSION.PLATFORM_SETTINGS_MANAGE)

@@ -88,7 +88,7 @@ export class OAuthAuthorizeService {
   }
 
   /**
-   * Only the role a scope names may approve it: a Member, Reviewer or Admin who opens the link sees
+   * Only the role a scope names may approve it: a Member, Content Manager or Admin who opens the link sees
    * access_denied. A studio account must belong to an active studio — a deactivated partner cannot
    * hand out new tokens.
    */
