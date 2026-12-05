@@ -106,7 +106,7 @@ export class ProjectAccessService {
     return (await this.accessControl.permissionsOf(user.role)).has(PERMISSION.EPISODE_PUBLISH);
   }
 
-  /** The Admin's oversight (2026-11-28): reassign a project's manager and cancel any project. */
+  /** The Admin's oversight (2026-11-28): reassign a project's manager and stop any project. */
   async oversees(user: AuthenticatedUser): Promise<boolean> {
     return (await this.accessControl.permissionsOf(user.role)).has(PERMISSION.PROJECT_OVERSEE);
   }

@@ -17,7 +17,7 @@ const ID = new ParseUUIDPipe({ version: '4' });
 
 /**
  * Movie projects (MF-1, §4.1.2). A Content Manager creates a project and owns it end to end; the Admin reads every
- * project and steps in only to reassign its manager or cancel it (2026-11-28).
+ * project and steps in only to reassign its manager or stop it (2026-11-28).
  */
 @ApiTags('movie-projects')
 @ApiBearerAuth()
@@ -80,24 +80,12 @@ export class MovieProjectController {
     return this.lifecycle.reassignManager(projectId, dto.managerId, dto.reason, user);
   }
 
-  @Post(':projectId/cancel')
-  @HttpCode(HttpStatus.NO_CONTENT)
-  @RequirePermission(PERMISSION.PROJECT_MANAGE, PERMISSION.PROJECT_OVERSEE)
-  @ApiOperation({ summary: 'Cancel a project none of whose episodes was published: its manager, or the Admin (BR-39)' })
-  cancel(
-    @Param('projectId', ID) projectId: string,
-    @Body() dto: ReasonRequestDto,
-    @CurrentUser() user: AuthenticatedUser,
-  ) {
-    return this.lifecycle.cancel(projectId, dto.reason, user);
-  }
-
   @Post(':projectId/stop')
   @HttpCode(HttpStatus.NO_CONTENT)
   @RequirePermission(PERMISSION.PROJECT_MANAGE, PERMISSION.PROJECT_OVERSEE)
   @ApiOperation({
     summary:
-      'Stop a project: if no signed contract, cancels directly; if signed contract, marks STOPPED with reason; if completed, use unpublish instead',
+      'Stop an open project with a reason (STOPPED, whether or not its contract is signed): its manager, or the Admin; a completed project is taken off the platform instead',
   })
   stop(
     @Param('projectId', ID) projectId: string,

@@ -66,12 +66,12 @@ export const PERMISSION_CATALOG: Record<PermissionKey, { area: string; descripti
   },
   'project:manage': {
     area: 'movie-project',
-    description: 'Edit the seasons, episodes and idea files of an own project, cancel or stop it',
+    description: 'Edit the seasons, episodes and idea files of an own project, stop it',
   },
   'project:read.all': { area: 'movie-project', description: "Read every movie project, not only one's own" },
   'project:oversee': {
     area: 'movie-project',
-    description: 'Reassign the Content Manager of a project, cancel or stop a project, as oversight',
+    description: 'Reassign the Content Manager of a project, stop a project, as oversight',
   },
   'movie:delete': {
     area: 'movie-project',
@@ -200,7 +200,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<UserRole, PermissionKey[]> = {
     PERMISSION.SUPPORT_CASE_READ,
     PERMISSION.SUPPORT_CASE_MANAGE,
   ],
-  // 2026-11-28: the Admin oversees projects (reads them, reassigns their manager, cancels them), runs the platform
+  // 2026-11-28: the Admin oversees projects (reads them, reassigns their manager, stops them), runs the platform
   // settings, accounts, studios, plans, Coin, rewards, finance, and reads the support desk.
   ADMIN: [
     PERMISSION.PROJECT_READ_ALL,

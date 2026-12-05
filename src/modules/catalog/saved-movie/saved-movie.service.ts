@@ -7,7 +7,7 @@ import { GENRES, LISTED_MOVIE, movieCard } from '../catalog.service';
 export class SavedMovieService {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Only movies still on the platform; a cancelled one drops out of the list without being deleted. */
+  /** Only movies still on the platform; a deleted or fully removed one drops out of the list without being deleted. */
   async list(userId: string) {
     const rows = await this.prisma.savedMovie.findMany({
       where: { userId, movie: LISTED_MOVIE },

@@ -11,15 +11,10 @@ import { ProjectAccessService } from 'src/modules/production/project-access/proj
 import { assertProjectStatus } from 'src/modules/production/project-access/project-rules';
 
 /**
- * The movies an Admin may delete (owner, 2026-12-01): one never released (a draft, a cancelled or a stopped project)
- * or one whose every released episode went down for good (REMOVED). Anything still in production is cancelled first.
+ * The movies an Admin may delete (owner, 2026-12-01): one never released (a draft or a stopped project)
+ * or one whose every released episode went down for good (REMOVED). Anything still in production is stopped first.
  */
-const DELETABLE: ProjectStatus[] = [
-  ProjectStatus.DRAFT,
-  ProjectStatus.CANCELLED,
-  ProjectStatus.STOPPED,
-  ProjectStatus.REMOVED,
-];
+const DELETABLE: ProjectStatus[] = [ProjectStatus.DRAFT, ProjectStatus.STOPPED, ProjectStatus.REMOVED];
 
 const DELETE_REASON = 'Phim đã bị xoá khỏi nền tảng';
 
