@@ -13,6 +13,7 @@ import { ProjectDeletionService } from './project-deletion.service';
 import { PublicationSweepJob } from './publication-sweep.job';
 import { PublicationService } from './publication.service';
 import { PublishingController } from './publishing.controller';
+import { ReleaseAllService } from './release-all.service';
 
 @Module({
   imports: [MovieProjectModule, PlatformSettingModule, ContentReviewModule, EntitlementModule, WatchRoomModule],
@@ -20,6 +21,7 @@ import { PublishingController } from './publishing.controller';
   providers: [
     PricingService,
     PublicationService,
+    ReleaseAllService,
     EpisodeRevisionService,
     PublicationSweepJob,
     FinalFilmService,

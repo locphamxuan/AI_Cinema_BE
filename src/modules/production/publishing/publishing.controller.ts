@@ -12,6 +12,7 @@ import {
 } from './dto/publishing.request.dto';
 import { PricingService } from './pricing.service';
 import { PublicationService } from './publication.service';
+import { ReleaseAllService } from './release-all.service';
 
 const ID = new ParseUUIDPipe({ version: '4' });
 
@@ -22,6 +23,7 @@ export class PublishingController {
   constructor(
     private readonly pricing: PricingService,
     private readonly publications: PublicationService,
+    private readonly releases: ReleaseAllService,
   ) {}
 
   @Patch('episodes/:episodeId/coin-price')
@@ -83,6 +85,13 @@ export class PublishingController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.publications.publish(episodeId, dto, user);
+  }
+
+  @Post('projects/:projectId/publications')
+  @RequirePermission(PERMISSION.EPISODE_PUBLISH)
+  @ApiOperation({ summary: 'Release now every confirmed Final Film of the project once all its episodes are done' })
+  releaseAll(@Param('projectId', ID) projectId: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.releases.releaseAll(projectId, user);
   }
 
   @Post('publications/:publicationId/unpublish')
