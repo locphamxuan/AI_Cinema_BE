@@ -3,11 +3,20 @@ import { BadRequestException, ConflictException } from '@nestjs/common';
 import { ContractDocumentSide } from '@prisma/client';
 import type { ObjectStorage } from 'src/infrastructure/storage/object-storage';
 import { ContractSignatureService } from './contract-signature.service';
+import type { MySignatureService } from './my-signature.service';
+import { readSignatureImage } from './signature-image';
 import type { ContractTemplateService } from './template/contract-template.service';
 import { pngImage } from './template/template.fixtures';
 
-const upload = (buffer: Buffer, originalname = 'chu-ky.png') =>
-  ({ buffer, originalname, size: buffer.length }) as Express.Multer.File;
+/** The signature images kept in the signers' profiles, by user id. */
+const profiles = new Map<string, Express.Multer.File>();
+/** Puts the image in a new signer's profile and returns that signer's id. */
+const upload = (buffer: Buffer, originalname = 'chu-ky.png') => {
+  const id = `signer-${profiles.size + 1}`;
+  profiles.set(id, { buffer, originalname, size: buffer.length } as Express.Multer.File);
+  return id;
+};
+const profileSignatures = { forSigning: jest.fn((id: string) => readSignatureImage(profiles.get(id))) };
 
 describe('ContractSignatureService', () => {
   const objects = new Map<string, Buffer>();
@@ -36,12 +45,14 @@ describe('ContractSignatureService', () => {
     tx as never,
     storage as unknown as ObjectStorage,
     templates as unknown as ContractTemplateService,
+    profileSignatures as unknown as MySignatureService,
   );
   const documents = () => tx.contractDocument.create.mock.calls.map(([arg]) => (arg as { data: never }).data);
 
   beforeEach(() => {
     jest.clearAllMocks();
     objects.clear();
+    profiles.clear();
     templates.signer.mockResolvedValue({ name: 'Nguyễn Thị Lan', title: 'Giám đốc' });
     templates.signedCopy.mockImplementation((_tx: unknown, _id: string, stamps: { side: string }[]) =>
       Promise.resolve(Buffer.from(`%PDF ${stamps.map((s) => s.side).join('+')}`)),
@@ -54,7 +65,7 @@ describe('ContractSignatureService', () => {
     tx.contractSignature.findUnique.mockResolvedValue(null);
   });
 
-  it('checks the signature image and stores it under an unguessable private key before the transaction', async () => {
+  it('takes the signer profile image and stores a copy under an unguessable private key before the transaction', async () => {
     const image = pngImage();
     const prepared = await service.prepare('p1', ContractDocumentSide.STUDIO, upload(image));
 
@@ -65,8 +76,8 @@ describe('ContractSignatureService', () => {
     expect(prepared.written).toEqual([prepared.image.storageKey]);
   });
 
-  it('refuses a missing file or one that is not a signature image, and stores nothing', async () => {
-    await expect(service.prepare('p1', ContractDocumentSide.ADMIN, undefined)).rejects.toBeInstanceOf(
+  it('refuses a signer without a profile image or with one that is not a signature image, and stores nothing', async () => {
+    await expect(service.prepare('p1', ContractDocumentSide.ADMIN, 'nobody')).rejects.toBeInstanceOf(
       BadRequestException,
     );
     await expect(

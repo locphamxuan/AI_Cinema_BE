@@ -137,7 +137,7 @@ describe('AiLabelService.apply (BR-40)', () => {
     await expect(service.apply('asset-1', dto, reviewer)).resolves.toEqual({ sheet: true });
   });
 
-  it.each([ProjectStatus.COMPLETED, ProjectStatus.CANCELLED, ProjectStatus.DRAFT])(
+  it.each([ProjectStatus.COMPLETED, ProjectStatus.STOPPED, ProjectStatus.DRAFT])(
     'refuses while the project is %s',
     async (projectStatus) => {
       access.mediaAsset.mockResolvedValue(asset({ projectStatus }));

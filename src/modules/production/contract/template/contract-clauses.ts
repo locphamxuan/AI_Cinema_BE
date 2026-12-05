@@ -191,7 +191,7 @@ export function articles(c: ContractDraft): [string, string[]][] {
         '12.2. Bên A chậm thanh toán thì trả lãi chậm trả theo lãi suất nợ quá hạn trung bình trên thị trường tại thời điểm thanh toán.',
         '12.3. Mỗi bên được đơn phương chấm dứt Hợp đồng khi bên kia vi phạm nghiêm trọng và không khắc phục trong 15 ngày kể từ ngày nhận ' +
           'thông báo. Bên A thanh toán cho phần việc đã được nghiệm thu; phí Hãng phim đã cam kết cho các tập chưa nghiệm thu được giải quyết theo thỏa thuận.',
-        '12.4. Khi Bên A hủy dự án phim trước khi có tập nào phát hành, Hợp đồng chấm dứt; Bên A thanh toán cho các tập đã nghiệm thu.',
+        '12.4. Khi Bên A dừng dự án phim, Hợp đồng chấm dứt; Bên A thanh toán cho các tập đã nghiệm thu.',
       ],
     ],
     [

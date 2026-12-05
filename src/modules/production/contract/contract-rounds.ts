@@ -66,7 +66,7 @@ export async function lockedContract(tx: PrismaTx, contractId: string, studioId?
   }
   await tx.$queryRaw`SELECT id FROM movie_projects WHERE id = ${found.projectId}::uuid FOR UPDATE`;
   await tx.$queryRaw`SELECT id FROM contracts WHERE id = ${contractId}::uuid FOR UPDATE`;
-  // A round closed meanwhile (project cancelled, studio changed) shows in its status, which the caller checks next.
+  // A round closed meanwhile (project stopped, studio changed) shows in its status, which the caller checks next.
   return tx.contract.findUniqueOrThrow({ where: { id: contractId }, include: CONTRACT_DETAIL });
 }
 

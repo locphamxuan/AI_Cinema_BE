@@ -27,16 +27,16 @@ import {
 import { ContractSignatureService, type PreparedSignature } from './contract-signature.service';
 
 /**
- * MF-1 §3–4 contract negotiation: once the Admin approves the Final Script the system sends the project's studio
+ * MF-1 §3–4 contract negotiation: once the Content Manager completes the scripts the system sends the project's studio
  * the unsigned contract (round 1); the studio signs it by uploading its signature image, at the budget ceiling or
- * a lower cost, then the Admin uploads its own signature image to agree (`sign`) or counter-proposes a new cost
+ * a lower cost, then the Content Manager in charge uploads AI Cinema's signature image to agree (`sign`) or counter-proposes a new cost
  * with it (`counter`), which opens a new round. Each signature is drawn into the same contract template (since
  * 22/11/2026); a round is complete once both are in and the FINAL copy carrying them is rendered, which hands
  * the project off to the studio.
  * The studio side of the same negotiation lives in StudioContractService.
  */
-/** The rounds the Admin may answer with a signed offer: the studio's signed cost, or the unanswered template. */
-const ADMIN_OFFER_FROM = [ContractStatus.STUDIO_SIGNED, ContractStatus.SENT];
+/** The rounds the Content Manager may answer with a signed offer: the studio's signed cost, or the unanswered template. */
+const MANAGER_OFFER_FROM = [ContractStatus.STUDIO_SIGNED, ContractStatus.SENT];
 
 @Injectable()
 export class ContractService {
@@ -50,7 +50,7 @@ export class ContractService {
     private readonly auditLog: AuditLogService,
   ) {}
 
-  /** The system sends the project's studio its template contract (no cost yet); also the Admin's resend. */
+  /** The system sends the project's studio its template contract (no cost yet); also the Content Manager's resend. */
   async sendTemplate(tx: PrismaTx, projectId: string, actorId: string, terms?: string): Promise<Detailed> {
     // Two sends at once (a double click on resend) would each count no contract and open two rounds.
     await tx.$queryRaw`SELECT id FROM movie_projects WHERE id = ${projectId}::uuid FOR UPDATE`;
@@ -101,10 +101,10 @@ export class ContractService {
     return contract;
   }
 
-  /** Admin: send the template again, e.g. once the project's studio changed. */
-  async resend(projectId: string, terms: string | undefined, admin: AuthenticatedUser): Promise<Detailed> {
-    await this.access.project(projectId, admin, 'read');
-    return this.prisma.$transaction((tx) => this.sendTemplate(tx, projectId, admin.id, terms));
+  /** Content Manager: send the template again, e.g. once the project's studio changed. */
+  async resend(projectId: string, terms: string | undefined, manager: AuthenticatedUser): Promise<Detailed> {
+    await this.access.project(projectId, manager, 'read');
+    return this.prisma.$transaction((tx) => this.sendTemplate(tx, projectId, manager.id, terms));
   }
 
   /** Every negotiation round of a project, oldest first. */
@@ -119,58 +119,53 @@ export class ContractService {
   }
 
   /**
-   * Admin agrees with the cost the studio proposed and uploads AI Cinema's signature image: the round now holds
+   * The Content Manager agrees with the cost the studio proposed and signs with the signature image of its profile: the round now holds
    * both signatures, the system renders the FINAL copy with them and the project is handed off.
    */
-  async sign(contractId: string, admin: AuthenticatedUser, file?: Express.Multer.File): Promise<Detailed> {
-    const round = await this.readable(contractId, admin);
+  async sign(contractId: string, manager: AuthenticatedUser): Promise<Detailed> {
+    const round = await this.readable(contractId, manager);
     assertContractStatus(round, ContractStatus.STUDIO_SIGNED, 'countersign');
-    // The FINAL copy prints Bên B as it is now, and it needs the studio's signature image to draw beside the Admin's.
+    // The FINAL copy prints Bên B as it is now, and it needs the studio's signature image to draw beside AI Cinema's.
     await assertLegalProfileComplete(this.prisma, round.studioId);
     await this.signatures.assertCounterpartSigned(this.prisma, contractId, ContractDocumentSide.ADMIN);
-    const prepared = await this.signatures.prepare(round.projectId, ContractDocumentSide.ADMIN, file);
+    const prepared = await this.signatures.prepare(round.projectId, ContractDocumentSide.ADMIN, manager.id);
     // Drawn while the round is still open, so the FINAL copy prints the same ceiling as the studio's copy.
-    const draw = () => this.signatures.render(contractId, prepared, admin.id, true);
+    const draw = () => this.signatures.render(contractId, prepared, manager.id, true);
     return this.signing(prepared, draw, async (tx) => {
       const contract = await lockedContract(tx, contractId);
       assertContractStatus(contract, ContractStatus.STUDIO_SIGNED, 'countersign');
-      await this.signatures.attach(tx, contractId, prepared, admin.id, true);
+      await this.signatures.attach(tx, contractId, prepared, manager.id, true);
       await tx.contract.update({
         where: { id: contractId },
-        data: { status: ContractStatus.SIGNED, adminSignedAt: prepared.signedAt, adminSignedById: admin.id },
+        data: { status: ContractStatus.SIGNED, adminSignedAt: prepared.signedAt, adminSignedById: manager.id },
       });
-      return this.completion.complete(tx, contractId, admin.id);
+      return this.completion.complete(tx, contractId, manager.id);
     });
   }
 
   /**
-   * The Admin signs the contract for a new cost with AI Cinema's signature image, which opens a new round the
-   * studio answers with its own signature. Works on the studio's offer (a counter) and, for the order "Admin
+   * The Content Manager signs the contract for a new cost with the signature image of its profile, which opens a new round the
+   * studio answers with its own signature. Works on the studio's offer (a counter) and, for the order "AI Cinema
    * signs first", straight on the template the studio has not answered yet.
    */
-  async counter(
-    contractId: string,
-    costVnd: number,
-    admin: AuthenticatedUser,
-    file?: Express.Multer.File,
-  ): Promise<Detailed> {
-    const round = await this.readable(contractId, admin);
-    assertContractStatus(round, ADMIN_OFFER_FROM, 'counter');
+  async counter(contractId: string, costVnd: number, manager: AuthenticatedUser): Promise<Detailed> {
+    const round = await this.readable(contractId, manager);
+    assertContractStatus(round, MANAGER_OFFER_FROM, 'counter');
     assertNewCost(round, costVnd);
-    // The copy the Admin signs prints Bên B: it must be complete before anyone signs.
+    // The copy the Content Manager signs prints Bên B: it must be complete before anyone signs.
     await assertLegalProfileComplete(this.prisma, round.studioId);
-    const prepared = await this.signatures.prepare(round.projectId, ContractDocumentSide.ADMIN, file);
+    const prepared = await this.signatures.prepare(round.projectId, ContractDocumentSide.ADMIN, manager.id);
     const next = nextRoundStamp(round);
     const drawnCeiling = await this.handoffs.ceiling(this.prisma, round.projectId, round.handoffId);
     const draw = () =>
-      this.signatures.render(contractId, prepared, admin.id, false, {
+      this.signatures.render(contractId, prepared, manager.id, false, {
         ...next,
         costVnd: BigInt(costVnd),
         ceilingVnd: BigInt(drawnCeiling),
       });
     return this.signing(prepared, draw, async (tx) => {
       const contract = await lockedContract(tx, contractId);
-      assertContractStatus(contract, ADMIN_OFFER_FROM, 'counter');
+      assertContractStatus(contract, MANAGER_OFFER_FROM, 'counter');
       assertNewCost(contract, costVnd);
       const ceiling = await this.handoffs.ceiling(tx, contract.projectId, contract.handoffId);
       assertSameCeiling(drawnCeiling, ceiling);
@@ -182,11 +177,13 @@ export class ContractService {
         proposedBy: ContractProposedBy.ADMIN,
         status: ContractStatus.ADMIN_COUNTERED,
         adminSignedAt: prepared.signedAt,
-        adminSignedById: admin.id,
+        adminSignedById: manager.id,
       });
-      await this.signatures.attach(tx, opened.id, prepared, admin.id, false);
+      await this.signatures.attach(tx, opened.id, prepared, manager.id, false);
       const countered = await reloadContract(tx, opened.id);
-      await recordContractEvent(this.auditLog, tx, countered, CONTENT_EVENT.CONTRACT_COUNTERED, admin.id, { costVnd });
+      await recordContractEvent(this.auditLog, tx, countered, CONTENT_EVENT.CONTRACT_COUNTERED, manager.id, {
+        costVnd,
+      });
       await tellContractUpdate(
         this.notifications,
         tx,
@@ -204,7 +201,7 @@ export class ContractService {
     return signed > 0;
   }
 
-  /** The round as the Admin sees it, before anything is stored: 404 unless the caller may read the project. */
+  /** The round as the Content Manager sees it, before anything is stored: 404 unless the caller may read the project. */
   private async readable(contractId: string, user: AuthenticatedUser): Promise<Detailed> {
     const contract = await this.prisma.contract.findUnique({ where: { id: contractId }, include: CONTRACT_DETAIL });
     if (!contract) throw new NotFoundException('Contract not found');

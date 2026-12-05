@@ -24,7 +24,6 @@ import {
   ContractCostRequestDto,
   ProposeContractRequestDto,
 } from 'src/modules/production/contract/dto/contract.request.dto';
-import { SignatureUpload } from 'src/modules/production/contract/signature-upload';
 import { ContractTemplateService } from 'src/modules/production/contract/template/contract-template.service';
 import {
   parseAiDisclosure,
@@ -83,7 +82,7 @@ export class StudioPortalController {
   }
 
   @Get('contracts/:contractId/documents/:side/content')
-  @ApiOperation({ summary: 'Download the Admin-signed, the studio-signed or the FINAL copy signed by both' })
+  @ApiOperation({ summary: 'Download the AI Cinema-signed, the studio-signed or the FINAL copy signed by both' })
   async downloadContract(
     @Param('contractId', ID) contractId: string,
     @Param('side', SIDE) side: ContractDocumentSide,
@@ -94,48 +93,40 @@ export class StudioPortalController {
 
   @Post('contracts/:contractId/propose')
   @HttpCode(200)
-  @SignatureUpload('optional')
   @ApiOperation({
     summary:
-      'Sign the contract with the studio signature image: at the budget ceiling it was sent with, or at a lower cost it proposes',
+      'Sign the contract with the signature image of the studio profile: at the value it was sent with, or at another cost it proposes',
   })
   async propose(
     @Param('contractId', ID) contractId: string,
-    @UploadedFile() file: Express.Multer.File | undefined,
     @Body() dto: ProposeContractRequestDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.contracts.propose(contractId, dto.costVnd, await this.actor(user), file);
+    return this.contracts.propose(contractId, dto.costVnd, await this.actor(user));
   }
 
   @Post('contracts/:contractId/sign')
   @HttpCode(200)
-  @SignatureUpload()
   @ApiOperation({
     summary:
-      "Agree with the Admin's cost by uploading the studio signature image: both signatures complete the contract and production starts",
+      "Agree with the Content Manager's cost, signed with the studio profile's signature image: both signatures complete the contract and production starts",
   })
-  async sign(
-    @Param('contractId', ID) contractId: string,
-    @UploadedFile() file: Express.Multer.File | undefined,
-    @CurrentUser() user: AuthenticatedUser,
-  ) {
-    return this.contracts.studioSign(contractId, await this.actor(user), file);
+  async sign(@Param('contractId', ID) contractId: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.contracts.studioSign(contractId, await this.actor(user));
   }
 
   @Post('contracts/:contractId/counter')
   @HttpCode(200)
-  @SignatureUpload('required')
   @ApiOperation({
-    summary: "Disagree with the Admin's cost: propose another one, signed with the studio signature image",
+    summary:
+      "Disagree with the Content Manager's cost: propose another one, signed with the studio profile's signature image",
   })
   async counter(
     @Param('contractId', ID) contractId: string,
-    @UploadedFile() file: Express.Multer.File | undefined,
     @Body() dto: ContractCostRequestDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.contracts.studioCounter(contractId, dto.costVnd, await this.actor(user), file);
+    return this.contracts.studioCounter(contractId, dto.costVnd, await this.actor(user));
   }
 
   @Get('projects')

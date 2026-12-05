@@ -80,7 +80,7 @@ export class NotificationService {
 
   /**
    * The studio's accounts hear about a project only once a contract was sent to that studio (03/12/2026): a
-   * project cancelled or late before then is none of its business.
+   * project stopped or late before then is none of its business.
    */
   async projectStudioAccountIds(
     projectId: string,

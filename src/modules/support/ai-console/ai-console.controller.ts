@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Paginate, type PaginateQuery } from '@nestarc/pagination';
 import { PERMISSION } from 'src/common/auth/permissions';
@@ -6,9 +6,7 @@ import { CurrentUser } from 'src/common/decorators/current-user.decorator';
 import { RequirePermission } from 'src/common/decorators/require-permission.decorator';
 import { AiAnswerLogService } from './ai-answer-log.service';
 import { AiPlaygroundService } from './ai-playground.service';
-import { PreviewChatRequestDto, RateAiAnswerRequestDto } from './dto/ai-console.request.dto';
-
-const ID = new ParseUUIDPipe({ version: '4' });
+import { PreviewChatRequestDto } from './dto/ai-console.request.dto';
 
 /** Admin AI console (2026-11-14): try the chatbot before members do, and review the answers it gave. */
 @ApiTags('support-knowledge')
@@ -31,25 +29,14 @@ export class AiConsoleController {
   }
 
   @Get('answers')
-  @ApiOperation({ summary: 'Answers the AI gave members, with the question, sources and the Admin rating' })
+  @ApiOperation({ summary: 'Chat history: answers the AI gave members, with the question and sources' })
   list(@Paginate() query: PaginateQuery) {
     return this.answers.list(query);
   }
 
   @Get('answers/summary')
-  @ApiOperation({ summary: 'Counts of rated, unrated and handed-off AI answers, and the average member rating' })
+  @ApiOperation({ summary: 'Counts of AI answers and handed-off ones, and the average member rating' })
   summary() {
     return this.answers.summary();
-  }
-
-  @Post('answers/:messageId/feedback')
-  @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Mark an AI answer helpful or not helpful (rating again overwrites)' })
-  rate(
-    @CurrentUser('id') adminId: string,
-    @Param('messageId', ID) messageId: string,
-    @Body() dto: RateAiAnswerRequestDto,
-  ) {
-    return this.answers.rate(messageId, dto.rating, dto.note, adminId);
   }
 }

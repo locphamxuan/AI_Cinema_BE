@@ -53,7 +53,7 @@ describe('contract-rounds', () => {
     expect(db.$queryRaw).not.toHaveBeenCalled();
   });
 
-  it.each(['CANCELLED', 'COMPLETED'])('refuses to answer the contract of a %s project', async (status) => {
+  it.each(['STOPPED', 'COMPLETED'])('refuses to answer the contract of a %s project', async (status) => {
     db.contract.findUnique.mockResolvedValue({ studioId: 's1', projectId: 'p1', project: { status } });
     await expect(lockedContract(tx, 'c1', 's1')).rejects.toBeInstanceOf(ConflictException);
     expect(db.$queryRaw).not.toHaveBeenCalled();

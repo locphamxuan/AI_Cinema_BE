@@ -2,7 +2,6 @@
 export const NOTIFICATION_TYPE = {
   // MF-1 - movie projects
   PROJECT_ASSIGNED: 'PROJECT_ASSIGNED',
-  PROJECT_CANCELLED: 'PROJECT_CANCELLED',
   /** BR-102: a project stopped after its contract was signed. */
   PROJECT_STOPPED: 'PROJECT_STOPPED',
   STUDIO_HANDOFF_SENT: 'STUDIO_HANDOFF_SENT',
@@ -52,11 +51,10 @@ export type NotificationType = (typeof NOTIFICATION_TYPE)[keyof typeof NOTIFICAT
 
 /**
  * Oversight (2026-11-28): the project notifications the Admins also receive, so they can follow what matters without
- * working on the projects: a release, a take-down, a late or dead delivery and a cancelled or stopped project. A signed
+ * working on the projects: a release, a take-down, a late or dead delivery and a stopped project. A signed
  * contract is sent to them by the contract completion itself. The Admin who caused one is left out.
  */
 export const ADMIN_FOLLOWED_TYPES: ReadonlySet<NotificationType> = new Set<NotificationType>([
-  NOTIFICATION_TYPE.PROJECT_CANCELLED,
   NOTIFICATION_TYPE.PROJECT_STOPPED,
   NOTIFICATION_TYPE.EPISODE_PUBLISHED,
   NOTIFICATION_TYPE.EPISODE_UNPUBLISHED,

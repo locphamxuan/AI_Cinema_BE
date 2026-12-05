@@ -32,10 +32,28 @@ export class GuardrailsService {
     /cvv/i,
   ];
 
+  /**
+   * 04/12/2026: the AI serves only the account it talks to. A question about someone else's account (a friend,
+   * a relative, another account) gets the privacy reply, whatever the model wrote.
+   */
+  private readonly otherAccount = [
+    /(tài\s*khoản|ví|số\s*dư|gói|giao\s*dịch|lịch\s*sử|thiết\s*bị|mật\s*khẩu|email)[^.?!]{0,40}(của\s+)?(người\s+khác|tài\s*khoản\s+khác|bạn\s+(tôi|mình|em)|người\s+thân|(vợ|chồng|con|bố|mẹ|anh|chị)\s+(tôi|mình|em))/i,
+  ];
+
+  /** Contact details of a person never leave the AI, except the platform's own addresses. */
+  private readonly personalContact = [/[\w.+-]+@(?!aicinema\.)[\w-]+\.[\w.]+/i, /\b(?:\+?84|0)\d{9,10}\b/];
+
+  asksAboutAnotherAccount(question: string): boolean {
+    return this.otherAccount.some((pattern) => pattern.test(question));
+  }
+
   check(reply: string, confidence: number): GuardrailVerdict {
     const text = reply.trim();
     if (!text) {
       return { valid: false, reason: 'empty reply', action: 'escalate' };
+    }
+    if (this.personalContact.some((pattern) => pattern.test(text))) {
+      return { valid: false, reason: 'discloses personal contact details', action: 'block' };
     }
     if (this.sensitiveRequests.some((pattern) => pattern.test(text))) {
       return { valid: false, reason: 'asks for a secret', action: 'block' };

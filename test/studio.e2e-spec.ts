@@ -1,5 +1,6 @@
 import { INestApplication } from '@nestjs/common';
 import type { App } from 'supertest/types';
+import { PrismaService } from 'src/infrastructure/prisma/prisma.service';
 import { type Actor, bootApp, type Row, signIn } from './support/api';
 import { assignedProject } from './support/projects';
 
@@ -56,7 +57,9 @@ describe('Studio catalog (e2e)', () => {
 
   it('lists active studios on request and deletes only a studio nobody used', async () => {
     const unused = await admin.post<Studio>('/studios', { name: 'Hãng phim chưa dùng', email: `u-${email}` });
-    await admin.patch(`/studios/${unused.id}`, { isActive: false });
+    // The Admin no longer deactivates studios (04/12/2026): the API refuses the flag, but the filter still reads it.
+    await admin.patch(`/studios/${unused.id}`, { isActive: false }, 400);
+    await app.get(PrismaService).studio.update({ where: { id: unused.id }, data: { isActive: false } });
     const active = await reviewer.get<Studio[]>('/studios?active=true');
     const inactive = await reviewer.get<Studio[]>('/studios?active=false');
     expect(active.some((s) => s.id === unused.id)).toBe(false);

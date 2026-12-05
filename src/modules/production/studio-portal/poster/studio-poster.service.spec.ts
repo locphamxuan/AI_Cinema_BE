@@ -118,7 +118,7 @@ describe('StudioPosterService', () => {
       expect(storage.putBuffer).not.toHaveBeenCalled();
     });
 
-    it.each([ProjectStatus.STOPPED, ProjectStatus.CANCELLED, ProjectStatus.DRAFT, ProjectStatus.COMPLETED])(
+    it.each([ProjectStatus.STOPPED, ProjectStatus.DRAFT, ProjectStatus.COMPLETED])(
       'refuses a poster while the project is %s, as a film delivery',
       async (status) => {
         access.studioProject.mockResolvedValue({ id: 'p1', status });

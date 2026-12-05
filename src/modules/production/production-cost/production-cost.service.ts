@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
-import { ProductionCostEntryType, ProjectStatus } from '@prisma/client';
+import { ContractStatus, ProductionCostEntryType, ProjectStatus } from '@prisma/client';
 import type { AuthenticatedUser } from 'src/common/auth/authenticated-user';
 import { PrismaService, type PrismaTx } from 'src/infrastructure/prisma/prisma.service';
 import { AuditLogService } from 'src/modules/platform/audit-log/audit-log.service';
@@ -51,6 +51,21 @@ export class ProductionCostService {
   /** Serialises the cost writes of one project until the transaction ends. */
   async lock(tx: PrismaTx, projectId: string): Promise<void> {
     await tx.$queryRaw`SELECT id FROM movie_projects WHERE id = ${projectId}::uuid FOR UPDATE`;
+  }
+
+  /**
+   * 04/12/2026: once a contract round carries both signatures, the studio agreed to the budget, so nobody sets or
+   * corrects it any more (the cost tab is hidden then). Signing itself still records the contract price
+   * (coverSignedFee), and a studio change commits its fee against what is left.
+   */
+  async assertNotContracted(tx: PrismaTx, projectId: string): Promise<void> {
+    const signed = await tx.contract.count({ where: { projectId, status: ContractStatus.SIGNED } });
+    if (signed) {
+      throw new ConflictException({
+        message: 'The contract is signed; the production budget can no longer change',
+        details: { reason: 'BUDGET_LOCKED_BY_CONTRACT' },
+      });
+    }
   }
 
   /** Locks the project and refuses a fee above the budget left. Call inside the transaction that commits it. */
@@ -114,6 +129,7 @@ export class ProductionCostService {
         [...OPEN_PROJECT_STATUSES, ProjectStatus.UNDER_REVISION],
         'change the production budget',
       );
+      await this.assertNotContracted(tx, projectId);
       const reason = await this.assertEntry(tx, projectId, dto);
       const entry = await tx.productionCostEntry.create({
         data: { projectId, entryType: dto.entryType, amountVnd: BigInt(dto.amountVnd), reason, createdById: user.id },

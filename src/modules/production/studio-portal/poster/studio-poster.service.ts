@@ -31,7 +31,7 @@ export class StudioPosterService {
   async upload(projectId: string, file: Express.Multer.File | undefined, user: AuthenticatedUser) {
     const studioId = await this.accounts.studioOf(user);
     const project = await this.access.studioProject(projectId, studioId);
-    // Same rule as a film delivery: a stopped or cancelled project takes no new poster.
+    // Same rule as a film delivery: a stopped project takes no new poster.
     assertProjectStatus(project.status, DELIVERY_PROJECT_STATUSES, 'send a poster');
     if (!file?.size) throw new BadRequestException('Attach an image in the "file" field');
     const fileName = safeFileName(file.originalname);

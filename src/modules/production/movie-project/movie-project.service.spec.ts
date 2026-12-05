@@ -265,7 +265,7 @@ describe('MovieProjectService', () => {
     });
 
     it('refuses to edit a cancelled project', async () => {
-      access.project.mockResolvedValue({ id: 'p1', status: ProjectStatus.CANCELLED });
+      access.project.mockResolvedValue({ id: 'p1', status: ProjectStatus.STOPPED });
       await expect(service.update('p1', {}, ADMIN)).rejects.toBeInstanceOf(ConflictException);
       expect(prisma.$transaction).not.toHaveBeenCalled();
     });

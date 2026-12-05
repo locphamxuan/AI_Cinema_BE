@@ -8,8 +8,8 @@ import { ProjectAccessService } from 'src/modules/production/project-access/proj
 import { StudioAccountService } from 'src/modules/production/studio/studio-account.service';
 import { STUDIO_POSTER_FIELDS, studioPosterOf } from './poster/studio-poster.view';
 
-/** Why and when a project ended early (BR-39 cancel, BR-102 stop), shown to its studio. */
-const CLOSURE_FIELDS = { stopReason: true, stoppedAt: true, cancelReason: true, cancelledAt: true } as const;
+/** Why and when a project was stopped early (BR-102), shown to its studio. */
+const CLOSURE_FIELDS = { stopReason: true, stoppedAt: true } as const;
 
 /**
  * What a logged-in studio sees (MF-1): the projects it was sent a contract for, each season and episode script,

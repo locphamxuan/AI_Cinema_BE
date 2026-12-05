@@ -4,9 +4,9 @@ enum ProjectStatus {
   COMPLETED
   /// BR-56: a completed project with episodes taken down to be fixed
   UNDER_REVISION
-  /// Project stopped by Content Manager or Admin after contract signed; reason saved
+  /// Project stopped early by its Content Manager or the Admin, with a reason, before or after the contract was signed
+  /// (05/12/2026: CANCELLED was merged into it)
   STOPPED
-  CANCELLED
   /// Every episode was taken down for good (owner, 2026-12-01): final, still listed so the Admin may delete it.
   REMOVED
   /// Deleted by the Admin: hidden everywhere; the Coin ledger, contracts and audit trail stay.
@@ -33,13 +33,11 @@ model MovieProject {
   managerId       String        @map("manager_id") @db.Uuid
   /// The one studio of the project (BR-59), chosen by the Admin; it logs in with STUDIO accounts.
   studioId        String?       @map("studio_id") @db.Uuid
-  cancelReason    String?       @map("cancel_reason") @db.Text
   handedOffAt     DateTime?     @map("handed_off_at") @db.Timestamptz(6)
   completedAt     DateTime?     @map("completed_at") @db.Timestamptz(6)
-  cancelledAt     DateTime?     @map("cancelled_at") @db.Timestamptz(6)
-  /// Why the project was stopped (after contract signed); null if cancelled before contract.
+  /// Why the project was stopped.
   stopReason      String?       @map("stop_reason") @db.Text
-  /// When the project was stopped (after contract signed).
+  /// When the project was stopped.
   stoppedAt       DateTime?     @map("stopped_at") @db.Timestamptz(6)
   /// When the Content Manager pressed "Hoàn tất kịch bản" (every episode had its script); the contract went out then.
   scriptCompletedAt DateTime?   @map("script_completed_at") @db.Timestamptz(6)

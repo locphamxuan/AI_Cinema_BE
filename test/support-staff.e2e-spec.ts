@@ -49,10 +49,9 @@ describe('AI Customer Support — Staff hand-off (e2e)', () => {
     expect(list.data.some((c) => c.id === caseId)).toBe(true);
   });
 
-  it('staff reads the queue, stats, case and member context, and gets an AI draft', async () => {
+  it('staff reads the queue, case and member context, and gets an AI draft', async () => {
     const queue = await staff.get<{ data: Row[] }>('/admin/support/conversations');
     expect(queue.data.some((c) => c.id === caseId)).toBe(true);
-    await staff.get('/admin/support/stats');
     await staff.get(`/admin/support/conversations/${caseId}`);
     await staff.get(`/admin/support/conversations/${caseId}/member-context`);
     const draft = await staff.post<{ draft: string; sources: unknown[] }>(

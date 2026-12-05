@@ -32,7 +32,7 @@ export function parseAgentOutput(raw: string): AgentOutput | null {
   const value = parseJson(raw);
   if (!isRecord(value)) return null;
 
-  const reply = typeof value.reply === 'string' ? value.reply.trim() : '';
+  const reply = typeof value.reply === 'string' ? plainText(value.reply) : '';
   if (!reply) return null;
 
   const resolution =
@@ -57,6 +57,21 @@ export function parseAgentOutput(raw: string): AgentOutput | null {
     : [];
 
   return { reply, resolution, escalationReason, confidence, handoffSummary, quickReplies };
+}
+
+/**
+ * 04/12/2026: the mobile chat shows plain text, so markdown marks (bold, italics, headings, code) are taken off the
+ * reply even when the model writes them. Line breaks and "- " list items stay.
+ */
+export function plainText(reply: string): string {
+  return reply
+    .replace(/\*\*(.+?)\*\*/gs, '$1')
+    .replace(/__(.+?)__/gs, '$1')
+    .replace(/\*\*|__/g, '')
+    .replace(/^#{1,6}\s+/gm, '')
+    .replace(/^\s*\*\s+/gm, '- ')
+    .replace(/`([^`]*)`/g, '$1')
+    .trim();
 }
 
 function parseConfidence(value: unknown): number | null {

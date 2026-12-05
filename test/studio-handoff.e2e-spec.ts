@@ -174,8 +174,7 @@ describe('Studio contract and hand-off (e2e)', () => {
   it('changes the studio only with a reason, from the catalog, and keeps the history', async () => {
     const next = await newStudio(reviewer, 'Studio B');
     const inactive = await newStudio(reviewer, 'Studio C');
-    const admin = await reviewer.signInAs('admin@aicinema.com');
-    await admin.patch(`/studios/${inactive.id}`, { isActive: false });
+    await app.get(PrismaService).studio.update({ where: { id: inactive.id }, data: { isActive: false } });
     const path = `/projects/${project.id}/studio-change`;
 
     const reason = 'Hãng phim đầu tiên trễ hạn hai lần.';

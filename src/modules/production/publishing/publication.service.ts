@@ -238,7 +238,7 @@ export class PublicationService {
     const episode = liftProject(
       await tx.episode.findUniqueOrThrow({ where: { id: publication.episodeId }, include: WITH_PROJECT }),
     );
-    // A scheduled release of a project cancelled meanwhile never goes out (BR-39).
+    // A scheduled release of a project stopped meanwhile never goes out (BR-39).
     assertProjectStatus(episode.project.status, RELEASING_PROJECT, 'publish');
     await this.moveEpisode(tx, episode, EpisodeStatus.PUBLISHED);
     if (episode.revisionStartedAt) {

@@ -1,4 +1,4 @@
-import { Body, Controller, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Delete, HttpCode, HttpStatus, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { AuthenticatedUser } from 'src/common/auth/authenticated-user';
 import { PERMISSION } from 'src/common/auth/permissions';
@@ -6,6 +6,7 @@ import { CurrentUser } from 'src/common/decorators/current-user.decorator';
 import { RequirePermission } from 'src/common/decorators/require-permission.decorator';
 import { NewEpisodeDto, NewSeasonDto } from '../dto/create-movie-project.request.dto';
 import { UpdateEpisodeRequestDto, UpdateSeasonRequestDto } from '../dto/project-actions.request.dto';
+import { EpisodeRemovalService } from './episode-removal.service';
 import { ProjectStructureService } from './project-structure.service';
 
 const ID = new ParseUUIDPipe({ version: '4' });
@@ -15,7 +16,10 @@ const ID = new ParseUUIDPipe({ version: '4' });
 @RequirePermission(PERMISSION.PROJECT_MANAGE)
 @Controller()
 export class ProjectStructureController {
-  constructor(private readonly structure: ProjectStructureService) {}
+  constructor(
+    private readonly structure: ProjectStructureService,
+    private readonly removal: EpisodeRemovalService,
+  ) {}
 
   @Post('projects/:projectId/seasons')
   @ApiOperation({ summary: 'Add a season with its episodes (numbering continues across the movie)' })
@@ -54,5 +58,14 @@ export class ProjectStructureController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.structure.updateEpisode(episodeId, dto, user);
+  }
+
+  @Delete('episodes/:episodeId')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({
+    summary: 'Delete an episode added by mistake, while the structure is planned (later episodes move up)',
+  })
+  removeEpisode(@Param('episodeId', ID) episodeId: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.removal.remove(episodeId, user);
   }
 }
