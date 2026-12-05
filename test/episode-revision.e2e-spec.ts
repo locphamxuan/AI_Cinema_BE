@@ -58,7 +58,7 @@ describe('Episode taken down to be fixed (BR-56)', () => {
     expect((await detail()).status).toBe('COMPLETED');
   });
 
-  it('sends the episode back to the Creator with the reason; the movie is UNDER_REVISION', async () => {
+  it('sends the episode back to the studio with the reason; the movie is UNDER_REVISION', async () => {
     const release = await liveRelease(0);
     const after = await unpublish<Publication[]>(
       reviewer,
@@ -83,7 +83,7 @@ describe('Episode taken down to be fixed (BR-56)', () => {
     expect(notice?.body).toContain('giống một ca sĩ có thật');
   });
 
-  it('goes through delivery and review again; the Reviewer can still send content back', async () => {
+  it('goes through delivery and review again; the Content Manager can still send content back', async () => {
     const v2 = await deliver(creator, episodeId(0));
     await reviewer.post(
       `/media-assets/${v2.id}/reviews`,

@@ -13,9 +13,9 @@ export const episodesOf = (project: ProjectDetail) => project.seasons.flatMap((s
 
 /** Budget (VND) the Content Manager sets on every project of the helpers below. */
 export const PROJECT_BUDGET_VND = 100_000_000;
-/** Cost (VND) the helpers' studios quote and the Admin signs. */
+/** Cost (VND) the helpers' studios quote and the Content Manager signs. */
 export const HANDOFF_FEE_VND = 40_000_000;
-/** The body of a hand-off of the whole project at HANDOFF_FEE_VND (legacy Creator hand-off route). */
+/** The body of a hand-off of the whole project at HANDOFF_FEE_VND (legacy hand-off route). */
 export const HANDOFF = { offeredFeeVnd: HANDOFF_FEE_VND };
 
 const ADMIN_EMAIL = 'admin@aicinema.com';
@@ -115,7 +115,7 @@ const studios = new Map<string, Actor>();
 /** The same studio accounts, by the id of each episode they deliver. */
 const episodeStudios = new Map<string, Actor>();
 
-/** The project above, through the Final Script and a signed contract: IN_PRODUCTION, its studio delivering. */
+/** The project above, through completed scripts and a signed contract: IN_PRODUCTION, its studio delivering. */
 export async function projectInProduction(reviewer: Actor, episodes = 2): Promise<ProjectDetail> {
   const project = await assignedProject(reviewer, episodes);
   await finalScript(reviewer, project.id);

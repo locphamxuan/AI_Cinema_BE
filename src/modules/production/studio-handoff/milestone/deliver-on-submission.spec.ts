@@ -75,7 +75,7 @@ describe('reopenOnChanges', () => {
     return { tx, auditLog, run: (c = change) => reopenOnChanges(tx as never, auditLog as never, c) };
   };
 
-  it('moves a DELIVERED hand-off back to IN_PROGRESS when the Reviewer asks for changes', async () => {
+  it('moves a DELIVERED hand-off back to IN_PROGRESS when the Content Manager asks for changes', async () => {
     const { tx, auditLog, run } = setupReopen(1);
     await expect(run()).resolves.toBe(true);
     expect(tx.studioHandoff.updateMany).toHaveBeenCalledWith({

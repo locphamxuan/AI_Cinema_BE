@@ -18,8 +18,8 @@ export function isRefusal(error: unknown): boolean {
 }
 
 /**
- * Puts a scheduled release that cannot go out back in the Reviewer's hands: the schedule is
- * withdrawn, the episode returns to COMPLIANCE_PASSED and the Reviewer is told why.
+ * Puts a scheduled release that cannot go out back in the Content Manager's hands: the schedule
+ * is withdrawn, the episode returns to COMPLIANCE_PASSED and the Content Manager is told why.
  */
 export async function withdrawFailedRelease(
   tx: PrismaTx,

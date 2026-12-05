@@ -10,7 +10,7 @@ import { businessDay } from 'src/common/time/business-day';
 
 /**
  * BR-38: an episode past its due date without a delivery is flagged once, to its studio, its
- * Reviewer and the Admins (who may change the studio). The dashboard reads overdue episodes straight from due_date and status.
+ * Content Manager and the Admins. The dashboard reads overdue episodes straight from due_date and status.
  */
 @Injectable()
 export class OverdueEpisodesJob implements OnModuleInit {

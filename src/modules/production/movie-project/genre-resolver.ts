@@ -4,7 +4,7 @@ import { PrismaService, type PrismaTx } from 'src/infrastructure/prisma/prisma.s
 const MAX_GENRES_PER_MOVIE = 5;
 
 /**
- * The genre ids of a project from the ids and the names the Reviewer sent. A name the genres table does not
+ * The genre ids of a project from the ids and the names the Content Manager sent. A name the genres table does not
  * have yet is added on the spot (matched ignoring case), so a new project never fails on a missing genre.
  */
 export async function resolveGenreIds(

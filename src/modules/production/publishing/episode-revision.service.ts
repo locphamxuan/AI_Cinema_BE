@@ -7,7 +7,7 @@ import { ContentReviewService } from 'src/modules/production/content-review/cont
 import { liftProject, WITH_PROJECT } from 'src/modules/production/project-access/project-relations';
 
 /**
- * BR-56: a published episode taken down to be fixed. It goes back to the Creator with the
+ * BR-56: a published episode taken down to be fixed. It goes back to the studio with the
  * reason, like a review asking for changes, and stays listed as under maintenance until a fixed
  * version is released. Members who unlocked it keep their access and are not refunded; telling
  * them hooks in here once MF-2 records who unlocked what. A completed movie is UNDER_REVISION

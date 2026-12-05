@@ -34,7 +34,7 @@ export interface ReadyResult {
 
 /**
  * MF-1 step 7 (Media Ready?): READY sends the episode to review, FAILED gives it back to the
- * Creator (BR-16). Both are written with their content event and notification in one transaction.
+ * studio (BR-16). Both are written with their content event and notification in one transaction.
  */
 @Injectable()
 export class MediaOutcomeService {
@@ -115,7 +115,7 @@ export class MediaOutcomeService {
     });
   }
 
-  /** Marks the delivery FAILED and gives the episode back to the Creator (BR-16). */
+  /** Marks the delivery FAILED and gives the episode back to the studio (BR-16). */
   async fail(mediaAssetId: string, reason: string): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
       const asset = await tx.mediaAsset.findUnique({
@@ -149,7 +149,7 @@ export class MediaOutcomeService {
         tx,
       );
       if (!moved.count || !DELIVERY_PROJECT_STATUSES.includes(project.status)) return;
-      // The studio delivered it and fixes it (MF-1, 08/11/2026); the Reviewer follows along.
+      // The studio delivered it and fixes it (MF-1, 08/11/2026); the Content Manager follows along.
       const studio = await this.notifications.studioAccountIds(project.studioId, tx);
       await this.notifications.notify(
         [...studio, project.managerId],

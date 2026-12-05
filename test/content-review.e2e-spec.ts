@@ -46,10 +46,10 @@ describe('Content review, AI label and compliance (e2e)', () => {
   afterAll(() => app.close());
 
   const episodeId = (i: number) => episodesOf(project)[i].id;
-  // MF-1 §5: the Reviewer works with the studio directly; its account hears about every decision.
+  // MF-1 §5: the Content Manager works with the studio directly; its account hears about every decision.
   const studioBell = async () => (await studioOf(project.id).get<Bell>('/notifications?limit=100')).data;
 
-  it('shows the Reviewer the disclosure and how far the length is from the target (BR-31)', async () => {
+  it('shows the Content Manager the disclosure and how far the length is from the target (BR-31)', async () => {
     const v1 = await deliver(creator, episodeId(0));
     const sheet = await reviewer.get<Sheet>(`/media-assets/${v1.id}/review-sheet`);
 
@@ -65,7 +65,7 @@ describe('Content review, AI label and compliance (e2e)', () => {
     await otherReviewer.get(`/media-assets/${v1.id}/review-sheet`, 404);
   });
 
-  it('is decided only by the Reviewer in charge; changes need feedback for the studio (BR-18)', async () => {
+  it('is decided only by the Content Manager in charge; changes need feedback for the studio (BR-18)', async () => {
     const [v1] = await reviewer.get<Sheet[]>(`/episodes/${episodeId(0)}/media`);
     const path = `/media-assets/${v1.id}/reviews`;
     await creator.post(path, { decision: 'APPROVED' }, 404);
@@ -162,7 +162,7 @@ describe('Content review, AI label and compliance (e2e)', () => {
     sheet = await reviewer.post<Sheet>(`/media-assets/${v1.id}/compliance-checks`, ALL_CLEAR, 200);
     expect(sheet.episode.status).toBe('COMPLIANCE_PASSED');
 
-    // Until it is scheduled, the Reviewer can still send it back.
+    // Until it is scheduled, the Content Manager can still send it back.
     sheet = await reviewer.post<Sheet>(
       `/media-assets/${v1.id}/reviews`,
       { decision: 'CHANGES_REQUESTED', comments: 'Phát hiện lỗi phụ đề ở cuối tập.' },

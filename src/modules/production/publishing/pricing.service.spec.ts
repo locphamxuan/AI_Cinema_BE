@@ -76,7 +76,7 @@ describe('PricingService', () => {
     await expect(service.setPrice('e1', 50, ADMIN)).resolves.toMatchObject({ inRange: true });
   });
 
-  it('refuses to price an episode of a cancelled project', async () => {
+  it('refuses to price an episode of a stopped project', async () => {
     access.episode.mockResolvedValue({ ...EPISODE, project: { ...EPISODE.project, status: ProjectStatus.STOPPED } });
     await expect(service.setPrice('e1', 20, ADMIN)).rejects.toBeInstanceOf(ConflictException);
     expect(db.episode.update).not.toHaveBeenCalled();
@@ -116,7 +116,7 @@ describe('PricingService', () => {
     });
   });
 
-  it('refuses to flag an episode of a cancelled project', async () => {
+  it('refuses to flag an episode of a stopped project', async () => {
     access.episode.mockResolvedValue({ ...EPISODE, project: { ...EPISODE.project, status: ProjectStatus.STOPPED } });
     await expect(service.setAccessFlags('e1', { isFreeForMember: true }, ADMIN)).rejects.toBeInstanceOf(
       ConflictException,

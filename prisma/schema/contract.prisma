@@ -16,9 +16,9 @@ enum ContractStatus {
   SUPERSEDED
 }
 
-/// One row per round of a project's production-cost negotiation with its studio (MF-1 §3–4): once Admin
-/// approves the Final Script the system sends a template with no cost, the studio fills it in and signs, then
-/// Admin and studio counter-propose until one round has both signatures. Signing hands the project off to the
+/// One row per round of a project's production-cost negotiation with its studio (MF-1 §3–4): once the Content
+/// Manager completes the episode scripts the system sends a template priced at the budget ceiling, the studio signs
+/// it or quotes less, then the Content Manager and the studio counter-propose until one round has both signatures. Signing hands the project off to the
 /// studio: the hand-off is created then (handoff_id), with the signed cost as its fee.
 model Contract {
   id              String              @id @default(uuid()) @db.Uuid
@@ -72,8 +72,8 @@ enum ContractDocumentSide {
 
 /// MF-1 (22/11/2026): the signed copies of a round, all rendered by the system from the same contract template
 /// as the unsigned one, with the uploaded signature image(s) drawn in the signature block (see ContractSignature).
-/// One row per side per round; the objects are private and only streamed to the Admin, the Reviewer of the
-/// project and the studio of the contract.
+/// One row per side per round; the objects are private and only streamed to the Admin, the Content Manager
+/// of the project and the studio of the contract.
 model ContractDocument {
   id           String               @id @default(uuid()) @db.Uuid
   contractId   String               @map("contract_id") @db.Uuid

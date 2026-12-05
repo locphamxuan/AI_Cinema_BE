@@ -31,7 +31,7 @@ export async function missingForRelease(
 }
 
 /**
- * BR-52/BR-56: when the Admin takes a published episode down, the Reviewer in charge and the lead Creator learn it
+ * BR-52/BR-56: when a published episode is taken down, the Content Manager in charge learns it
  * with the reason (the Admins follow along through the MF-1 fan-out); the studio is told by the revision itself.
  */
 export function announceTakedown(

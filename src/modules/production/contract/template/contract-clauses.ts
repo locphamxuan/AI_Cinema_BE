@@ -1,6 +1,6 @@
 /**
  * Text of the MF-1 production contract. The same 14 articles make the unsigned contract the studio receives once
- * the Admin approves the Final Script, priced at the budget ceiling, and every demo PDF built from it.
+ * the Content Manager completes the episode scripts, priced at the budget ceiling, and every demo PDF built from it.
  */
 export interface ContractParty {
   name: string;

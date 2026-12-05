@@ -18,6 +18,8 @@ const PIPELINE_ROW = {
         orderBy: { episodeNumber: 'asc' },
         select: {
           id: true,
+          seasonId: true,
+          season: { select: { seasonNumber: true } },
           episodeNumber: true,
           title: true,
           status: true,
@@ -38,6 +40,20 @@ const PIPELINE_ROW = {
 } satisfies Prisma.MovieProjectInclude;
 
 type PipelineRow = Prisma.MovieProjectGetPayload<{ include: typeof PIPELINE_ROW }>;
+type PipelineEpisodeRow = PipelineRow['movie']['episodes'][number];
+
+/**
+ * Episodes are numbered across the whole film; a multi-season film names them by season ("Mùa 3 · Tập 2"), so each
+ * one also carries its season number and its place within that season.
+ */
+export function withSeasonPlace(episodes: PipelineEpisodeRow[]) {
+  const seen = new Map<string, number>();
+  return episodes.map(({ season, ...episode }) => {
+    const seasonEpisodeNumber = (seen.get(episode.seasonId) ?? 0) + 1;
+    seen.set(episode.seasonId, seasonEpisodeNumber);
+    return { ...episode, seasonNumber: season.seasonNumber, seasonEpisodeNumber };
+  });
+}
 
 function pipelineView(row: PipelineRow, lastActivityAt: Date | undefined) {
   const {
@@ -51,7 +67,7 @@ function pipelineView(row: PipelineRow, lastActivityAt: Date | undefined) {
     _count: { episodes: movieCount.episodes },
     lastActivityAt: lastActivityAt ?? project.updatedAt,
     genres: genres.map(({ genre }) => genre),
-    episodes,
+    episodes: withSeasonPlace(episodes),
     contract: contracts[0] ?? null,
   };
 }

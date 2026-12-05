@@ -61,8 +61,9 @@ export class StudioContractService {
 
   /**
    * Studio: signs the contract it was sent with its signature image. Without a cost it signs at the value printed
-   * on it, the project budget; with one it proposes another price, higher or lower (owner, 2026-12-01). Either way the
-   * Content Manager countersigns next, and a higher signed price raises the budget.
+   * on it, the project budget, which stays AI Cinema's offer; with another one it proposes its own price, higher or
+   * lower (owner, 2026-12-01). The Content Manager then countersigns, or counter-proposes only a price the studio
+   * named (owner, 05/12/2026); a higher signed price raises the budget.
    */
   async propose(contractId: string, proposedVnd: number | undefined, actor: StudioActor): Promise<Detailed> {
     const round = await this.own(contractId, actor.studioId);
@@ -70,6 +71,7 @@ export class StudioContractService {
     const prepared = await this.prepare(round, actor.userId);
     const drawnCeiling = await this.handoffs.ceiling(this.prisma, round.projectId, round.handoffId);
     const costVnd = proposedVnd ?? drawnCeiling;
+    const accepted = costVnd === drawnCeiling;
     const draw = () => {
       assertBudgetLeft(costVnd);
       return this.signatures.render(contractId, prepared, actor.userId, false, {
@@ -88,7 +90,7 @@ export class StudioContractService {
         data: {
           costVnd: BigInt(costVnd),
           ceilingVnd: BigInt(ceiling),
-          proposedBy: ContractProposedBy.STUDIO,
+          proposedBy: accepted ? ContractProposedBy.ADMIN : ContractProposedBy.STUDIO,
           studioSignedAt: prepared.signedAt,
           status: ContractStatus.STUDIO_SIGNED,
         },
@@ -100,8 +102,12 @@ export class StudioContractService {
         this.notifications,
         tx,
         proposed,
-        `Hãng phim "${proposed.studio.name}" báo giá ${vnd(costVnd)} và đã ký hợp đồng, chờ bạn ký hoặc đề xuất giá khác.`,
-        `Bạn đã báo giá ${vnd(costVnd)} và ký hợp đồng, chờ AI Cinema ký xác nhận.`,
+        accepted
+          ? `Hãng phim "${proposed.studio.name}" đã ký hợp đồng với giá ngân sách ${vnd(costVnd)}, chờ bạn ký xác nhận.`
+          : `Hãng phim "${proposed.studio.name}" đề xuất giá ${vnd(costVnd)} và đã ký hợp đồng, chờ bạn ký hoặc đề xuất giá khác.`,
+        accepted
+          ? `Bạn đã ký hợp đồng với giá ngân sách ${vnd(costVnd)}, chờ AI Cinema ký xác nhận.`
+          : `Bạn đã đề xuất giá ${vnd(costVnd)} và ký hợp đồng, chờ AI Cinema ký xác nhận.`,
       );
       return proposed;
     });

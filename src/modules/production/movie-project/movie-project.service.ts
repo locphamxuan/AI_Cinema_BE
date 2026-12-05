@@ -223,7 +223,7 @@ export class MovieProjectService {
       'edit the project',
     );
     if (dto.studioId && dto.studioId !== project.studioId) {
-      // The studio is picked at creation, on the Final Script, or by a studio change after the hand-off: never by a
+      // The studio is picked at creation, when the scripts are completed, or by a studio change: never by a
       // plain edit, which would skip the contract.
       throw new ForbiddenException('Pick the studio at creation, on the Final Script or by a studio change');
     }

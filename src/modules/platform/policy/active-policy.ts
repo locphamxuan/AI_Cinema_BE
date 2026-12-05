@@ -2,7 +2,7 @@ import { ConflictException } from '@nestjs/common';
 import type { PolicyType, Prisma } from '@prisma/client';
 import type { PrismaTx } from 'src/infrastructure/prisma/prisma.service';
 
-/** Policies switched on whose validity window covers `now`: the ones a Reviewer must follow. */
+/** Policies switched on whose validity window covers `now`: the ones a Content Manager must follow. */
 export function inForceWhere(now = new Date()): Prisma.PolicyWhereInput {
   return {
     isActive: true,

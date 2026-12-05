@@ -16,8 +16,8 @@ import {
 
 /**
  * MF-1 §5–6 (07/11/2026): once the studio's film passed review, the AI label and the four compliance checks, the
- * Reviewer confirms it as the Final Film and the Admin is told. The Admin publishes it, or sends it back to the
- * Reviewer with a reason — never to the studio: the Reviewer then asks the studio for the changes (content
+ * Content Manager confirms it as the Final Film and the Admins are told. The Content Manager publishes it, or sends
+ * it back with a reason — never to the studio: the Content Manager then asks the studio for the changes (content
  * review), which clears the confirmation until the new version is confirmed again.
  */
 @Injectable()
@@ -33,7 +33,7 @@ export class FinalFilmService {
     const episode = await this.access.episode(episodeId, reviewer, 'manager');
     assertProjectStatus(episode.project.status, DELIVERY_PROJECT_STATUSES, 'confirm the Final Film');
     assertEpisodeStatus(episode.status, [EpisodeStatus.COMPLIANCE_PASSED], 'confirm the Final Film');
-    // 2026-11-11: the Admin prices the episode after this step, so no price is asked for here; the release gate
+    // 2026-11-11: the episode is priced after this step, so no price is asked for here; the release gate
     // (PublicationService.missingForRelease and the publish_compliance_gate trigger) still refuses an unpriced episode.
     if (episode.finalConfirmedAt) throw new ConflictException('The Final Film is already confirmed');
     return this.prisma.$transaction(async (tx) => {

@@ -36,7 +36,7 @@ function setup(episode: Record<string, unknown>) {
 }
 
 describe('FinalFilmService (MF-1 §5–6)', () => {
-  it('lets the Reviewer confirm a compliant, priced version and tells the Admins', async () => {
+  it('lets the Content Manager confirm a compliant, priced version and tells the Admins', async () => {
     const { service, db, notifications } = setup({});
     await service.confirm('e1', { id: 'rev', role: 'CONTENT_MANAGER' });
     expect(db.episode.updateMany).toHaveBeenCalledWith(
@@ -51,13 +51,13 @@ describe('FinalFilmService (MF-1 §5–6)', () => {
     ).rejects.toThrow(ConflictException);
   });
 
-  it('confirms an unpriced episode: the Admin prices it afterwards, before publishing (2026-11-11)', async () => {
+  it('confirms an unpriced episode: the Content Manager prices it afterwards, before publishing', async () => {
     const { service, db } = setup({ coinPrice: null });
     await service.confirm('e1', { id: 'rev', role: 'CONTENT_MANAGER' });
     expect(db.episode.updateMany).toHaveBeenCalled();
   });
 
-  it('sends a confirmed Final Film back to the Reviewer, never to the studio', async () => {
+  it('sends a confirmed Final Film back to the Content Manager, never to the studio', async () => {
     const { service, db, notifications } = setup({ finalConfirmedAt: new Date() });
     await service.reject('e1', 'Cảnh cuối quá tối', { id: 'admin', role: 'ADMIN' });
     expect(db.episode.updateMany).toHaveBeenCalledWith(
@@ -66,7 +66,7 @@ describe('FinalFilmService (MF-1 §5–6)', () => {
     expect(notifications.notify).toHaveBeenCalledWith(['rev'], expect.anything(), db);
   });
 
-  it('refuses the Final Film of a cancelled project (audit 2026-11-12)', async () => {
+  it('refuses the Final Film of a stopped project (audit 2026-11-12)', async () => {
     const { service } = setup({ project: { managerId: 'rev', status: 'STOPPED' } });
     await expect(service.confirm('e1', { id: 'rev' } as never)).rejects.toThrow(/STOPPED/);
     await expect(service.reject('e1', 'x', { id: 'admin' } as never)).rejects.toThrow(/STOPPED/);

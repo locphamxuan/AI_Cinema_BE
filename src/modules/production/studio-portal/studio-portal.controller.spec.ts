@@ -88,7 +88,7 @@ describe('StudioPortalController', () => {
 });
 
 describe('ContractController', () => {
-  it('lets the Admin and the Reviewer download the unsigned template of a round', async () => {
+  it('lets the Admin and the Content Manager download the unsigned template of a round', async () => {
     const templates = { forStaff: jest.fn().mockResolvedValue('pdf') };
     const controller = new ContractController({} as never, {} as never, templates as never);
     await expect(controller.template('k1', user)).resolves.toBe('pdf');

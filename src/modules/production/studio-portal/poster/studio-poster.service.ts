@@ -15,7 +15,7 @@ import { StudioAccountService } from 'src/modules/production/studio/studio-accou
 import { studioPosterOf } from './studio-poster.view';
 
 /**
- * The poster image a studio sends with its film (22/11/2026). It is kept private: the Reviewer or the Admin
+ * The poster image a studio sends with its film (22/11/2026). It is kept private: the Content Manager or the Admin
  * downloads it and sets it as the movie poster through the usual artwork upload.
  */
 @Injectable()
@@ -78,7 +78,7 @@ export class StudioPosterService {
     return { studioPoster: studioPosterOf(saved) };
   }
 
-  /** The poster the studio sent, as a download for the Reviewer in charge or the Admin. */
+  /** The poster the studio sent, as a download for the Content Manager in charge or the Admin. */
   async download(projectId: string, user: AuthenticatedUser) {
     await this.access.project(projectId, user, 'read');
     const project = await this.prisma.movieProject.findUniqueOrThrow({

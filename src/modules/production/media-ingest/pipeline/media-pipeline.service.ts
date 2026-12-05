@@ -62,7 +62,7 @@ export class MediaPipelineService implements OnModuleInit, OnApplicationBootstra
 
   /**
    * Without Redis a job lives in the request that started it, so a restart cuts it off and leaves
-   * the episode PROCESSING. Such deliveries are failed at start-up so the Creator can retry them.
+   * the episode PROCESSING. Such deliveries are failed at start-up so the studio can retry them.
    * With Redis, BullMQ picks stalled jobs up again by itself.
    */
   async onApplicationBootstrap() {

@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
-import { ContractDocumentSide, ContractStatus } from '@prisma/client';
+import { ContractDocumentSide, ContractProposedBy, ContractStatus } from '@prisma/client';
 import type { PrismaService } from 'src/infrastructure/prisma/prisma.service';
 import type { AuditLogService } from 'src/modules/platform/audit-log/audit-log.service';
 import type { NotificationService } from 'src/modules/platform/notification/notification.service';
@@ -126,7 +126,13 @@ describe('StudioContractService', () => {
     await service.propose('c1', 250_000_000, ACTOR);
 
     expect(db.contract.update).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ costVnd: 250_000_000n, ceilingVnd: 200_000_000n }) }),
+      expect.objectContaining({
+        data: expect.objectContaining({
+          costVnd: 250_000_000n,
+          ceilingVnd: 200_000_000n,
+          proposedBy: ContractProposedBy.STUDIO,
+        }),
+      }),
     );
   });
 
@@ -142,7 +148,14 @@ describe('StudioContractService', () => {
     expect(signatures.prepare).toHaveBeenCalledWith('p1', ContractDocumentSide.STUDIO, ACTOR.userId);
     expect(handoffs.ceiling).toHaveBeenCalledWith(db, 'p1', null);
     expect(db.contract.update).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ costVnd: 200_000_000n, ceilingVnd: 200_000_000n }) }),
+      expect.objectContaining({
+        data: expect.objectContaining({
+          costVnd: 200_000_000n,
+          ceilingVnd: 200_000_000n,
+          // The budget printed on the template stays AI Cinema's offer (owner, 05/12/2026).
+          proposedBy: ContractProposedBy.ADMIN,
+        }),
+      }),
     );
   });
 

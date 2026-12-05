@@ -133,7 +133,7 @@ describe('SessionTokenService.rotate', () => {
   });
 
   it('opens one more session on each login and never ends the sessions of other accounts or windows', async () => {
-    // The owner signs in as Creator, Reviewer and Admin in three windows: three independent token families.
+    // The owner signs in as Content Manager, Staff and Admin in three windows: three independent token families.
     prisma.refreshToken.create.mockResolvedValue({});
     const pairs = await Promise.all(
       ['u-creator', 'u-reviewer', 'u-admin'].map((id) => service.issue({ id, role: 'ADMIN' })),

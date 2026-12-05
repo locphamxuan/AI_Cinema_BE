@@ -33,7 +33,7 @@ function setup() {
 }
 
 describe('ContentReviewService.requestChanges (BR-18, MF-1 §5)', () => {
-  it("tells the studio's accounts directly, not the Creators", async () => {
+  it("tells the studio's accounts directly", async () => {
     const { service, tx, notifications, asset } = setup();
     await service.requestChanges(tx as never, asset, 'rev', 'Sửa cảnh 3');
     expect(notifications.studioAccountIds).toHaveBeenCalledWith('s1', tx);
@@ -43,7 +43,7 @@ describe('ContentReviewService.requestChanges (BR-18, MF-1 §5)', () => {
     expect(`${content.title} ${content.body}`).not.toMatch(/Reviewer|Admin|Content Manager/);
   });
 
-  it('notifies the studio with the Reviewer in charge as its contact, even when an Admin took the episode down', async () => {
+  it('notifies the studio with the Content Manager in charge as its contact, even when an Admin took the episode down', async () => {
     const { service, tx, notifications, asset } = setup();
     await service.requestChanges(tx as never, asset, 'admin', 'Sửa cảnh 3');
     expect(notifications.notify).toHaveBeenCalledWith(

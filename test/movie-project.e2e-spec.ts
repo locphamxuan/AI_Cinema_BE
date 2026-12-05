@@ -124,7 +124,7 @@ describe('Movie projects (e2e)', () => {
   it('gives a project one active studio from the catalog (BR-59)', async () => {
     const studio = await newStudio(reviewer);
     const admin = await reviewer.signInAs('admin@aicinema.com');
-    // A plain edit never changes the studio (creation, Final Script or studio change do); only the Admin manages the catalog.
+    // A plain edit never changes the studio (creation, completing the scripts or a studio change do); only the Admin manages the catalog.
     await reviewer.patch(`/projects/${projectId}`, { studioId: studio.id }, 403);
     await reviewer.patch(`/studios/${studio.id}`, { note: 'Đối tác' }, 403);
     // 04/12/2026: the Admin no longer deactivates a studio; an unknown isActive field is refused.

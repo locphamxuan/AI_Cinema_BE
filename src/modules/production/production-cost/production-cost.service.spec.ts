@@ -45,7 +45,7 @@ describe('ProductionCostService', () => {
     access.project.mockResolvedValue(PROJECT);
   });
 
-  it('sets the budget once and tells the Reviewer', async () => {
+  it('sets the budget once and tells the Content Manager', async () => {
     state(0);
     await service.addEntry('p1', { entryType: ProductionCostEntryType.BUDGET, amountVnd: 150_000_000 }, ADMIN);
     expect(db.$queryRaw).toHaveBeenCalled();

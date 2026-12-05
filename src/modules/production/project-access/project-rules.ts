@@ -10,7 +10,7 @@ export const OPEN_PROJECT_STATUSES: ProjectStatus[] = [ProjectStatus.DRAFT, Proj
  */
 export const DELIVERY_PROJECT_STATUSES: ProjectStatus[] = [ProjectStatus.IN_PRODUCTION, ProjectStatus.UNDER_REVISION];
 
-/** Before the Reviewer approves a delivery the studio can still be asked for another length (BR-31). */
+/** Before the Content Manager approves a delivery the studio can still be asked for another length (BR-31). */
 export const EPISODE_STATUSES_BEFORE_APPROVAL: EpisodeStatus[] = [
   EpisodeStatus.DRAFT,
   EpisodeStatus.AWAITING_MEDIA,

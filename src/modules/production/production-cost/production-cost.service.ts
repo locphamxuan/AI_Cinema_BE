@@ -14,9 +14,9 @@ import type { AddCostEntryRequestDto } from './dto/add-cost-entry.request.dto';
 const vnd = (amount: number) => `${new Intl.NumberFormat('vi-VN').format(amount)} VND`;
 
 /**
- * Production cost of a movie in VND (BR-45, BR-46): an append-only ledger whose sum is the budget. The Admin
- * sets the budget when the project is ideated and corrects it with a reason; more cost is granted only on a
- * Reviewer's request (cost-request). Hand-offs commit their offered fee against the budget, so a new fee can
+ * Production cost of a movie in VND (BR-45, BR-46): an append-only ledger whose sum is the budget. The Content
+ * Manager sets the budget when the project is created and corrects it with a reason until the contract is signed
+ * (then it is locked). Hand-offs commit their offered fee against the budget, so a new fee can
  * never exceed what is left. Every write locks the project row, so two fees cannot both take the last VND.
  */
 @Injectable()
@@ -40,7 +40,7 @@ export class ProductionCostService {
     return summariseCost(Number(entries._sum.amountVnd ?? 0n), handoffs);
   }
 
-  /** True once the Admin set the budget (BR-12). */
+  /** True once the Content Manager set the budget (BR-12). */
   async isFunded(projectId: string, tx?: PrismaTx): Promise<boolean> {
     const budgets = await (tx ?? this.prisma).productionCostEntry.count({
       where: { projectId, entryType: ProductionCostEntryType.BUDGET },

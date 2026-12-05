@@ -22,7 +22,7 @@ export const ARTWORK_KINDS = [
   FILE_KINDS.avif,
 ];
 
-/** The poster of a project (the Reviewer in charge or the Admin) and the thumbnail of an episode (the Reviewer). */
+/** The poster of a project (the Content Manager in charge or whoever may publish) and the thumbnail of an episode. */
 @Injectable()
 export class ArtworkService {
   constructor(
@@ -33,7 +33,7 @@ export class ArtworkService {
   ) {}
 
   async uploadPoster(projectId: string, file: Express.Multer.File | undefined, user: AuthenticatedUser) {
-    // The Reviewer in charge, or the Admin who publishes (it puts up the poster the studio sent).
+    // The Content Manager in charge, or an account that may publish (it puts up the poster the studio sent).
     const role = (await this.access.canPublish(user)) ? 'read' : 'manager';
     const project = await this.access.project(projectId, user, role);
     assertProjectStatus(project.status, EDITABLE_PROJECT_STATUSES, 'change the poster');
