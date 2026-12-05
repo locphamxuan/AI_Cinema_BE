@@ -82,7 +82,7 @@ describe('ArtworkService', () => {
   });
 
   it('refuses a project that can no longer be edited', async () => {
-    access.project.mockResolvedValue({ id: 'm1', status: ProjectStatus.CANCELLED });
+    access.project.mockResolvedValue({ id: 'm1', status: ProjectStatus.STOPPED });
 
     await expect(service.uploadPoster('m1', file(), reviewer)).rejects.toThrow(ConflictException);
     expect(storage.putBuffer).not.toHaveBeenCalled();

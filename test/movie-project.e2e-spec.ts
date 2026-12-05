@@ -206,12 +206,14 @@ describe('Movie projects (e2e)', () => {
     );
   });
 
-  it('cancels a project with a reason, once (BR-39)', async () => {
+  it('stops a project without a signed contract with a reason, once: STOPPED, no separate cancel (BR-102, 05/12/2026)', async () => {
     const admin = await reviewer.signInAs('admin@aicinema.com');
-    await creator.post(`/projects/${projectId}/cancel`, { reason: 'Hãng phim không nhận dự án.' }, 404);
-    await admin.post(`/projects/${projectId}/cancel`, { reason: '' }, 400);
-    await admin.post(`/projects/${projectId}/cancel`, { reason: 'Hãng phim không nhận dự án.' }, 204);
-    await admin.post(`/projects/${projectId}/cancel`, { reason: 'Again please.' }, 409);
-    expect((await reviewer.get<Project>(`/projects/${projectId}`)).status).toBe('CANCELLED');
+    await creator.post(`/projects/${projectId}/stop`, { reason: 'Hãng phim không nhận dự án.' }, 404);
+    await admin.post(`/projects/${projectId}/stop`, { reason: '' }, 400);
+    await admin.post(`/projects/${projectId}/cancel`, { reason: 'Hãng phim không nhận dự án.' }, 404);
+    await admin.post(`/projects/${projectId}/stop`, { reason: 'Hãng phim không nhận dự án.' }, 204);
+    await admin.post(`/projects/${projectId}/stop`, { reason: 'Again please.' }, 409);
+    const stopped = await reviewer.get<Project & { stopReason: string | null }>(`/projects/${projectId}`);
+    expect(stopped).toMatchObject({ status: 'STOPPED', stopReason: 'Hãng phim không nhận dự án.' });
   });
 });

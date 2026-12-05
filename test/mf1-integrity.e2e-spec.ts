@@ -50,29 +50,29 @@ describe('MF-1 integrity (e2e)', () => {
     ).rejects.toThrow(/BR-14/);
   });
 
-  it('withdraws scheduled releases when the project is cancelled, so the scheduler skips them (BR-39)', async () => {
+  it('withdraws scheduled releases when the project is stopped, so the scheduler skips them (BR-39, BR-102)', async () => {
     await priceEpisode(reviewer, episodeId(0), 5);
     // Nothing goes out before every episode of the project is finished (03/12/2026).
     await readyEpisode(reviewer, creator, episodeId(1), 5);
     await releaseEpisode(reviewer, `/episodes/${episodeId(0)}/publications`, { scheduledAt: inHours(1) });
 
     const admin = await reviewer.signInAs('admin@aicinema.com');
-    await admin.post(`/projects/${project.id}/cancel`, { reason: 'Nhà tài trợ rút vốn.' }, 204);
+    await admin.post(`/projects/${project.id}/stop`, { reason: 'Nhà tài trợ rút vốn.' }, 204);
 
     const [release] = await reviewer.get<Publication[]>(`/episodes/${episodeId(0)}/publications`);
     expect(release.unpublishedAt).not.toBeNull();
-    expect(release.unpublishNote).toBe('Project cancelled: Nhà tài trợ rút vốn.');
+    expect(release.unpublishNote).toBe('Project stopped: Nhà tài trợ rút vốn.');
     expect(await app.get(PublicationService).publishDue(new Date(Date.now() + 2 * 3_600_000))).toBe(0);
     expect((await prisma.episode.findUniqueOrThrow({ where: { id: episodeId(0) } })).status).toBe('COMPLIANCE_PASSED');
   });
 
-  it('never releases an episode of a cancelled project, whatever writes it (BR-39)', async () => {
+  it('never releases an episode of a stopped project, whatever writes it (BR-39)', async () => {
     await expect(prisma.episode.update({ where: { id: episodeId(0) }, data: { status: 'PUBLISHED' } })).rejects.toThrow(
       /BR-39/,
     );
   });
 
-  it('keeps a cancelled project out of the public catalog', async () => {
+  it('keeps a stopped project with nothing released out of the public catalog', async () => {
     await reviewer.get(`/movies/${project.id}`, 404);
   });
 });

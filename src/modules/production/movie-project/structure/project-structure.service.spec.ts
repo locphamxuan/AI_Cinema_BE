@@ -123,7 +123,7 @@ describe('ProjectStructureService', () => {
   });
 
   it('rechecks project status after acquiring the project lock', async () => {
-    db.movieProject.findUniqueOrThrow.mockResolvedValue({ status: 'CANCELLED', scriptCompletedAt: null });
+    db.movieProject.findUniqueOrThrow.mockResolvedValue({ status: 'STOPPED', scriptCompletedAt: null });
     await expect(service.addSeason('p1', { episodes: [] }, REVIEWER)).rejects.toMatchObject({
       response: { details: { reason: 'PROJECT_STATUS_NOT_ALLOWED' } },
     });
@@ -241,9 +241,9 @@ describe('ProjectStructureService', () => {
       await expect(service.updateEpisode('e1', { targetDurationSeconds: 60 }, REVIEWER)).rejects.toBeInstanceOf(
         ConflictException,
       );
-      access.episode.mockResolvedValue(episodeRow({ project: { ...PROJECT, status: ProjectStatus.CANCELLED } }));
+      access.episode.mockResolvedValue(episodeRow({ project: { ...PROJECT, status: ProjectStatus.STOPPED } }));
       await expect(service.updateEpisode('e1', { title: 'x' }, REVIEWER)).rejects.toMatchObject({
-        response: { details: { reason: 'PROJECT_STATUS_NOT_ALLOWED', status: ProjectStatus.CANCELLED } },
+        response: { details: { reason: 'PROJECT_STATUS_NOT_ALLOWED', status: ProjectStatus.STOPPED } },
       });
       expect(db.episode.update).not.toHaveBeenCalled();
     });

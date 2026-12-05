@@ -80,7 +80,7 @@ describe('ScriptService.complete (scripts per episode, 2026-12-01)', () => {
     const { service, contracts, db } = setup();
     db.movieProject.findUniqueOrThrow.mockResolvedValue({
       scriptCompletedAt: null,
-      status: 'CANCELLED',
+      status: 'STOPPED',
       studioId: 's1',
       managerId: 'cm',
       movie: { title: 'Phim' },
