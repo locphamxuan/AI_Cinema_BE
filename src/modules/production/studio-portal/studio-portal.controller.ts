@@ -46,7 +46,7 @@ const POSTER = FileInterceptor('file', { limits: { fileSize: ARTWORK_MAX_BYTES, 
 
 /**
  * MF-1 (07/11/2026): the API the Studio Web calls once a studio logged in with its STUDIO account — its
- * contracts (fill in the cost, sign, counter-propose), its projects and the films it delivers to the Reviewer.
+ * contracts (fill in the cost, sign, counter-propose), its projects and the films it delivers to the Content Manager.
  */
 @ApiTags('studio-portal')
 @ApiBearerAuth()

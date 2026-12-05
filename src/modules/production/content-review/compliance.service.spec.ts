@@ -23,12 +23,12 @@ describe('Compliance items (BR-42)', () => {
     expect(verdicts.every((v) => v.failureReason === null)).toBe(true);
   });
 
-  it('fails the label item when the version has no label, whatever the Reviewer says', () => {
+  it('fails the label item when the version has no label, whatever the Content Manager says', () => {
     const verdict = resultOf(complianceVerdicts({ ...committed, label: null }, allClear), 'AI_LABEL_PRESENCE');
     expect(verdict).toMatchObject({ result: 'FAIL', failureReason: 'The version has no AI label' });
   });
 
-  it('fails the real-person item when the Reviewer saw a misleading depiction', () => {
+  it('fails the real-person item when the Content Manager saw a misleading depiction', () => {
     const verdict = resultOf(
       complianceVerdicts(committed, { ...allClear, depictsRealPersonOrEvent: true, realPersonNote: 'Giống ca sĩ X' }),
       'REAL_PERSON_LIKENESS',
@@ -36,13 +36,13 @@ describe('Compliance items (BR-42)', () => {
     expect(verdict).toMatchObject({ result: 'FAIL', failureReason: 'Giống ca sĩ X' });
   });
 
-  it('fails the real-person item when the studio never committed, even if the Reviewer saw nothing', () => {
+  it('fails the real-person item when the studio never committed, even if the Content Manager saw nothing', () => {
     const verdict = resultOf(complianceVerdicts({ ...committed, aiDisclosure: {} }, allClear), 'REAL_PERSON_LIKENESS');
     expect(verdict.result).toBe('FAIL');
     expect(verdict.failureReason).toContain('did not commit');
   });
 
-  it("keeps the Reviewer's reason for a failed item", () => {
+  it("keeps the Content Manager's reason for a failed item", () => {
     const verdict = resultOf(
       complianceVerdicts(committed, {
         ...allClear,

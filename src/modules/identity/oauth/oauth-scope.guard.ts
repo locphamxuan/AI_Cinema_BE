@@ -18,7 +18,7 @@ export const OAuthOpen = () => SetMetadata(OAUTH_OPEN_KEY, true);
 /**
  * Runs after PermissionsGuard. A token from POST /auth/login has no scopes and passes untouched. A token
  * the OAuth token endpoint issued (Studio Web) may only call routes whose @RequirePermission is opened by
- * one of its scopes, so it cannot reach the Admin, Reviewer or Member APIs even if the account could.
+ * one of its scopes, so it cannot reach the Admin, Content Manager or Member APIs even if the account could.
  * A studio token is also bound to the studio it was issued for: once the account is moved to another
  * studio, or the studio is deactivated, every token it holds stops working before it expires.
  */

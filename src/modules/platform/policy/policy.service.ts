@@ -35,7 +35,7 @@ export class PolicyService {
     });
   }
 
-  /** The policies a Reviewer must follow right now, grouped by type (newest first within a type). */
+  /** The policies a Content Manager must follow right now, grouped by type (newest first within a type). */
   async inForce() {
     return this.prisma.policy.findMany({
       where: inForceWhere(),

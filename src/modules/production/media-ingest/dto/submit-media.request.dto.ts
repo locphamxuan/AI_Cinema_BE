@@ -21,7 +21,7 @@ import {
 
 const AI_GENERATED_PARTS = ['image', 'video', 'voice', 'music', 'script', 'subtitle'] as const;
 
-/** BR-41: what the studio declares about its use of AI, through its portal (or typed in by the Creator on its behalf). */
+/** BR-41: what the studio declares about its use of AI, through Studio Web. */
 export class AiDisclosureDto {
   @ApiProperty({ enum: AI_GENERATED_PARTS, isArray: true, example: ['video', 'voice'] })
   @IsArray()

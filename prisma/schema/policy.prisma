@@ -1,6 +1,6 @@
 /// Which compliance work a policy governs; each value backs specific BR-42 items (see ComplianceService).
 enum PolicyType {
-  /// The AI label the Reviewer applies (BR-40) and the "has an AI label" compliance item.
+  /// The AI label the Content Manager applies (BR-40) and the "has an AI label" compliance item.
   AI_LABELING
   /// The content-safety compliance item.
   CONTENT_POLICY
@@ -8,14 +8,14 @@ enum PolicyType {
   LEGAL
 }
 
-/// The rules a Reviewer follows when labelling a version and checking its compliance, e.g. "Điều 44 Luật 134/2025/QH15".
+/// The rules a Content Manager follows when labelling a version and checking its compliance, e.g. "Điều 44 Luật 134/2025/QH15".
 model Policy {
   id                String     @id @default(uuid()) @db.Uuid
   name              String     @db.VarChar(255)
   type              PolicyType
   version           String     @db.VarChar(50)
   documentReference String?    @map("document_reference") @db.Text
-  /// Plain text the Reviewer reads; line breaks and "- " bullets are kept as written.
+  /// Plain text the Content Manager reads; line breaks and "- " bullets are kept as written.
   content           String     @db.Text
   effectiveFrom     DateTime?  @map("effective_from") @db.Timestamptz(6)
   effectiveTo       DateTime?  @map("effective_to") @db.Timestamptz(6)

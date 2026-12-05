@@ -110,7 +110,7 @@ describe('Contract signing by signature image (e2e)', () => {
     expect((await reviewer.get<ProjectDetail>(`/projects/${project.id}`)).status).toBe('IN_PRODUCTION');
   });
 
-  it('lets the Admin, the Reviewer and the studio of the contract download it, and nobody else', async () => {
+  it('lets the Admin, the Content Manager and the studio of the contract download it, and nobody else', async () => {
     await expect(reviewer.download(`/contracts/${contractId}/documents/ADMIN/content`)).resolves.toBeDefined();
     await expect(
       studio.download(`/studio-portal/contracts/${contractId}/documents/FINAL/content`),

@@ -39,7 +39,7 @@ interface Contract extends Row {
 /**
  * MF-1 (2026-12-01): episode scripts completed → system template contract → the studio (logged in) quotes and signs → the Admin
  * countersigns or counter-proposes until both signed → the signed contract hands the project off → the studio
- * delivers its film to the Reviewer through its portal.
+ * delivers its film to the Content Manager through its portal.
  */
 describe('Studio contract and hand-off (e2e)', () => {
   let app: INestApplication<App>;
@@ -137,7 +137,7 @@ describe('Studio contract and hand-off (e2e)', () => {
     await manager.post(`/projects/${project.id}/contracts`, {}, 409);
   });
 
-  it('takes the studio film to the Reviewer, who asks the studio for changes directly', async () => {
+  it('takes the studio film to the Content Manager, who asks the studio for changes directly', async () => {
     const [first] = episodesOf(project);
     const submission = await studio.upload<Row>(
       `/studio-portal/episodes/${first.id}/media/upload`,
@@ -201,7 +201,7 @@ describe('Studio contract and hand-off (e2e)', () => {
     expect(detail.studio?.id).toBe(next.id);
   });
 
-  it('flags an overdue episode once to the Reviewer and the studio (BR-38)', async () => {
+  it('flags an overdue episode once to the Content Manager and the studio (BR-38)', async () => {
     // The first episode was delivered; the second still waits for the studio.
     const [, second] = episodesOf(project);
     await app

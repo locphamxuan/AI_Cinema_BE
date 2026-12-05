@@ -1,4 +1,4 @@
-/// Progress of a hand-off, set by the Creator as the studio works outside the platform (BR-58).
+/// Progress of a hand-off, moved by the system as the contract is signed and the studio delivers (BR-58).
 enum StudioMilestoneStatus {
     BRIEF_SENT
     STUDIO_ACCEPTED

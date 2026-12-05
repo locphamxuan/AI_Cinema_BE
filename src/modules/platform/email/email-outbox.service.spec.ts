@@ -79,7 +79,7 @@ describe('EmailOutboxService', () => {
     );
   });
 
-  it("sends under the Creator's name and lets the studio reply to the Creator", async () => {
+  it('sends under the given display name and reply-to address', async () => {
     prisma.emailMessage.findUnique.mockResolvedValue({
       ...stored,
       payload: { ...stored.payload, fromName: 'Creator Test', replyTo: 'creator@gmail.com' },

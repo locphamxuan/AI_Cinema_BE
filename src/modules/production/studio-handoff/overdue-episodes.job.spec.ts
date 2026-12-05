@@ -23,7 +23,7 @@ function setup(alreadyFlagged = 0) {
 }
 
 describe('OverdueEpisodesJob (BR-38, audit 2026-11-12)', () => {
-  it('flags a late episode to its studio, its Reviewer and the Admins', async () => {
+  it('flags a late episode to its studio, its Content Manager and the Admins', async () => {
     const { job, notifications } = setup();
     await expect(job.sweep(new Date('2026-11-12T03:00:00Z'))).resolves.toBe(1);
     expect(notifications.notify).toHaveBeenCalledWith(

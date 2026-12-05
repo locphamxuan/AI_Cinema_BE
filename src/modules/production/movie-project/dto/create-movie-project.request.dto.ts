@@ -24,7 +24,7 @@ import { Trim } from 'src/common/validation/trim';
 import { IsCalendarDay, TrimEach } from './calendar-day';
 import { IsVnd } from 'src/modules/production/production-cost/dto/vnd';
 
-/** BR-31: any length the Reviewer wants; the bound only catches typos (12 h). */
+/** BR-31: any length the Content Manager wants; the bound only catches typos (12 h). */
 export const MAX_TARGET_DURATION_SECONDS = 12 * 60 * 60;
 /** An episode script fits a long screenplay; a file can go with it for anything longer. */
 export const SCRIPT_MAX_LENGTH = 200_000;
@@ -83,7 +83,7 @@ export class NewSeasonDto {
   episodes: NewEpisodeDto[];
 }
 
-/** Step 1 of MF-1: the Reviewer sets up the project and its season/episode structure (BR-12, BR-37). */
+/** Step 1 of MF-1: the Content Manager sets up the project and its season/episode structure (BR-12, BR-37). */
 export class CreateMovieProjectRequestDto {
   @ApiProperty({ enum: MovieProjectType, description: 'Project format chosen by the Content Manager.' })
   @IsEnum(MovieProjectType)

@@ -89,7 +89,7 @@ describe('Media ingest (e2e)', () => {
 
   it('takes deliveries only from the studio of the project, with the full AI Disclosure (BR-41)', async () => {
     const path = `/studio-portal/episodes/${episode(0).id}/media`;
-    // MF-1 (08/11/2026): the Creators and the Reviewer no longer deliver; another studio sees nothing.
+    // MF-1 (08/11/2026): the Content Manager does not deliver; another studio sees nothing.
     await creator.post(path, hlsLink(), 403);
     await reviewer.post(path, hlsLink(), 403);
     await (await studioAccount(reviewer, (await newStudio(reviewer, 'Hãng phim khác')).id)).post(path, hlsLink(), 404);

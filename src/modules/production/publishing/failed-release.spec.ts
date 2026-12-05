@@ -50,7 +50,7 @@ describe('withdrawFailedRelease', () => {
     });
   });
 
-  it('withdraws the schedule, hands the episode back and tells the Reviewer', async () => {
+  it('withdraws the schedule, hands the episode back and tells the Content Manager', async () => {
     await withdrawFailedRelease(tx as unknown as PrismaTx, publication, 'BR-19 gate', deps);
 
     expect(tx.publication.updateMany).toHaveBeenCalledWith({

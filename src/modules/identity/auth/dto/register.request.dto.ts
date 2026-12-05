@@ -5,7 +5,7 @@ import { PASSWORD_HINT, PASSWORD_RULE } from './password-rule';
 import { NormalizeEmail, Trim } from 'src/common/validation/trim';
 
 /**
- * Public sign-up of a viewer account. Staff roles (Creator, Reviewer, Staff, Admin) are
+ * Public sign-up of a viewer account. Staff roles (Content Manager, Staff, Admin, Studio) are
  * never self-assigned: the Admin creates them.
  */
 export class RegisterRequestDto {

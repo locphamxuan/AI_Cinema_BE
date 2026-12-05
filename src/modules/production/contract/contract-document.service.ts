@@ -17,7 +17,7 @@ const METADATA = {
 
 /**
  * Reading the signed contract copies. The objects are private and have unguessable keys, so a download always
- * goes through here: the Admin and the Reviewer of the project reach them with contract:document.read, and
+ * goes through here: the Admin and the Content Manager of the project reach them with contract:document.read, and
  * the studio of the contract reaches its own through /studio-portal. Nobody else, including other studios.
  */
 @Injectable()
@@ -43,7 +43,7 @@ export class ContractDocumentService {
     });
   }
 
-  /** Admin or the Reviewer in charge downloads one side's signed copy, or the FINAL one. */
+  /** Admin or the Content Manager in charge downloads one side's signed copy, or the FINAL one. */
   async download(contractId: string, side: ContractDocumentSide, user: AuthenticatedUser): Promise<StreamableFile> {
     const contract = await this.prisma.contract.findUnique({
       where: { id: contractId },

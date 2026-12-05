@@ -45,7 +45,7 @@ const RELEASABLE: EpisodeStatus[] = [
 type EpisodeWithMovie = Episode & { movie: Movie };
 
 /**
- * MF-1 steps 12–16: the Admin schedules or publishes an episode with its reviewed version once the Reviewer
+ * MF-1 steps 12–16: the Content Manager schedules or publishes an episode with its reviewed version once they
  * confirmed it as the Final Film (BR-14, BR-19),
  * take it down, and complete the project once every episode is out (BR-38). The same gate is
  * enforced by database triggers, so no other code path can publish around it.
@@ -69,7 +69,7 @@ export class PublicationService {
   ) {}
 
   async publish(episodeId: string, dto: PublishEpisodeRequestDto, user: AuthenticatedUser) {
-    // MF-1 (07/11/2026): only the Admin publishes, once the Reviewer confirmed the Final Film.
+    // MF-1: the Content Manager publishes (episode:publish), once the Final Film is confirmed.
     const episode = await this.access.episode(episodeId, user, 'read');
     assertProjectStatus(episode.project.status, RELEASING_PROJECT, 'publish');
     assertEpisodeStatus(episode.status, RELEASABLE, 'publish');
@@ -204,7 +204,7 @@ export class PublicationService {
       } catch (error) {
         this.logger.error(`Scheduled release ${publication.id} failed: ${(error as Error).message}`);
         // A refusal (business rule, database gate) would fail every later sweep the same way:
-        // the schedule is withdrawn and the Reviewer told, instead of retrying it forever.
+        // the schedule is withdrawn and the Content Manager told, instead of retrying it forever.
         // An outage is left due, so the next sweep tries again.
         if (isRefusal(error)) await this.withdraw(publication, (error as Error).message);
       }

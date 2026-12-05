@@ -54,7 +54,7 @@ function isUtf8Text(file: Buffer): boolean {
   }
 }
 
-/** Idea files the Reviewer attaches to the project; they travel with the studio brief. */
+/** Idea files the Content Manager attaches to the project; they travel with the studio brief. */
 @Injectable()
 export class IdeaFileService {
   constructor(
@@ -136,7 +136,7 @@ export class IdeaFileService {
     });
   }
 
-  /** The Reviewer takes a file version off an open project; the stored object goes with it. */
+  /** The Content Manager takes a file version off an open project; the stored object goes with it. */
   async remove(projectId: string, fileId: string, user: AuthenticatedUser): Promise<void> {
     const project = await this.access.project(projectId, user, 'manager');
     assertProjectStatus(project.status, OPEN_PROJECT_STATUSES, 'remove idea files');

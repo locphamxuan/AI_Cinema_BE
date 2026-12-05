@@ -37,7 +37,7 @@ for (const [network, prefix] of [
 const MAX_REDIRECTS = 5;
 const DEFAULT_TIMEOUT_MS = 30_000;
 
-/** A URL the platform refuses to fetch, or a fetch that failed; the message is safe to show the Creator. */
+/** A URL the platform refuses to fetch, or a fetch that failed; the message is safe to show the uploader. */
 export class UnsafeUrlError extends Error {}
 
 export function isBlockedAddress(address: string): boolean {

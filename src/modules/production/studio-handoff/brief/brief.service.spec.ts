@@ -31,7 +31,7 @@ function setup() {
 describe('BriefService.prepare', () => {
   const context = { senderId: 'admin', offeredFeeVnd: 150_000_000 };
 
-  it('names the Admin changing the studio in the PDF, and leaves the Creators out', async () => {
+  it('names the account changing the studio in the PDF', async () => {
     const { service, prisma } = setup();
     await service.prepare('p1', { name: 'Studio X', contactName: null }, null, context);
     expect(prisma.user.findUniqueOrThrow).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'admin' } }));

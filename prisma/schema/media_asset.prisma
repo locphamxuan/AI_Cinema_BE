@@ -36,10 +36,10 @@ model MediaAsset {
     ingestStatus      MediaIngestStatus @default(PENDING) @map("ingest_status")
     failureReason     String?           @map("failure_reason") @db.Text
     aiDisclosure      Json              @map("ai_disclosure") @db.JsonB
-    /// Proposed by the Creator, decided by the Reviewer (BR-40).
+    /// Proposed by the studio, decided by the Content Manager (BR-40).
     proposedLabelType LabelType         @map("proposed_label_type")
     submissionNote    String?           @map("submission_note") @db.Text
-    /// The Creator who uploaded what the studio delivered (BR-15, BR-58).
+    /// The studio account that delivered the version on Studio Web (BR-15, BR-58).
     submittedById     String            @map("submitted_by_id") @db.Uuid
     /// The hand-off covering the episode when the Submission was uploaded.
     studioHandoffId   String?           @map("studio_handoff_id") @db.Uuid
