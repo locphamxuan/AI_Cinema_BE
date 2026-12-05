@@ -2,7 +2,7 @@ import { paginate, type PaginateQuery } from '@nestarc/pagination';
 import { ContractStatus, UserRole } from '@prisma/client';
 import type { PrismaService } from 'src/infrastructure/prisma/prisma.service';
 import type { ProjectAccessService } from 'src/modules/production/project-access/project-access.service';
-import { ProjectPipelineService } from './project-pipeline.service';
+import { ProjectPipelineService, withSeasonPlace } from './project-pipeline.service';
 
 jest.mock('@nestarc/pagination', () => ({ paginate: jest.fn() }));
 
@@ -20,7 +20,16 @@ const row = (id: string, overrides: Record<string, unknown> = {}) => ({
     _count: { episodes: 1 },
     genres: [{ genre: { id: 'g1', name: 'Kinh dị' } }],
     episodes: [
-      { id: 'e1', episodeNumber: 1, title: 'Tập 1', status: 'DRAFT', finalConfirmedAt: null, coinPrice: null },
+      {
+        id: 'e1',
+        seasonId: 's1',
+        season: { seasonNumber: 1 },
+        episodeNumber: 1,
+        title: 'Tập 1',
+        status: 'DRAFT',
+        finalConfirmedAt: null,
+        coinPrice: null,
+      },
     ],
   },
   scriptCompletedAt: null,
@@ -122,5 +131,25 @@ describe('ProjectPipelineService', () => {
     expect(data[0]).not.toHaveProperty('movie');
     expect(data[0]).not.toHaveProperty('contracts');
     expect(data[1]).toMatchObject({ scriptCompletedAt: null, contract: null, lastActivityAt: UPDATED_AT });
+  });
+
+  it('names each episode by its season and its place within that season, not its film-wide number', () => {
+    const ep = (id: string, seasonId: string, seasonNumber: number, episodeNumber: number) =>
+      ({ id, seasonId, season: { seasonNumber }, episodeNumber }) as unknown as Parameters<
+        typeof withSeasonPlace
+      >[0][number];
+    const places = withSeasonPlace([
+      ep('a', 's1', 1, 1),
+      ep('b', 's1', 1, 2),
+      ep('c', 's3', 3, 9),
+      ep('d', 's3', 3, 10),
+    ]);
+    expect(places.map((e) => [e.id, e.seasonNumber, e.seasonEpisodeNumber])).toEqual([
+      ['a', 1, 1],
+      ['b', 1, 2],
+      ['c', 3, 1],
+      ['d', 3, 2],
+    ]);
+    expect(places[0]).not.toHaveProperty('season');
   });
 });
