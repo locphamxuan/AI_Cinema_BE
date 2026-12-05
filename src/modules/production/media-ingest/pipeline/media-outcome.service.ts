@@ -90,7 +90,7 @@ export class MediaOutcomeService {
         },
         tx,
       );
-      // Nothing to review on a project cancelled meanwhile.
+      // Nothing to review on a project stopped meanwhile.
       if (!moved.count || !DELIVERY_PROJECT_STATUSES.includes(episode.project.status)) return;
       // Only a playable Submission proves the studio delivered; a failed upload leaves the milestone as it was.
       if (asset.studioHandoffId) {

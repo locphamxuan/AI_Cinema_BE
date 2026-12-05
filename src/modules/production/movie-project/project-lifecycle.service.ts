@@ -115,11 +115,13 @@ export class ProjectLifecycleService {
   }
 
   /**
-   * BR-102: stop an open project. Without a SIGNED contract it is simply cancelled (BR-39); once signed it becomes
-   * STOPPED with its reason: scheduled releases and open contract rounds are withdrawn, released episodes stay out.
-   * A completed project is taken off the platform instead (BR-52).
+   * BR-102: stop an open project with its reason (05/12/2026: the separate "cancel" of a project without a signed
+   * contract was merged into this, so STOPPED is the only way a project ends early). Scheduled releases and open
+   * contract rounds are withdrawn; released episodes stay out. A completed project is taken off the platform
+   * instead (BR-52).
    */
   async stop(projectId: string, reason: string, user: AuthenticatedUser): Promise<void> {
+    // Its Content Manager stops an own project; the Admin stops any project, as oversight (2026-11-28).
     const role = (await this.access.oversees(user)) ? 'read' : 'manager';
     const project = await this.access.project(projectId, user, role);
     if (project.status === ProjectStatus.COMPLETED || project.status === ProjectStatus.UNDER_REVISION) {
@@ -127,11 +129,6 @@ export class ProjectLifecycleService {
         'Dự án đã hoàn thành. Không thể dùng chức năng dừng dự án; hãy gỡ phim khỏi nền tảng thay vào đó.',
       );
     }
-    const signedContract = await this.prisma.contract.findFirst({
-      where: { projectId, status: ContractStatus.SIGNED },
-      select: { id: true },
-    });
-    if (!signedContract) return this.cancel(projectId, reason, user);
     assertProjectStatus(project.status, OPEN_PROJECT_STATUSES, 'stop the project');
 
     await this.prisma.$transaction(async (tx) => {
@@ -140,7 +137,7 @@ export class ProjectLifecycleService {
         data: { status: ProjectStatus.STOPPED, stopReason: reason.trim(), stoppedAt: new Date() },
       });
       if (count === 0) throw changedMeanwhile('The project changed meanwhile; reload it');
-      const withdrawn = await this.withdrawScheduledReleases(tx, projectId, reason, user.id, 'stopped');
+      const withdrawn = await this.withdrawScheduledReleases(tx, projectId, reason, user.id);
       const closedDeals = await this.closeOpenDeals(tx, projectId, 'Dự án đã bị dừng');
       const studio = await this.notifications.projectStudioAccountIds(projectId, project.studioId, tx);
       await this.notifications.notify(
@@ -168,54 +165,6 @@ export class ProjectLifecycleService {
     });
   }
 
-  /**
-   * BR-39: cancel while no episode was ever published; the fees committed to studios stay a cost. Releases
-   * still scheduled are withdrawn with it, so the scheduler never puts them out.
-   */
-  async cancel(projectId: string, reason: string, user: AuthenticatedUser): Promise<void> {
-    // Its Content Manager cancels an own project; the Admin cancels any project, as oversight (2026-11-28).
-    const role = (await this.access.oversees(user)) ? 'read' : 'manager';
-    const project = await this.access.project(projectId, user, role);
-    assertProjectStatus(project.status, OPEN_PROJECT_STATUSES, 'cancel the project');
-    const published = await this.prisma.publication.count({
-      where: { episode: { movieId: projectId }, publishedAt: { not: null } },
-    });
-    if (published) throw new ConflictException('An episode of this project was already published (BR-39)');
-
-    await this.prisma.$transaction(async (tx) => {
-      const { count } = await tx.movieProject.updateMany({
-        where: { id: projectId, status: { in: OPEN_PROJECT_STATUSES } },
-        data: { status: ProjectStatus.CANCELLED, cancelReason: reason.trim(), cancelledAt: new Date() },
-      });
-      if (count === 0) throw changedMeanwhile('The project changed meanwhile; reload it');
-      const withdrawn = await this.withdrawScheduledReleases(tx, projectId, reason, user.id, 'cancelled');
-      const closedDeals = await this.closeOpenDeals(tx, projectId, 'Dự án đã bị huỷ');
-      const studio = await this.notifications.projectStudioAccountIds(projectId, project.studioId, tx);
-      await this.notifications.notify(
-        [project.managerId, ...studio],
-        {
-          type: NOTIFICATION_TYPE.PROJECT_CANCELLED,
-          title: `Dự án phim "${project.movie.title}" đã bị huỷ`,
-          body: reason.trim(),
-          link: projectLink(projectId),
-          payload: { projectId },
-        },
-        tx,
-      );
-      await this.auditLog.record(
-        {
-          action: CONTENT_EVENT.PROJECT_CANCELLED,
-          entityType: 'MovieProject',
-          entityId: projectId,
-          projectId,
-          actorId: user.id,
-          payload: { reason, withdrawnReleases: withdrawn, ...closedDeals },
-        },
-        tx,
-      );
-    });
-  }
-
   /** The rounds still negotiated and the hand-offs not yet signed end with the project: nobody can sign them later. */
   private async closeOpenDeals(tx: PrismaTx, projectId: string, statusNote: string) {
     const contracts = await tx.contract.updateMany({
@@ -232,20 +181,14 @@ export class ProjectLifecycleService {
     return { closedContracts: contracts.count, closedHandoffs: handoffs.count };
   }
 
-  /** Withdraws the scheduled releases of a cancelled or stopped project; returns how many there were. */
-  private async withdrawScheduledReleases(
-    tx: PrismaTx,
-    projectId: string,
-    reason: string,
-    actorId: string,
-    outcome: 'cancelled' | 'stopped',
-  ) {
+  /** Withdraws the scheduled releases of a stopped project; returns how many there were. */
+  private async withdrawScheduledReleases(tx: PrismaTx, projectId: string, reason: string, actorId: string) {
     const { count } = await tx.publication.updateMany({
       where: { episode: { movieId: projectId }, publishedAt: null, unpublishedAt: null },
       data: {
         unpublishedAt: new Date(),
         unpublishReason: UnpublishReason.MANUAL,
-        unpublishNote: `Project ${outcome}: ${reason.trim()}`,
+        unpublishNote: `Project stopped: ${reason.trim()}`,
         unpublishedById: actorId,
       },
     });

@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { SupportAiFeedback, SupportAudience } from '@prisma/client';
+import { SupportAudience } from '@prisma/client';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -49,16 +49,4 @@ export class PreviewChatRequestDto {
   @ValidateNested({ each: true })
   @Type(() => PlaygroundTurnDto)
   history?: PlaygroundTurnDto[];
-}
-
-export class RateAiAnswerRequestDto {
-  @ApiProperty({ enum: SupportAiFeedback })
-  @IsEnum(SupportAiFeedback)
-  rating: SupportAiFeedback;
-
-  @ApiPropertyOptional({ maxLength: 2000, description: 'What the answer missed, e.g. which article to add' })
-  @IsOptional()
-  @IsString()
-  @MaxLength(2000)
-  note?: string;
 }

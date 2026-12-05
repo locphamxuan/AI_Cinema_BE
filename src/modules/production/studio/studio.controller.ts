@@ -55,7 +55,7 @@ export class StudioController {
 
   @Patch(':studioId')
   @RequirePermission(PERMISSION.STUDIO_MANAGE)
-  @ApiOperation({ summary: 'Edit a studio or deactivate it (isActive: false)' })
+  @ApiOperation({ summary: 'Edit a studio (04/12/2026: studios are no longer deactivated)' })
   update(
     @Param('studioId', ID) studioId: string,
     @Body() dto: UpdateStudioRequestDto,

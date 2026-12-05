@@ -335,7 +335,7 @@ describe('PublicationService', () => {
       db.episode.findUniqueOrThrow
         .mockResolvedValueOnce(episode())
         .mockResolvedValueOnce(
-          episode({ movie: { ...MOVIE, project: { ...PROJECT, status: ProjectStatus.CANCELLED } } }),
+          episode({ movie: { ...MOVIE, project: { ...PROJECT, status: ProjectStatus.STOPPED } } }),
         );
       await expect(service.publishDue(new Date())).resolves.toBe(1);
       // The refused release is withdrawn: its schedule ends with a note and the episode goes back.

@@ -12,7 +12,6 @@ import type { ResolutionService } from '../chat/resolution.service';
 import type { SupportRecipientsService } from '../staff/support-recipients.service';
 import type { MemberContextService } from '../staff/member-context.service';
 import { StaffSupportService } from './staff-support.service';
-import { SupportStatsService } from './support-stats.service';
 
 const CASE_ID = 'conversation-1';
 const MEMBER_ID = 'member-1';
@@ -107,7 +106,6 @@ function buildService() {
     memberContext as unknown as MemberContextService,
     audit as unknown as AuditLogService,
     notifications as unknown as NotificationService,
-    new SupportStatsService(prisma as unknown as PrismaService),
   );
 
   return { service, prisma, tx, conversations, messages, resolution, recipients, memberContext, audit, notifications };
@@ -372,33 +370,5 @@ describe('StaffSupportService.resolve / close / detail', () => {
     prisma.supportConversation.findUnique.mockResolvedValue(null);
 
     await expect(service.detail('ghost')).rejects.toBeInstanceOf(NotFoundException);
-  });
-});
-
-describe('StaffSupportService.stats', () => {
-  it('reports rate 0 when nothing was ever closed in the window', async () => {
-    const { service, prisma } = buildService();
-    prisma.supportConversation.groupBy = jest
-      .fn()
-      .mockResolvedValueOnce([
-        { status: 'CLOSED', _count: { _all: 3 } },
-        { status: 'WAITING_FOR_STAFF', _count: { _all: 2 } },
-      ])
-      .mockResolvedValueOnce([{ escalationReason: 'MEMBER_REQUEST', _count: { _all: 2 } }]);
-    prisma.supportConversation.findFirst = jest.fn().mockResolvedValue(null);
-    prisma.supportConversation.count = jest
-      .fn()
-      .mockResolvedValueOnce(1)
-      .mockResolvedValueOnce(1)
-      .mockResolvedValueOnce(0)
-      .mockResolvedValueOnce(0);
-
-    const stats = await service.stats();
-
-    expect(stats.byStatus.CLOSED).toBe(3);
-    expect(stats.waiting).toBe(2);
-    expect(stats.oldestWaiting).toBeNull();
-    expect(stats.aiResolvedRate).toBe(0);
-    expect(stats.topEscalationReasons).toEqual([{ reason: 'MEMBER_REQUEST', count: 2 }]);
   });
 });

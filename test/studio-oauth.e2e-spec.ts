@@ -21,7 +21,7 @@ const SECRET = 'e2e-studio-web-secret';
 /**
  * Studio Web signs a studio in through AI Cinema (Authorization Code + PKCE, 11/11/2026): the FE shows the consent
  * screen with the studio's platform session, Studio Web's server swaps the code for tokens that only open the
- * studio portal, refresh tokens rotate, a replay ends the client's sessions and a deactivated studio loses access.
+ * studio portal, refresh tokens rotate, a replay ends the client's sessions and an inactive studio loses access.
  */
 describe('Studio Web OAuth (e2e)', () => {
   let app: INestApplication<App>;
@@ -150,9 +150,10 @@ describe('Studio Web OAuth (e2e)', () => {
     expect((await form('token', { grant_type: 'refresh_token' })).body).toMatchObject({ error: 'invalid_request' });
   });
 
-  it('drops every token of a studio the Admin deactivates', async () => {
+  it('drops every token of a studio that is no longer active', async () => {
     const tokens = (await exchange(await approve())).body as Tokens;
-    await admin.patch(`/studios/${studioId}`, { isActive: false });
+    // The Admin can no longer deactivate a studio (04/12/2026); the flag is still honoured when set in the database.
+    await app.get(PrismaService).studio.update({ where: { id: studioId }, data: { isActive: false } });
 
     expect((await bearer(tokens.access_token, '/studio-portal/me')).status).toBe(401);
     const refreshed = await form('token', { grant_type: 'refresh_token', refresh_token: tokens.refresh_token });

@@ -8,9 +8,9 @@ import { EPISODE_AVAILABILITY, REVISION_NOTICE, VISIBLE_EPISODE } from './episod
 import { blendPopularity } from './popularity';
 import { episodePlace } from './episode-place';
 
-/** A movie is listed once one of its episodes is out (MF-1 step 14), never once cancelled. */
+/** A movie is listed once one of its episodes is out (MF-1 step 14), never once deleted. */
 export const LISTED_MOVIE: Prisma.MovieWhereInput = {
-  project: { status: { not: ProjectStatus.CANCELLED } },
+  project: { status: { not: ProjectStatus.DELETED } },
   episodes: { some: VISIBLE_EPISODE },
 };
 

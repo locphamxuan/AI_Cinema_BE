@@ -195,7 +195,7 @@ describe('IdeaFileService', () => {
     it('answers 404 for a file of another project and refuses a closed project', async () => {
       db.movieIdeaFile.findFirst.mockResolvedValue(null);
       await expect(service.remove('p1', 'x', REVIEWER)).rejects.toBeInstanceOf(NotFoundException);
-      access.project.mockResolvedValue({ ...PROJECT, status: ProjectStatus.CANCELLED });
+      access.project.mockResolvedValue({ ...PROJECT, status: ProjectStatus.STOPPED });
       await expect(service.remove('p1', 'x', REVIEWER)).rejects.toBeInstanceOf(ConflictException);
       expect(db.movieIdeaFile.delete).not.toHaveBeenCalled();
     });

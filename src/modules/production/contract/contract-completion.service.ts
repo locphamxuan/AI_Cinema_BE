@@ -13,7 +13,7 @@ export const vnd = (amount: number | bigint) => `${new Intl.NumberFormat('vi-VN'
 /**
  * The end of a negotiation: the round carries both signatures and the FINAL copy rendered with them, so the project
  * is handed off to the studio, the event is recorded and both sides are told. Split out of ContractService so
- * the Admin and studio sides of the flow share exactly one completion path.
+ * the AI Cinema (Content Manager) and studio sides of the flow share exactly one completion path.
  */
 @Injectable()
 export class ContractCompletionService {

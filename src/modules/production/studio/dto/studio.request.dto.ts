@@ -42,12 +42,7 @@ export class CreateStudioRequestDto {
   note?: string;
 }
 
-export class UpdateStudioRequestDto extends PartialType(CreateStudioRequestDto) {
-  @ApiPropertyOptional({ description: 'false hides the studio from new projects and hand-offs (BR-59).' })
-  @IsBoolean()
-  @IsOptional()
-  isActive?: boolean;
-}
+export class UpdateStudioRequestDto extends PartialType(CreateStudioRequestDto) {}
 
 export class StudioListQueryDto {
   @ApiPropertyOptional({ description: 'true lists only the studios that can take a new project.' })

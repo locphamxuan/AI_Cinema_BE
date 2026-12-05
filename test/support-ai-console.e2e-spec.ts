@@ -27,8 +27,6 @@ type AnswerRow = Row & {
   id: string;
   question: string | null;
   answer: string;
-  feedback: string | null;
-  feedbackNote: string | null;
   conversation: Row & { member: Row & { email: string } };
 };
 
@@ -111,8 +109,8 @@ describe('AI playground', () => {
   });
 });
 
-describe('AI answer log and feedback', () => {
-  it('lists the answers the AI gave members and stores the Admin rating', async () => {
+describe('AI chat history', () => {
+  it('lists the answers the AI gave members, with no rating to store (04/12/2026)', async () => {
     const conversation = await member.post<Row & { id: string }>('/support/conversations');
     const turn = await member.post<Row & { aiMessage: { id: string }; memberMessage: { id: string } }>(
       `/support/conversations/${conversation.id}/messages`,
@@ -126,30 +124,16 @@ describe('AI answer log and feedback', () => {
     );
     const row = log.data.find((answer) => answer.id === answerId)!;
     expect(row.question).toBe('Làm sao để nạp Xu?');
-    expect(row.feedback).toBeNull();
+    expect(row).not.toHaveProperty('feedback');
     expect(row.conversation.member.email).toBe(MEMBER_EMAIL);
 
-    const rated = await admin.post<Row & { aiFeedback: string; aiFeedbackNote: string }>(
-      `/admin/support/ai/answers/${answerId}/feedback`,
-      { rating: 'NOT_HELPFUL', note: 'Thiếu bài hướng dẫn nạp Xu qua VNPay' },
-      200,
-    );
-    expect(rated.aiFeedback).toBe('NOT_HELPFUL');
+    await admin.post(`/admin/support/ai/answers/${answerId}/feedback`, { rating: 'NOT_HELPFUL' }, 404);
 
-    const notHelpful = await admin.get<{ data: AnswerRow[] }>(
-      '/admin/support/ai/answers?filter.aiFeedback=$eq:NOT_HELPFUL&limit=100',
-    );
-    expect(notHelpful.data.some((answer) => answer.id === answerId)).toBe(true);
-
-    const summary = await admin.get<Row & { totalAnswers: number; notHelpful: number; unrated: number }>(
+    const summary = await admin.get<Row & { totalAnswers: number; handedOffToStaff: number }>(
       '/admin/support/ai/answers/summary',
     );
-    expect(summary.notHelpful).toBeGreaterThanOrEqual(1);
-    expect(summary.totalAnswers).toBeGreaterThanOrEqual(summary.notHelpful + summary.unrated);
-
-    const memberMessageId = turn.memberMessage.id;
-    await admin.post(`/admin/support/ai/answers/${memberMessageId}/feedback`, { rating: 'HELPFUL' }, 409);
-    await admin.post(`/admin/support/ai/answers/${answerId}/feedback`, { rating: 'MEH' }, 400);
+    expect(summary.totalAnswers).toBeGreaterThanOrEqual(1);
+    expect(summary).not.toHaveProperty('notHelpful');
   });
 
   it('is the Admin only: Staff and members get 403', async () => {

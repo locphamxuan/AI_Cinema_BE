@@ -67,8 +67,8 @@ describe('FinalFilmService (MF-1 §5–6)', () => {
   });
 
   it('refuses the Final Film of a cancelled project (audit 2026-11-12)', async () => {
-    const { service } = setup({ project: { managerId: 'rev', status: 'CANCELLED' } });
-    await expect(service.confirm('e1', { id: 'rev' } as never)).rejects.toThrow(/CANCELLED/);
-    await expect(service.reject('e1', 'x', { id: 'admin' } as never)).rejects.toThrow(/CANCELLED/);
+    const { service } = setup({ project: { managerId: 'rev', status: 'STOPPED' } });
+    await expect(service.confirm('e1', { id: 'rev' } as never)).rejects.toThrow(/STOPPED/);
+    await expect(service.reject('e1', 'x', { id: 'admin' } as never)).rejects.toThrow(/STOPPED/);
   });
 });

@@ -146,19 +146,15 @@ describe('StudioPortalService', () => {
       status: 'STOPPED',
       stopReason: 'Hết ngân sách',
       stoppedAt,
-      cancelReason: null,
-      cancelledAt: null,
     });
     prisma.episode.findMany.mockResolvedValue([]);
     await expect(service.project('p1', STUDIO_USER)).resolves.toMatchObject({
       status: 'STOPPED',
       stopReason: 'Hết ngân sách',
       stoppedAt,
-      cancelReason: null,
-      cancelledAt: null,
     });
     await service.projects(STUDIO_USER);
-    const closure = { stopReason: true, stoppedAt: true, cancelReason: true, cancelledAt: true };
+    const closure = { stopReason: true, stoppedAt: true };
     for (const call of [prisma.movieProject.findUniqueOrThrow, prisma.movieProject.findMany]) {
       const [{ select }] = call.mock.calls[0] as [{ select: Record<string, unknown> }];
       expect(select).toMatchObject(closure);

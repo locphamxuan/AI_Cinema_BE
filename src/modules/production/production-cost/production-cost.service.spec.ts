@@ -14,6 +14,7 @@ describe('ProductionCostService', () => {
     $queryRaw: jest.fn(),
     productionCostEntry: { aggregate: jest.fn(), count: jest.fn(), create: jest.fn(), findMany: jest.fn() },
     studioHandoff: { findMany: jest.fn() },
+    contract: { count: jest.fn().mockResolvedValue(0) },
   };
   const prisma = { ...db, $transaction: jest.fn((work: (tx: unknown) => Promise<unknown>) => work(db)) };
   const access = { project: jest.fn() };
@@ -84,6 +85,19 @@ describe('ProductionCostService', () => {
 
     db.productionCostEntry.create.mockClear();
     await service.coverSignedFee(db as never, 'p1', 150_000_000, 'cm');
+    expect(db.productionCostEntry.create).not.toHaveBeenCalled();
+  });
+
+  it('locks the budget once a contract round is signed (04/12/2026)', async () => {
+    state(150_000_000);
+    db.contract.count.mockResolvedValueOnce(1);
+    await expect(
+      service.addEntry(
+        'p1',
+        { entryType: ProductionCostEntryType.CORRECTION, amountVnd: 10_000_000, reason: 'Thêm' },
+        ADMIN,
+      ),
+    ).rejects.toBeInstanceOf(ConflictException);
     expect(db.productionCostEntry.create).not.toHaveBeenCalled();
   });
 
