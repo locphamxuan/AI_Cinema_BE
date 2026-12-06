@@ -119,7 +119,7 @@ export class ContractService {
   }
 
   /**
-   * The Content Manager agrees with the cost the studio proposed and signs with the signature image of its profile: the round now holds
+   * The Content Manager agrees with the cost the studio proposed and signs with the AI Cinema signature image the Admin uploaded: the round now holds
    * both signatures, the system renders the FINAL copy with them and the project is handed off.
    */
   async sign(contractId: string, manager: AuthenticatedUser): Promise<Detailed> {
@@ -144,7 +144,7 @@ export class ContractService {
   }
 
   /**
-   * The Content Manager signs the contract for a new cost with the signature image of its profile, which opens a new
+   * The Content Manager signs the contract for a new cost with the AI Cinema signature image the Admin uploaded, which opens a new
    * round the studio answers with its own signature. Only an answer to a price the studio named itself: the template
    * already is AI Cinema's offer at the budget, and a studio that signed it at that price is simply countersigned.
    */

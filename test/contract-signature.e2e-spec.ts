@@ -72,6 +72,11 @@ describe('Contract signing by signature image (e2e)', () => {
     expect(template).toMatchObject({ status: 'SENT', costVnd: null, documents: [] });
   });
 
+  it("keeps no signature image for the Content Manager: AI Cinema's is the Admin's (06/12/2026)", async () => {
+    await manager.upload('/me/signature', { field: 'file', name: 'chu-ky.png', content: SIGNATURE_PNG }, {}, 403);
+    await manager.get('/me/signature', 403);
+  });
+
   it('never lets the Content Manager price the template the studio has not answered (05/12/2026)', async () => {
     await adminCounter(manager, contractId, HANDOFF_FEE_VND, 409);
     const [template] = await rounds();

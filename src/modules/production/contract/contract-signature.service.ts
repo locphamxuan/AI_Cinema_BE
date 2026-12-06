@@ -47,7 +47,8 @@ const otherSide = (side: SigningSide): SigningSide =>
   side === ContractDocumentSide.ADMIN ? ContractDocumentSide.STUDIO : ContractDocumentSide.ADMIN;
 
 /**
- * MF-1 signing by signature image (22/11/2026): each side uploads a picture of its signature; the system draws it
+ * MF-1 signing by signature image (22/11/2026): each side has a picture of its signature on file (AI Cinema's is
+ * uploaded by an Admin, 06/12/2026); the system draws it
  * into that side's block of the very contract template the unsigned copy is rendered from, so the studio-signed
  * and the FINAL copies have exactly its layout. `prepare` checks and stores the image, then `render` draws and stores
  * the signed copies, both before the signing transaction: drawing a PDF and writing to storage are slow while the
@@ -65,11 +66,15 @@ export class ContractSignatureService {
   ) {}
 
   /**
-   * Takes the signer's signature image from its profile (400 when there is none) and stores a copy for this round,
-   * so changing the profile image later never changes a signed contract.
+   * Takes the signature image (400 when there is none) and stores a copy for this round, so changing the profile
+   * image later never changes a signed contract. AI Cinema's side (ADMIN) always carries the image an Admin uploaded,
+   * whoever of the Content Managers signs (06/12/2026); the studio's side carries the signing account's own image.
    */
   async prepare(projectId: string, side: SigningSide, signerId: string) {
-    const image = await this.profileSignatures.forSigning(signerId);
+    const image =
+      side === ContractDocumentSide.ADMIN
+        ? await this.profileSignatures.forPlatformSigning()
+        : await this.profileSignatures.forSigning(signerId);
     const storageKey = `contracts/${projectId}/signature-${side.toLowerCase()}-${randomUUID()}.${image.extension}`;
     await this.storage.putBuffer(storageKey, image.buffer, image.mimeType, 'private');
     const prepared: PreparedSignature = {

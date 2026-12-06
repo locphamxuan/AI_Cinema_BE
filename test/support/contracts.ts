@@ -16,7 +16,7 @@ export const LEGAL_PROFILE = {
   representativeTitle: 'Giám đốc',
 };
 
-/** Puts the signature image in the signer's profile once; every signing draws it from there (04/12/2026). */
+/** Puts the signature image in the studio signer's profile once; every signing draws it from there (04/12/2026). */
 const withSignature = new WeakSet<Actor>();
 export async function ensureSignature(
   actor: Actor,
@@ -28,21 +28,34 @@ export async function ensureSignature(
   withSignature.add(actor);
 }
 
+/**
+ * AI Cinema's signature image is uploaded by the Admin (06/12/2026); the Content Manager keeps none and signs with it.
+ * Uploaded once per suite, through the Admin's own account.
+ */
+let platformSignature: Promise<void> | undefined;
+export function ensurePlatformSignature(anyone: Actor): Promise<void> {
+  platformSignature ??= anyone
+    .signInAs('admin@aicinema.com')
+    .then((admin) => admin.upload('/me/signature', file(), {}, 200))
+    .then(() => undefined);
+  return platformSignature;
+}
+
 /** Studio: signs the contract with its profile signature image at a cost. */
 export async function proposeCost(studio: Actor, contractId: string, costVnd: number, status = 200): Promise<Row> {
   await ensureSignature(studio);
   return studio.post(`/studio-portal/contracts/${contractId}/propose`, { costVnd }, status);
 }
 
-/** Content Manager: signs the round the studio signed with the profile signature image, completing it. */
+/** Content Manager: signs the round the studio signed with the Admin's signature image, completing it. */
 export async function adminSign(admin: Actor, contractId: string, status = 200): Promise<Row> {
-  await ensureSignature(admin);
+  await ensurePlatformSignature(admin);
   return admin.post(`/contracts/${contractId}/sign`, {}, status);
 }
 
 /** Content Manager: signs the contract for another cost, opening a new round. */
 export async function adminCounter(admin: Actor, contractId: string, costVnd: number, status = 200): Promise<Row> {
-  await ensureSignature(admin);
+  await ensurePlatformSignature(admin);
   return admin.post(`/contracts/${contractId}/counter`, { costVnd }, status);
 }
 
