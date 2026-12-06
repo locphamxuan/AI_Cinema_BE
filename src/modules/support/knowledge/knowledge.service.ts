@@ -9,7 +9,6 @@ import { CONTENT_EVENT } from 'src/modules/platform/audit-log/content-events';
 import { errorMessage, hashContent } from './knowledge-hash';
 import { SUMMARY_COLUMNS, SUMMARY_SELECT } from './knowledge-summary';
 import { ChunkingService } from './chunking.service';
-import { SupportAiHealthService } from './support-ai-health.service';
 import { RetrievalService, type RetrievalOptions } from './retrieval.service';
 
 export const KNOWLEDGE_INDEX_JOB = 'support.knowledge.index';
@@ -40,7 +39,6 @@ export class KnowledgeService {
     private readonly queue: JobQueue,
     private readonly audit: AuditLogService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
-    private readonly aiHealth: SupportAiHealthService,
   ) {}
 
   list(query: PaginateQuery) {
@@ -258,11 +256,6 @@ export class KnowledgeService {
 
   preview(query: string, options: RetrievalOptions = {}) {
     return this.retrieval.preview(query, options);
-  }
-
-  /** GET /admin/support/ai/health (plan §8.4): configuration and index health, no secrets. */
-  health() {
-    return this.aiHealth.health();
   }
 
   /** Tells the job which article to (re)build; the sweep is the safety net when Redis is down. */
