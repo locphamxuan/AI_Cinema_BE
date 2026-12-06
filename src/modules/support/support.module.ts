@@ -26,10 +26,9 @@ import { SupportConversationService } from './chat/support-conversation.service'
 import { SupportMessageService } from './chat/support-message.service';
 import { SupportTurnLockService } from './chat/support-turn-lock.service';
 import { ChunkingService } from './knowledge/chunking.service';
-import { KnowledgeController, SupportAiHealthController } from './knowledge/knowledge.controller';
+import { KnowledgeController } from './knowledge/knowledge.controller';
 import { KnowledgeIndexJob } from './knowledge/knowledge-index.job';
 import { KnowledgeService } from './knowledge/knowledge.service';
-import { SupportAiHealthService } from './knowledge/support-ai-health.service';
 import { RetrievalService } from './knowledge/retrieval.service';
 import { SupportRecipientsService } from './staff/support-recipients.service';
 import { MemberContextService } from './staff/member-context.service';
@@ -51,13 +50,7 @@ import { AiPlaygroundService } from './ai-console/ai-playground.service';
     RecommendationModule,
     DailyRewardModule,
   ],
-  controllers: [
-    MemberSupportController,
-    StaffSupportController,
-    KnowledgeController,
-    SupportAiHealthController,
-    AiConsoleController,
-  ],
+  controllers: [MemberSupportController, StaffSupportController, KnowledgeController, AiConsoleController],
   providers: [
     SupportRealtimeGateway,
     // AI providers
@@ -121,7 +114,6 @@ import { AiPlaygroundService } from './ai-console/ai-playground.service';
     SupportRecipientsService,
     // Knowledge / RAG
     KnowledgeService,
-    SupportAiHealthService,
     ChunkingService,
     RetrievalService,
     KnowledgeIndexJob,

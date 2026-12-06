@@ -330,7 +330,6 @@ describe('permissions (§5.2 #12)', () => {
 
   it('staff reads the queue but cannot manage the KB or reassign cases', async () => {
     await staffA.get('/admin/support/conversations', 200);
-    await staffA.get('/admin/support/ai/health', 200);
     await staffA.get('/admin/support/knowledge', 403);
     await staffA.post(
       '/admin/support/knowledge',
@@ -345,11 +344,9 @@ describe('permissions (§5.2 #12)', () => {
     await staffA.post(`/admin/support/conversations/${caseId}/assign`, { staffId: staffB.id }, 403);
   });
 
-  it('admin sees the staff queue and AI health', async () => {
+  it('admin sees the staff queue; the AI health endpoint is gone (06/12/2026)', async () => {
     const queue = await admin.get<{ data: Row[] }>('/admin/support/conversations');
     expect(Array.isArray(queue.data)).toBe(true);
-
-    const health = await admin.get<Row & { mode: string }>('/admin/support/ai/health');
-    expect(health.mode).toBe('live');
+    await admin.get('/admin/support/ai/health', 404);
   });
 });
