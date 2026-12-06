@@ -6,7 +6,6 @@ import type { AuditLogService } from 'src/modules/platform/audit-log/audit-log.s
 import { CONTENT_EVENT } from 'src/modules/platform/audit-log/content-events';
 import type { JobQueue } from 'src/infrastructure/queue/job-queue.service';
 import { KnowledgeService } from './knowledge.service';
-import { SupportAiHealthService } from './support-ai-health.service';
 import { chunkHash, hashContent } from './knowledge-hash';
 import type { ChunkingService } from './chunking.service';
 import type { RetrievalService } from './retrieval.service';
@@ -63,7 +62,6 @@ function buildService(configOverrides: Partial<AppConfig['support']> = {}) {
     queue as unknown as JobQueue,
     audit as unknown as AuditLogService,
     config,
-    new SupportAiHealthService(prisma as unknown as PrismaService, config),
   );
   return { service, prisma, tx, queue, audit };
 }
@@ -359,49 +357,6 @@ describe('KnowledgeService.reindex / reindexAll', () => {
     queue.add.mockRejectedValue(new Error('redis down'));
 
     await expect(service.enqueueIndex(ARTICLE_ID)).resolves.toBeUndefined();
-  });
-});
-
-describe('KnowledgeService.health — failure state', () => {
-  it('reports failed/pending counts, last indexed time and config flags without secrets', async () => {
-    const { service, prisma } = buildService();
-    prisma.supportKnowledgeChunk.count.mockResolvedValue(42);
-    prisma.supportKnowledgeArticle.count
-      .mockResolvedValueOnce(2) // failed
-      .mockResolvedValueOnce(1); // pending
-    prisma.supportKnowledgeArticle.findFirst.mockResolvedValue({ indexedAt: new Date('2026-11-09T10:00:00Z') });
-
-    const health = await service.health();
-
-    expect(health).toMatchObject({
-      mode: 'live',
-      chatModel: 'test-model',
-      chatConfigured: true,
-      embeddingModel: 'embed-model',
-      embeddingDimensions: 768,
-      embeddingConfigured: true,
-      indexedChunks: 42,
-      failedArticles: 2,
-      pendingArticles: 1,
-    });
-    expect(health.lastIndexedAt).toEqual(new Date('2026-11-09T10:00:00Z'));
-    expect(prisma.supportKnowledgeArticle.count).toHaveBeenCalledWith({
-      where: { status: KnowledgeArticleStatus.PUBLISHED, indexStatus: KnowledgeIndexStatus.FAILED },
-    });
-    expect(health).not.toHaveProperty('aiChatApiKey');
-  });
-
-  it('treats the chat provider as unconfigured when the base url is missing', async () => {
-    const { service, prisma } = buildService({ aiChatBaseUrl: undefined });
-    prisma.supportKnowledgeChunk.count.mockResolvedValue(0);
-    prisma.supportKnowledgeArticle.count.mockResolvedValue(0);
-    prisma.supportKnowledgeArticle.findFirst.mockResolvedValue(null);
-
-    const health = await service.health();
-
-    expect(health.chatConfigured).toBe(false);
-    expect(health.embeddingConfigured).toBe(true);
-    expect(health.lastIndexedAt).toBeNull();
   });
 });
 

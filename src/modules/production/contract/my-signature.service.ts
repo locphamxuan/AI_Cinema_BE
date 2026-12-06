@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { BadRequestException, Injectable, NotFoundException, StreamableFile } from '@nestjs/common';
+import { UserRole } from '@prisma/client';
 import { PrismaService } from 'src/infrastructure/prisma/prisma.service';
 import { ObjectStorage } from 'src/infrastructure/storage/object-storage';
 import { removeQuietly } from 'src/infrastructure/storage/remove-quietly';
@@ -14,8 +15,9 @@ export interface MySignatureView {
 const MIME_BY_EXTENSION: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg' };
 
 /**
- * The signature image an Admin, a Content Manager or a Studio account keeps in its own profile (04/12/2026).
- * Signing a contract no longer takes an upload: the signing side's image is read from here and drawn into its block.
+ * The signature image an Admin or a Studio account keeps in its own profile (04/12/2026). Since 06/12/2026 the
+ * Content Manager keeps none: AI Cinema's block (Bên A) carries the image an Admin uploaded, whoever of the Content
+ * Managers signs, and the studio's block carries the image of the studio account that signs.
  */
 @Injectable()
 export class MySignatureService {
@@ -73,7 +75,7 @@ export class MySignatureService {
     });
   }
 
-  /** The signer's image for a signing; 400 when the profile holds none yet. */
+  /** The studio signer's own image for a signing; 400 when its profile holds none yet. */
   async forSigning(userId: string): Promise<SignatureImage> {
     const key = await this.keyOf(userId);
     if (!key) {
@@ -82,6 +84,29 @@ export class MySignatureService {
         details: { reason: 'SIGNATURE_IMAGE_MISSING' },
       });
     }
+    return this.image(key);
+  }
+
+  /**
+   * AI Cinema's image for a signing by a Content Manager: the one an active Admin uploaded most recently.
+   * 400 when no Admin has uploaded one yet, so the Content Manager knows to ask the Admin.
+   */
+  async forPlatformSigning(): Promise<SignatureImage> {
+    const admin = await this.prisma.user.findFirst({
+      where: { role: UserRole.ADMIN, isActive: true, signatureStorageKey: { not: null } },
+      orderBy: { signatureUpdatedAt: 'desc' },
+      select: { signatureStorageKey: true },
+    });
+    if (!admin?.signatureStorageKey) {
+      throw new BadRequestException({
+        message: 'The Admin has not uploaded the AI Cinema signature image yet',
+        details: { reason: 'PLATFORM_SIGNATURE_MISSING' },
+      });
+    }
+    return this.image(admin.signatureStorageKey);
+  }
+
+  private async image(key: string): Promise<SignatureImage> {
     const buffer = await this.storage.read(key, 'private');
     return readSignatureImage({ buffer, originalname: key.slice(key.lastIndexOf('/') + 1) } as Express.Multer.File);
   }

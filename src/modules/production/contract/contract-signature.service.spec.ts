@@ -16,7 +16,12 @@ const upload = (buffer: Buffer, originalname = 'chu-ky.png') => {
   profiles.set(id, { buffer, originalname, size: buffer.length } as Express.Multer.File);
   return id;
 };
-const profileSignatures = { forSigning: jest.fn((id: string) => readSignatureImage(profiles.get(id))) };
+/** AI Cinema's image is the one an Admin uploaded last, whoever of the Content Managers signs. */
+const lastUploaded = () => [...profiles.values()].at(-1);
+const profileSignatures = {
+  forSigning: jest.fn((id: string) => readSignatureImage(profiles.get(id))),
+  forPlatformSigning: jest.fn(() => readSignatureImage(lastUploaded())),
+};
 
 describe('ContractSignatureService', () => {
   const objects = new Map<string, Buffer>();
@@ -74,6 +79,15 @@ describe('ContractSignatureService', () => {
     expect(prepared.image.checksum).toBe(createHash('sha256').update(image).digest('hex'));
     expect(storage.putBuffer).toHaveBeenCalledWith(prepared.image.storageKey, image, 'image/png', 'private');
     expect(prepared.written).toEqual([prepared.image.storageKey]);
+  });
+
+  it("draws the Admin's image on AI Cinema's side, never the signing Content Manager's own", async () => {
+    upload(pngImage());
+    const prepared = await service.prepare('p1', ContractDocumentSide.ADMIN, 'content-manager-without-image');
+
+    expect(profileSignatures.forPlatformSigning).toHaveBeenCalled();
+    expect(profileSignatures.forSigning).not.toHaveBeenCalled();
+    expect(prepared.image.storageKey).toMatch(/^contracts\/p1\/signature-admin-[0-9a-f-]{36}\.png$/);
   });
 
   it('refuses a signer without a profile image or with one that is not a signature image, and stores nothing', async () => {

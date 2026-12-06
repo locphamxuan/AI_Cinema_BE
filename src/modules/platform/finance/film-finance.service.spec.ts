@@ -33,7 +33,7 @@ describe('financeOf', () => {
 });
 
 describe('totalsOf', () => {
-  it('sums both revenue sources, gives the margin over revenue', () => {
+  it('sums both revenue sources and the profit', () => {
     const films = [
       financeOf(row({ cost_vnd: 150_000_000n, sales_vnd: 92_000_000n, refund_vnd: 2_000_000n, plan_vnd: 30_000_000n })),
       financeOf(row({ movie_id: 'm2' })),
@@ -45,13 +45,12 @@ describe('totalsOf', () => {
       planShareVnd: 30_000_000,
       revenueVnd: 135_000_000,
       profitVnd: -25_000_000,
-      marginPercent: -18.52,
       costedMovies: 2,
     });
   });
 
-  it('has no margin while nothing was spent or earned', () => {
-    expect(totalsOf([])).toMatchObject({ marginPercent: null, costedMovies: 0 });
+  it('has nothing to sum while no film was costed or earned', () => {
+    expect(totalsOf([])).toMatchObject({ profitVnd: 0, costedMovies: 0 });
   });
 });
 

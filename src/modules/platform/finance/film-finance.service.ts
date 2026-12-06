@@ -31,8 +31,6 @@ export interface FilmFinance {
   profitVnd: number;
 }
 
-const percent = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 10000) / 100 : null);
-
 /** Profit of one film from its raw sums (PROJECT_OVERVIEW §3: Lợi nhuận = Doanh thu − Phí sản xuất). */
 export function financeOf(row: FinanceRow): FilmFinance {
   const cost = Number(row.cost_vnd);
@@ -55,7 +53,7 @@ export function financeOf(row: FinanceRow): FilmFinance {
   };
 }
 
-/** Sums of every film; the margin is profit over revenue. */
+/** Sums of every film. */
 export function totalsOf(films: FilmFinance[]) {
   const sum = (pick: (f: FilmFinance) => number) => films.reduce((total, f) => total + pick(f), 0);
   const cost = sum((f) => f.productionCostVnd);
@@ -67,7 +65,6 @@ export function totalsOf(films: FilmFinance[]) {
     planShareVnd: sum((f) => f.planShareVnd),
     revenueVnd: revenue,
     profitVnd: profit,
-    marginPercent: percent(profit, revenue),
     costedMovies: films.filter((f) => f.productionCostVnd > 0).length,
   };
 }

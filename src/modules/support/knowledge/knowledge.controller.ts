@@ -84,18 +84,3 @@ export class KnowledgeController {
     return this.knowledge.reindex(id, adminId);
   }
 }
-
-/** AI provider and index health (plan §8.4); secrets never leave the server. */
-@ApiTags('support-admin')
-@ApiBearerAuth()
-@RequirePermission(PERMISSION.SUPPORT_CASE_READ)
-@Controller('admin/support/ai')
-export class SupportAiHealthController {
-  constructor(private readonly knowledge: KnowledgeService) {}
-
-  @Get('health')
-  @ApiOperation({ summary: 'AI mode, provider configuration and embedding index health' })
-  health() {
-    return this.knowledge.health();
-  }
-}
