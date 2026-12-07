@@ -2,6 +2,7 @@ import { ApiPropertyOptional } from '@nestjs/swagger';
 import { MovieProjectType } from '@prisma/client';
 import {
   ArrayMaxSize,
+  ArrayMinSize,
   ArrayUnique,
   IsArray,
   IsEnum,
@@ -17,7 +18,6 @@ import {
 } from 'class-validator';
 import { IfSent } from 'src/common/validation/if-sent';
 import { Trim } from 'src/common/validation/trim';
-import { TrimEach } from './calendar-day';
 
 /** The only age rating left (owner, 2026-12-01): T18 marks an adults-only film; no rating means any member may watch. */
 export const AGE_RATINGS = ['T18'] as const;
@@ -40,23 +40,14 @@ export class UpdateMovieProjectRequestDto {
   @MaxLength(20000)
   ideaDescription?: string;
 
-  @ApiPropertyOptional({ type: [String] })
+  @ApiPropertyOptional({ type: [String], description: 'Replaces the genres; an archived one only if the film has it.' })
   @IfSent()
   @IsArray()
+  @ArrayMinSize(1)
   @ArrayMaxSize(5)
   @ArrayUnique()
   @IsUUID('4', { each: true })
   genreIds?: string[];
-
-  @ApiPropertyOptional({ type: [String], description: 'A genre name the table lacks is added on the spot.' })
-  @IfSent()
-  @TrimEach()
-  @IsArray()
-  @ArrayMaxSize(5)
-  @IsString({ each: true })
-  @MinLength(1, { each: true })
-  @MaxLength(100, { each: true })
-  genreNames?: string[];
 
   @ApiPropertyOptional({ description: 'Catalog synopsis, required before the first episode is published.' })
   @Trim()

@@ -42,9 +42,7 @@ describe('movie-project requests', () => {
     expect(await refused(UpdateMovieProjectRequestDto, { synopsis: null, ageRating: null })).toEqual([]);
   });
 
-  it('trims genre names, so a blank one is refused', async () => {
-    expect(await refused(UpdateMovieProjectRequestDto, { genreNames: ['  '] })).toEqual(['genreNames']);
-    const dto = plainToInstance(UpdateMovieProjectRequestDto, { genreNames: ['  Hậu tận thế '] });
-    expect(dto.genreNames).toEqual(['Hậu tận thế']);
+  it('needs at least one genre id when the genres are sent', async () => {
+    expect(await refused(UpdateMovieProjectRequestDto, { genreIds: [] })).toEqual(['genreIds']);
   });
 });
