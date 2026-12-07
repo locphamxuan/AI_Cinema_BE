@@ -1,4 +1,17 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
+import { CurrentUser } from 'src/common/decorators/current-user.decorator';
 import { PERMISSION } from 'src/common/auth/permissions';
 import { RequirePermission } from 'src/common/decorators/require-permission.decorator';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
@@ -6,6 +19,7 @@ import { ApiPaginatedResponse, Paginate, type PaginateQuery } from '@nestarc/pag
 import { GenreDto } from './dto/genre.dto';
 import { CreateGenreRequestDto } from './dto/create-genre.request.dto';
 import { MergeGenreRequestDto } from './dto/merge-genre.request.dto';
+import { UpdateGenreRequestDto } from './dto/update-genre.request.dto';
 import { GENRE_STATUS, parseGenreStatus } from './dto/genre-list.query.dto';
 import { GenreService } from './genre.service';
 
@@ -34,8 +48,23 @@ export class GenreController {
     summary: 'Add a genre the list does not have yet (Content Reviewer, when creating a project)',
     description: 'A name that already exists, ignoring case, returns that genre; an archived one answers 409.',
   })
-  async create(@Body() dto: CreateGenreRequestDto) {
-    return this.genreService.create(dto);
+  async create(@CurrentUser('id') actorId: string, @Body() dto: CreateGenreRequestDto) {
+    return this.genreService.create(actorId, dto);
+  }
+
+  @Patch(':id')
+  @ApiBearerAuth()
+  @RequirePermission(PERMISSION.PLATFORM_SETTINGS_MANAGE)
+  @ApiOperation({
+    summary: 'Admin: rename a genre or edit its description',
+    description: 'Films keep the same genre; a name another genre has (ignoring case) answers 409 GENRE_NAME_TAKEN.',
+  })
+  async update(
+    @CurrentUser('id') actorId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateGenreRequestDto,
+  ) {
+    return this.genreService.update(actorId, id, dto);
   }
 
   @Post(':id/archive')
@@ -43,8 +72,8 @@ export class GenreController {
   @ApiBearerAuth()
   @RequirePermission(PERMISSION.PLATFORM_SETTINGS_MANAGE)
   @ApiOperation({ summary: 'Admin: stop offering a genre; films that have it keep it' })
-  async archive(@Param('id', ParseUUIDPipe) id: string) {
-    return this.genreService.archive(id);
+  async archive(@CurrentUser('id') actorId: string, @Param('id', ParseUUIDPipe) id: string) {
+    return this.genreService.archive(actorId, id);
   }
 
   @Post(':id/restore')
@@ -52,8 +81,8 @@ export class GenreController {
   @ApiBearerAuth()
   @RequirePermission(PERMISSION.PLATFORM_SETTINGS_MANAGE)
   @ApiOperation({ summary: 'Admin: offer an archived genre again' })
-  async restore(@Param('id', ParseUUIDPipe) id: string) {
-    return this.genreService.restore(id);
+  async restore(@CurrentUser('id') actorId: string, @Param('id', ParseUUIDPipe) id: string) {
+    return this.genreService.restore(actorId, id);
   }
 
   @Post(':id/merge')
@@ -61,8 +90,12 @@ export class GenreController {
   @ApiBearerAuth()
   @RequirePermission(PERMISSION.PLATFORM_SETTINGS_MANAGE)
   @ApiOperation({ summary: 'Admin: move the films and member preferences of a genre to another, then delete it' })
-  async merge(@Param('id', ParseUUIDPipe) id: string, @Body() dto: MergeGenreRequestDto): Promise<void> {
-    await this.genreService.merge(id, dto.targetId);
+  async merge(
+    @CurrentUser('id') actorId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: MergeGenreRequestDto,
+  ): Promise<void> {
+    await this.genreService.merge(actorId, id, dto.targetId);
   }
 
   @Delete(':id')
@@ -73,7 +106,7 @@ export class GenreController {
     summary: 'Admin: delete a genre no film carries',
     description: 'A genre still on films answers 409 GENRE_IN_USE with the film count; archive or merge it instead.',
   })
-  async remove(@Param('id', ParseUUIDPipe) id: string): Promise<void> {
-    await this.genreService.remove(id);
+  async remove(@CurrentUser('id') actorId: string, @Param('id', ParseUUIDPipe) id: string): Promise<void> {
+    await this.genreService.remove(actorId, id);
   }
 }

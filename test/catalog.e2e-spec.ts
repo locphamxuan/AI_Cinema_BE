@@ -183,5 +183,24 @@ describe('Catalog (e2e)', () => {
     expect(await onFilm()).toEqual(expect.arrayContaining([target.id]));
     expect(await onFilm()).not.toContain(genre.id);
     await admin.call('delete', `/genres/${genre.id}`, undefined, 404);
+
+    await reviewer.call('patch', `/genres/${target.id}`, { name: `Đổi tên ${stamp}` }, 403);
+    await admin.call('patch', `/genres/${target.id}`, { name: `Đổi tên ${stamp}` }, 200);
+    expect((await asMember<Card>(`/movies/${listed.id}`)).genres).toContainEqual(
+      expect.objectContaining({ id: target.id, name: `Đổi tên ${stamp}` }),
+    );
+
+    const actions = await app.get(PrismaService).auditLog.findMany({
+      where: { entityType: 'Genre', entityId: { in: [genre.id, target.id] } },
+      orderBy: { createdAt: 'asc' },
+      select: { action: true },
+    });
+    expect(actions.map((a) => a.action)).toEqual([
+      'GENRE_CREATED',
+      'GENRE_ARCHIVED',
+      'GENRE_CREATED',
+      'GENRE_MERGED',
+      'GENRE_UPDATED',
+    ]);
   });
 });
