@@ -26,19 +26,20 @@ export class UserPreferenceService {
     private readonly viewingHistory: ViewingHistoryService,
   ) {}
 
+  /** The genres the member declared, without archived ones (the picker no longer offers them). */
   async declaredGenres(userId: string): Promise<DeclaredGenre[]> {
     const rows = await this.prisma.userGenrePreference.findMany({
-      where: { userId },
+      where: { userId, genre: { archivedAt: null } },
       select: { genre: { select: { id: true, name: true } } },
       orderBy: { genre: { name: 'asc' } },
     });
     return rows.map((row) => row.genre);
   }
 
-  /** Replaces the declared genres (the onboarding picker or a later edit); every id must be a known genre. */
+  /** Replaces the declared genres (the onboarding picker or a later edit); every id must be an active genre. */
   async declareGenres(userId: string, genreIds: string[]): Promise<DeclaredGenre[]> {
     const ids = [...new Set(genreIds)];
-    const found = await this.prisma.genre.count({ where: { id: { in: ids } } });
+    const found = await this.prisma.genre.count({ where: { id: { in: ids }, archivedAt: null } });
     if (found !== ids.length) {
       throw new BadRequestException({ message: 'Unknown genre', details: { reason: 'UNKNOWN_GENRE' } });
     }

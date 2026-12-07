@@ -56,11 +56,20 @@ describe('UserPreferenceService', () => {
     });
   });
 
-  it('refuses an unknown genre and stores nothing', async () => {
+  it('refuses an unknown or archived genre and stores nothing', async () => {
     prisma.genre.count.mockResolvedValue(1);
     await expect(service.declareGenres('u1', ['g1', 'nope'])).rejects.toMatchObject({
       response: { details: { reason: 'UNKNOWN_GENRE' } },
     });
+    expect(prisma.genre.count).toHaveBeenCalledWith({ where: { id: { in: ['g1', 'nope'] }, archivedAt: null } });
     expect(prisma.userGenrePreference.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it('leaves archived genres out of the declared list', async () => {
+    declare('Kinh dị');
+    await service.declaredGenres('u1');
+    expect(prisma.userGenrePreference.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { userId: 'u1', genre: { archivedAt: null } } }),
+    );
   });
 });
