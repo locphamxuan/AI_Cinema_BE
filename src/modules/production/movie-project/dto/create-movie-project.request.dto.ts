@@ -21,7 +21,7 @@ import {
 import { AGE_RATINGS } from './update-movie-project.request.dto';
 
 import { Trim } from 'src/common/validation/trim';
-import { IsCalendarDay, TrimEach } from './calendar-day';
+import { IsCalendarDay } from './calendar-day';
 import { IsVnd } from 'src/modules/production/production-cost/dto/vnd';
 
 /** BR-31: any length the Content Manager wants; the bound only catches typos (12 h). */
@@ -106,28 +106,14 @@ export class CreateMovieProjectRequestDto {
   @ApiPropertyOptional({
     type: [String],
     example: ['8c1b2f3e-…'],
-    description: 'Existing genres; with genreNames, 1–5 in all.',
+    description: 'Active genres from the catalog the Admin manages, 1–5.',
   })
   @IsArray()
+  @ArrayMinSize(1)
   @ArrayMaxSize(5)
   @ArrayUnique()
   @IsUUID('4', { each: true })
-  @IsOptional()
-  genreIds?: string[];
-
-  @ApiPropertyOptional({
-    type: [String],
-    example: ['Hậu tận thế'],
-    description: 'Genre names; one the list does not have yet is added to the genres table on the spot.',
-  })
-  @TrimEach()
-  @IsArray()
-  @ArrayMaxSize(5)
-  @IsString({ each: true })
-  @MinLength(1, { each: true })
-  @MaxLength(100, { each: true })
-  @IsOptional()
-  genreNames?: string[];
+  genreIds: string[];
 
   @ApiPropertyOptional({ description: 'Catalog synopsis for viewers; the Reviewer may also attach files to it.' })
   @Trim()

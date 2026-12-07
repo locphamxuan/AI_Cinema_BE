@@ -74,23 +74,21 @@ describe('Movie projects (e2e)', () => {
     expect(project.seasons[0].releaseStartDate).toContain(inDays(40));
   });
 
-  it('adds a genre the list does not have yet when the project names it', async () => {
+  it('lets only the Admin add a genre; the Content Manager picks from the catalog (07/12/2026)', async () => {
     const name = `Thể loại mới ${Date.now()}`;
-    const project = await reviewer.post<Project & { genres: Row[]; synopsis: string; releaseYear: number }>(
-      '/projects',
-      {
-        ...newProject(
-          [1, 2, 3].map((n) => ({ title: `Tập ${n}`, targetDurationSeconds: 900, deliveryDeadline: inDays(20 + n) })),
-        ),
-        genreNames: [name],
-        synopsis: 'Tóm tắt cho người xem.',
-        releaseYear: 2026,
-      },
-    );
-    expect(project.genres.map((g) => g.name)).toContain(name);
+    await reviewer.post('/genres', { name }, 403);
+    const genre = await admin.post<Row>('/genres', { name });
+    const episodes = [1, 2, 3].map((n) => ({ title: `Tập ${n}`, targetDurationSeconds: 900, deliveryDeadline: inDays(20 + n) }));
+
+    await reviewer.post('/projects', { ...newProject(episodes), genreIds: [], genreNames: [name] }, 400);
+    const project = await reviewer.post<Project & { genres: Row[]; synopsis: string; releaseYear: number }>('/projects', {
+      ...newProject(episodes),
+      genreIds: [genre.id],
+      synopsis: 'Tóm tắt cho người xem.',
+      releaseYear: 2026,
+    });
+    expect(project.genres.map((g) => g.name)).toEqual([name]);
     expect(project).toMatchObject({ synopsis: 'Tóm tắt cho người xem.', releaseYear: 2026 });
-    const listed = await reviewer.get<{ data: Row[] }>(`/genres?search=${encodeURIComponent(name)}`);
-    expect(listed.data).toHaveLength(1);
   });
 
   it('needs a delivery deadline, today or later, for every episode', async () => {

@@ -1,5 +1,4 @@
 import { applyDecorators } from '@nestjs/common';
-import { Transform } from 'class-transformer';
 import { IsDateString, Matches } from 'class-validator';
 import { Trim } from 'src/common/validation/trim';
 
@@ -14,10 +13,4 @@ export const IsCalendarDay = () =>
     Trim(),
     IsDateString({ strict: true }, { message: '$property must be a date (YYYY-MM-DD)' }),
     Matches(CALENDAR_DAY, { message: '$property must be a calendar day (YYYY-MM-DD), without a time' }),
-  );
-
-/** Trims every string of a list (genre names), so a blank entry fails MinLength like an empty one. */
-export const TrimEach = () =>
-  Transform(({ value }: { value: unknown }) =>
-    Array.isArray(value) ? value.map((item: unknown) => (typeof item === 'string' ? item.trim() : item)) : value,
   );

@@ -61,7 +61,7 @@ type ListRow = Prisma.MovieProjectGetPayload<{ include: typeof LIST_ROW }>;
 /** Fields of an update that the catalog shows; the others belong to the project row. */
 const MOVIE_FIELDS: ReadonlySet<string> = new Set(['title', 'synopsis', 'ageRating', 'releaseYear']);
 
-function splitUpdate(fields: Omit<UpdateMovieProjectRequestDto, 'genreIds' | 'genreNames'>) {
+function splitUpdate(fields: Omit<UpdateMovieProjectRequestDto, 'genreIds'>) {
   const entries = Object.entries(fields);
   return {
     movie: Object.fromEntries(entries.filter(([key]) => MOVIE_FIELDS.has(key))) as Prisma.MovieUpdateInput,
@@ -104,7 +104,7 @@ export class MovieProjectService {
       return { season, release, episodes };
     });
     const projectId = await this.prisma.$transaction(async (tx) => {
-      const genreIds = await resolveGenreIds(tx, dto.genreIds, dto.genreNames);
+      const genreIds = await resolveGenreIds(tx, dto.genreIds);
       const movie = await tx.movie.create({
         data: {
           title: dto.title.trim(),
@@ -228,18 +228,18 @@ export class MovieProjectService {
       throw new ForbiddenException('Pick the studio at creation, on the Final Script or by a studio change');
     }
 
-    const { genreIds, genreNames, ...fields } = dto;
+    const { genreIds, ...fields } = dto;
     const changes = splitUpdate(fields);
     await this.prisma.$transaction(async (tx) => {
       if (dto.projectType && dto.projectType !== project.projectType)
         await assertFormatChange(tx, projectId, dto.projectType);
       await tx.movieProject.update({ where: { id: projectId }, data: changes.project });
       await tx.movie.update({ where: { id: projectId }, data: changes.movie });
-      if (genreIds || genreNames) {
+      if (genreIds) {
         const kept = (await tx.movieGenre.findMany({ where: { movieId: projectId }, select: { genreId: true } })).map(
           (row) => row.genreId,
         );
-        await this.replaceGenres(tx, projectId, await resolveGenreIds(tx, genreIds, genreNames, kept));
+        await this.replaceGenres(tx, projectId, await resolveGenreIds(tx, genreIds, kept));
       }
       await this.auditLog.record(
         {
