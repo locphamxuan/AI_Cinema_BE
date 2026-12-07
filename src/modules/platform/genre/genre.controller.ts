@@ -45,7 +45,7 @@ export class GenreController {
   @ApiBearerAuth()
   @RequirePermission(PERMISSION.GENRE_MANAGE)
   @ApiOperation({
-    summary: 'Add a genre the list does not have yet (Content Reviewer, when creating a project)',
+    summary: 'Admin: add a genre to the catalog',
     description: 'A name that already exists, ignoring case, returns that genre; an archived one answers 409.',
   })
   async create(@CurrentUser('id') actorId: string, @Body() dto: CreateGenreRequestDto) {
@@ -54,7 +54,7 @@ export class GenreController {
 
   @Patch(':id')
   @ApiBearerAuth()
-  @RequirePermission(PERMISSION.PLATFORM_SETTINGS_MANAGE)
+  @RequirePermission(PERMISSION.GENRE_MANAGE)
   @ApiOperation({
     summary: 'Admin: rename a genre or edit its description',
     description: 'Films keep the same genre; a name another genre has (ignoring case) answers 409 GENRE_NAME_TAKEN.',
@@ -70,7 +70,7 @@ export class GenreController {
   @Post(':id/archive')
   @HttpCode(HttpStatus.OK)
   @ApiBearerAuth()
-  @RequirePermission(PERMISSION.PLATFORM_SETTINGS_MANAGE)
+  @RequirePermission(PERMISSION.GENRE_MANAGE)
   @ApiOperation({ summary: 'Admin: stop offering a genre; films that have it keep it' })
   async archive(@CurrentUser('id') actorId: string, @Param('id', ParseUUIDPipe) id: string) {
     return this.genreService.archive(actorId, id);
@@ -79,7 +79,7 @@ export class GenreController {
   @Post(':id/restore')
   @HttpCode(HttpStatus.OK)
   @ApiBearerAuth()
-  @RequirePermission(PERMISSION.PLATFORM_SETTINGS_MANAGE)
+  @RequirePermission(PERMISSION.GENRE_MANAGE)
   @ApiOperation({ summary: 'Admin: offer an archived genre again' })
   async restore(@CurrentUser('id') actorId: string, @Param('id', ParseUUIDPipe) id: string) {
     return this.genreService.restore(actorId, id);
@@ -88,7 +88,7 @@ export class GenreController {
   @Post(':id/merge')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiBearerAuth()
-  @RequirePermission(PERMISSION.PLATFORM_SETTINGS_MANAGE)
+  @RequirePermission(PERMISSION.GENRE_MANAGE)
   @ApiOperation({ summary: 'Admin: move the films and member preferences of a genre to another, then delete it' })
   async merge(
     @CurrentUser('id') actorId: string,
@@ -101,7 +101,7 @@ export class GenreController {
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiBearerAuth()
-  @RequirePermission(PERMISSION.PLATFORM_SETTINGS_MANAGE)
+  @RequirePermission(PERMISSION.GENRE_MANAGE)
   @ApiOperation({
     summary: 'Admin: delete a genre no film carries',
     description: 'A genre still on films answers 409 GENRE_IN_USE with the film count; archive or merge it instead.',
