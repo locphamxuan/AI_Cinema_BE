@@ -160,15 +160,16 @@ describe('Catalog (e2e)', () => {
     expect(await asMember<EpisodeView>(`/episodes/${episodeId(1)}`)).toMatchObject({ availability: 'UNDER_REVISION' });
     await asMember(`/episodes/${episodeId(2)}`, 404);
   });
-  it('keeps a genre on released films: the Admin archives or merges it, and deletes only an unused one (07/12/2026)', async () => {
+  it('lets only the Admin manage genres; a genre on released films is archived or merged, never taken off (07/12/2026)', async () => {
     const stamp = Date.now();
-    const genre = await reviewer.post<{ id: string }>('/genres', { name: `Thể loại tạm ${stamp}` });
+    const admin = await reviewer.signInAs('admin@aicinema.com');
+    await reviewer.call('post', '/genres', { name: `Thể loại tạm ${stamp}` }, 403);
+    const genre = await admin.post<{ id: string }>('/genres', { name: `Thể loại tạm ${stamp}` });
     await app.get(PrismaService).movieGenre.create({ data: { movieId: listed.id, genreId: genre.id } });
     const onFilm = async () => (await asMember<Card>(`/movies/${listed.id}`)).genres.map((g) => g.id);
     expect(await onFilm()).toContain(genre.id);
 
     await reviewer.call('delete', `/genres/${genre.id}`, undefined, 403);
-    const admin = await reviewer.signInAs('admin@aicinema.com');
     await admin.call('delete', `/genres/${genre.id}`, undefined, 409);
     expect(await onFilm()).toContain(genre.id);
 
@@ -176,9 +177,9 @@ describe('Catalog (e2e)', () => {
     expect(await onFilm()).toContain(genre.id);
     const picker = await asMember<{ data: { id: string }[] }>(`/genres?limit=100&search=${stamp}`);
     expect(picker.data.map((g) => g.id)).not.toContain(genre.id);
-    await reviewer.call('post', '/genres', { name: `Thể loại tạm ${stamp}` }, 409);
+    await admin.call('post', '/genres', { name: `Thể loại tạm ${stamp}` }, 409);
 
-    const target = await reviewer.post<{ id: string }>('/genres', { name: `Thể loại đích ${stamp}` });
+    const target = await admin.post<{ id: string }>('/genres', { name: `Thể loại đích ${stamp}` });
     await admin.call('post', `/genres/${genre.id}/merge`, { targetId: target.id }, 204);
     expect(await onFilm()).toEqual(expect.arrayContaining([target.id]));
     expect(await onFilm()).not.toContain(genre.id);

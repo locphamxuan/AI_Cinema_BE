@@ -109,7 +109,7 @@ export const PERMISSION_CATALOG: Record<PermissionKey, { area: string; descripti
     area: 'publishing',
     description: 'Publish, schedule and unpublish episodes once the Reviewer confirmed the Final Film',
   },
-  'genre:manage': { area: 'catalog', description: 'Add genres' },
+  'genre:manage': { area: 'catalog', description: 'Manage the genre catalog: add, rename, archive, merge, delete' },
   'access.episode.read': {
     area: 'episode-access',
     description: "Read the access decision of another member's episode",
@@ -185,7 +185,6 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<UserRole, PermissionKey[]> = {
     PERMISSION.COST_ADJUST,
     PERMISSION.EPISODE_PRICE,
     PERMISSION.EPISODE_PUBLISH,
-    PERMISSION.GENRE_MANAGE,
   ],
   // A partner studio negotiates its contracts and delivers its films, nothing else.
   STUDIO: [PERMISSION.STUDIO_PORTAL],
@@ -212,6 +211,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<UserRole, PermissionKey[]> = {
     PERMISSION.USER_MANAGE,
     PERMISSION.ROLE_MANAGE,
     PERMISSION.PLATFORM_SETTINGS_MANAGE,
+    PERMISSION.GENRE_MANAGE,
     PERMISSION.ACCESS_EPISODE_READ,
     PERMISSION.WALLET_READ,
     PERMISSION.BILLING_PLAN_MANAGE,
