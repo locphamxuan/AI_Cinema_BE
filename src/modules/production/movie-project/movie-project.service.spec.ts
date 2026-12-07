@@ -30,8 +30,8 @@ describe('MovieProjectService', () => {
     movieProject: { update: jest.fn(), findUniqueOrThrow: jest.fn() },
     season: { create: jest.fn() },
     episode: { createMany: jest.fn() },
-    genre: { count: jest.fn() },
-    movieGenre: { deleteMany: jest.fn(), createMany: jest.fn() },
+    genre: { findMany: jest.fn() },
+    movieGenre: { findMany: jest.fn(), deleteMany: jest.fn(), createMany: jest.fn() },
     auditLog: { groupBy: jest.fn() },
   };
   const prisma = { ...db, $transaction: jest.fn((work: (tx: unknown) => Promise<unknown>) => work(db)) };
@@ -64,7 +64,8 @@ describe('MovieProjectService', () => {
     jest.clearAllMocks();
     access.project.mockResolvedValue({ id: 'p1', status: ProjectStatus.DRAFT, studioId: null, handedOffAt: null });
     access.readableWhere.mockResolvedValue({ managerId: 'rev' });
-    db.genre.count.mockResolvedValue(1);
+    db.genre.findMany.mockResolvedValue([{ id: 'g1', archivedAt: null }]);
+    db.movieGenre.findMany.mockResolvedValue([]);
     db.movie.create.mockResolvedValue({ id: 'p1' });
     db.season.create.mockResolvedValue({ id: 's1' });
     db.movieProject.findUniqueOrThrow.mockResolvedValue(detailRow);

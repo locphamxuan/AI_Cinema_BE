@@ -235,8 +235,12 @@ export class MovieProjectService {
         await assertFormatChange(tx, projectId, dto.projectType);
       await tx.movieProject.update({ where: { id: projectId }, data: changes.project });
       await tx.movie.update({ where: { id: projectId }, data: changes.movie });
-      if (genreIds || genreNames)
-        await this.replaceGenres(tx, projectId, await resolveGenreIds(tx, genreIds, genreNames));
+      if (genreIds || genreNames) {
+        const kept = (await tx.movieGenre.findMany({ where: { movieId: projectId }, select: { genreId: true } })).map(
+          (row) => row.genreId,
+        );
+        await this.replaceGenres(tx, projectId, await resolveGenreIds(tx, genreIds, genreNames, kept));
+      }
       await this.auditLog.record(
         {
           action: CONTENT_EVENT.PROJECT_UPDATED,
