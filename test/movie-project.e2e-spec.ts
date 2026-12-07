@@ -78,15 +78,22 @@ describe('Movie projects (e2e)', () => {
     const name = `Thể loại mới ${Date.now()}`;
     await reviewer.post('/genres', { name }, 403);
     const genre = await admin.post<Row>('/genres', { name });
-    const episodes = [1, 2, 3].map((n) => ({ title: `Tập ${n}`, targetDurationSeconds: 900, deliveryDeadline: inDays(20 + n) }));
+    const episodes = [1, 2, 3].map((n) => ({
+      title: `Tập ${n}`,
+      targetDurationSeconds: 900,
+      deliveryDeadline: inDays(20 + n),
+    }));
 
     await reviewer.post('/projects', { ...newProject(episodes), genreIds: [], genreNames: [name] }, 400);
-    const project = await reviewer.post<Project & { genres: Row[]; synopsis: string; releaseYear: number }>('/projects', {
-      ...newProject(episodes),
-      genreIds: [genre.id],
-      synopsis: 'Tóm tắt cho người xem.',
-      releaseYear: 2026,
-    });
+    const project = await reviewer.post<Project & { genres: Row[]; synopsis: string; releaseYear: number }>(
+      '/projects',
+      {
+        ...newProject(episodes),
+        genreIds: [genre.id],
+        synopsis: 'Tóm tắt cho người xem.',
+        releaseYear: 2026,
+      },
+    );
     expect(project.genres.map((g) => g.name)).toEqual([name]);
     expect(project).toMatchObject({ synopsis: 'Tóm tắt cho người xem.', releaseYear: 2026 });
   });
