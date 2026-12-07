@@ -3,7 +3,7 @@ import type { PrismaService } from 'src/infrastructure/prisma/prisma.service';
 import { resolveGenreIds } from './genre-resolver';
 
 describe('resolveGenreIds', () => {
-  const genre = { count: jest.fn(), findFirst: jest.fn(), create: jest.fn() };
+  const genre = { findMany: jest.fn(), findFirst: jest.fn(), create: jest.fn() };
   const db = { genre } as unknown as PrismaService;
 
   beforeEach(() => jest.clearAllMocks());
@@ -22,11 +22,25 @@ describe('resolveGenreIds', () => {
   });
 
   it('refuses an unknown id, no genre at all, or more than five', async () => {
-    genre.count.mockResolvedValue(0);
+    genre.findMany.mockResolvedValue([]);
     await expect(resolveGenreIds(db, ['missing'])).rejects.toThrow(BadRequestException);
     await expect(resolveGenreIds(db, [], [])).rejects.toThrow('Choose at least one genre');
     genre.findFirst.mockResolvedValue(null);
     genre.create.mockImplementation(({ data }: { data: { name: string } }) => Promise.resolve({ id: data.name }));
     await expect(resolveGenreIds(db, [], ['a', 'b', 'c', 'd', 'e', 'f'])).rejects.toThrow('at most 5');
+  });
+
+  it('refuses an archived genre unless the film already has it', async () => {
+    genre.findMany.mockResolvedValue([{ id: 'old', archivedAt: new Date() }]);
+    await expect(resolveGenreIds(db, ['old'])).rejects.toMatchObject({
+      response: { details: { reason: 'GENRE_ARCHIVED' } },
+    });
+    await expect(resolveGenreIds(db, ['old'], [], ['old'])).resolves.toEqual(['old']);
+
+    genre.findFirst.mockResolvedValue({ id: 'old', archivedAt: new Date() });
+    await expect(resolveGenreIds(db, [], ['Cũ'])).rejects.toMatchObject({
+      response: { details: { reason: 'GENRE_ARCHIVED' } },
+    });
+    expect(genre.create).not.toHaveBeenCalled();
   });
 });

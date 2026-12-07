@@ -101,6 +101,13 @@ export const CONTENT_EVENT = {
   SUPPORT_KNOWLEDGE_DELETED: 'SUPPORT_KNOWLEDGE_DELETED',
   // MF-5 finance (Admin only)
   REVENUE_ALLOCATED: 'REVENUE_ALLOCATED',
+  // Genre catalog (07/12/2026): platform-wide, no project_id on the audit row.
+  GENRE_CREATED: 'GENRE_CREATED',
+  GENRE_UPDATED: 'GENRE_UPDATED',
+  GENRE_ARCHIVED: 'GENRE_ARCHIVED',
+  GENRE_RESTORED: 'GENRE_RESTORED',
+  GENRE_MERGED: 'GENRE_MERGED',
+  GENRE_DELETED: 'GENRE_DELETED',
 } as const;
 
 export type ContentEvent = (typeof CONTENT_EVENT)[keyof typeof CONTENT_EVENT];
@@ -140,4 +147,5 @@ export type AuditEntity =
   | 'SupportKnowledgeArticle'
   | 'SupportMessage'
   // MF-5 finance: platform-wide, no movie_id on the audit row.
-  | 'RevenueAllocation';
+  | 'RevenueAllocation'
+  | 'Genre';

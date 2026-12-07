@@ -18,4 +18,13 @@ export class GenreDto {
     description: 'Overview of what this genre covers.',
   })
   description?: string;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    description: 'When the Admin stopped offering the genre; null while it is active.',
+  })
+  archivedAt?: Date | null;
+
+  @ApiProperty({ example: 3, description: 'How many films (any status) carry the genre.' })
+  movieCount: number;
 }
