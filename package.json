@@ -19,6 +19,7 @@
     "start:prod": "node dist/main",
     "lint": "eslint \"{src,test}/**/*.ts\" --fix",
     "media:mp4-to-hls": "nest build && node dist/cli/mp4-to-hls/mp4-to-hls.main.js",
+    "media:rebase-public-url": "nest build && node dist/cli/rebase-public-url/rebase-public-url.main.js",
     "test": "cross-env NODE_OPTIONS=--experimental-vm-modules jest",
     "test:watch": "cross-env NODE_OPTIONS=--experimental-vm-modules jest --watch",
     "test:cov": "cross-env NODE_OPTIONS=--experimental-vm-modules jest --coverage",
