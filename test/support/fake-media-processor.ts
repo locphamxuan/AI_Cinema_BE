@@ -6,7 +6,7 @@ import { MediaProcessor, type ProbedFile, type TranscodedHls } from 'src/infrast
 /**
  * The e2e stand-in for FFmpeg: accepts any file as a 60-second 1080p video with English and Vietnamese subtitle tracks
  * (English is the one a delivery must carry)
- * and writes a placeholder playlist.
+ * and writes placeholder master and rendition playlists.
  */
 export class FakeMediaProcessor extends MediaProcessor {
   probe(): Promise<ProbedFile> {
@@ -31,6 +31,14 @@ export class FakeMediaProcessor extends MediaProcessor {
         .join('\n')
         .replace(/^/, '#EXTM3U\n'),
     );
+    // One rendition playlist per rung, so the signed playlist routes have segments to rewrite.
+    for (const rung of HLS_LADDER) {
+      await mkdir(path.join(outputDir, rung.name), { recursive: true });
+      await writeFile(
+        path.join(outputDir, rung.name, 'index.m3u8'),
+        ['#EXTM3U', '#EXT-X-TARGETDURATION:4', '#EXTINF:4.0,', 'seg_000.ts', '#EXT-X-ENDLIST', ''].join('\n'),
+      );
+    }
     return { outputDir, qualities: [...HLS_LADDER].reverse().map((rung) => rung.name) };
   }
 
