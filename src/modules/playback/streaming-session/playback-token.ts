@@ -18,12 +18,25 @@ export function isPreviewKey(key: string | undefined): boolean {
   return typeof key === 'string' && key.startsWith(PREVIEW_KEY_PREFIX) && key.length > PREVIEW_KEY_PREFIX.length;
 }
 
-export function playbackSignature(secret: string, sessionId: string, assetId: string, exp: number): string {
-  return createHmac('sha256', secret).update(`${sessionId}|${assetId}|${exp}`).digest('hex');
+/**
+ * HMAC over `key|assetId|exp`, plus `|deviceKey` when the token belongs to a member's device. A device-bound token
+ * only verifies when the request carries that device's X-Device-Id, so a copied URL is refused anywhere else.
+ */
+export function playbackSignature(secret: string, key: string, assetId: string, exp: number, deviceKey = ''): string {
+  const message = deviceKey ? `${key}|${assetId}|${exp}|${deviceKey}` : `${key}|${assetId}|${exp}`;
+  return createHmac('sha256', secret).update(message).digest('hex');
 }
 
-/** Refuses a token that is malformed, expired or not signed for this session and asset. */
-export function assertPlaybackToken(token: PlaybackToken, assetId: string, secret: string | undefined): void {
+/**
+ * Refuses a token that is malformed, expired or not signed for this key and asset, and, for a device-bound token,
+ * this device (`deviceKey` is the device the session was opened on, empty for a staff preview).
+ */
+export function assertPlaybackToken(
+  token: PlaybackToken,
+  assetId: string,
+  secret: string | undefined,
+  deviceKey = '',
+): void {
   if (!secret) {
     throw new UnprocessableEntityException({
       message: 'Signed playback is not configured',
@@ -42,7 +55,7 @@ export function assertPlaybackToken(token: PlaybackToken, assetId: string, secre
       details: { reason: 'PLAYBACK_TOKEN_EXPIRED' },
     });
   }
-  const expected = playbackSignature(secret, token.sessionId, assetId, token.exp);
+  const expected = playbackSignature(secret, token.sessionId, assetId, token.exp, deviceKey);
   if (
     expected.length !== token.sig.length ||
     !timingSafeEqual(Buffer.from(expected, 'hex'), Buffer.from(token.sig.toLowerCase(), 'hex'))

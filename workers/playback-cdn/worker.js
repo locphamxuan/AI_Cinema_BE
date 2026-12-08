@@ -1,8 +1,10 @@
 /**
  * The only door into the private Cloudflare R2 bucket.
  *
- * - `/public/hls/*` (episodes and their subtitles) needs a token: `?s=<sessionId>&exp=<unix>&sig=HMAC_SHA256(
- *   PLAYBACK_URL_SECRET, sessionId|assetId|exp)` where assetId is the 3rd path segment (a UUID).
+ * - `/public/hls/*` (episodes and their subtitles) needs a token: `?s=<key>&exp=<unix>&sig=HMAC_SHA256(
+ *   PLAYBACK_URL_SECRET, key|assetId|exp|deviceKey)` where assetId is the 3rd path segment (a UUID) and deviceKey the
+ *   request's X-Device-Id; a staff preview key (`preview.<userId>`) is signed without the device. Segments are
+ *   AES-128 encrypted; their key is served by the API, never here.
  * - Other paths under a PUBLIC_PREFIXES entry (posters, artwork) are served without a token.
  * - Anything else (private/, original MP4 uploads) answers 404 and is never read.
  * - Reads verified objects straight from the R2 binding (MEDIA_BUCKET), so the bucket
@@ -64,7 +66,8 @@ export default {
     }
     const access = accessOf(key, publicPrefixes(env.PUBLIC_PREFIXES));
     if (!access) return text('Not found', 404);
-    if (access === 'signed' && !(await valid(url.searchParams, key.split('/')[2], env.PLAYBACK_URL_SECRET))) {
+    const device = request.headers.get('X-Device-Id') ?? '';
+    if (access === 'signed' && !(await valid(url.searchParams, key.split('/')[2], env.PLAYBACK_URL_SECRET, device))) {
       return text('Forbidden', 403);
     }
 
@@ -164,15 +167,22 @@ function text(body, status) {
   return new Response(body, { status, headers: { ...CORS } });
 }
 
-export async function valid(params, assetId, secret) {
+/**
+ * A member's token is bound to the device it was issued to: HMAC over `s|assetId|exp|deviceKey`, checked against the
+ * request's X-Device-Id, so a copied URL is refused on any other device. Only a staff preview token
+ * (`preview.<userId>`) is signed without a device.
+ */
+export async function valid(params, assetId, secret, deviceKey = '') {
   const sessionId = params.get('s');
   const exp = Number(params.get('exp'));
   const sig = (params.get('sig') ?? '').toLowerCase();
   if (!sessionId || !Number.isInteger(exp) || !/^[0-9a-f]{64}$/.test(sig)) return false;
   if (exp * 1000 <= Date.now()) return false;
   if (!secret) return false;
-  const expected = await hmacHex(secret, `${sessionId}|${assetId}|${exp}`);
-  return timingSafeEqual(expected, sig);
+  const preview = sessionId.startsWith('preview.');
+  if (!preview && !deviceKey) return false;
+  const message = preview ? `${sessionId}|${assetId}|${exp}` : `${sessionId}|${assetId}|${exp}|${deviceKey}`;
+  return timingSafeEqual(await hmacHex(secret, message), sig);
 }
 
 /**

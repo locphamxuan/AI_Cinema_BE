@@ -21,7 +21,9 @@ export type VariantLine =
   | { kind: 'raw'; line: string }
   | { kind: 'segment'; uri: PlaylistUri }
   /** A URI-bearing tag such as `#EXT-X-MAP`; the signed URL replaces the placeholder at render time. */
-  | { kind: 'tag'; prefix: string; suffix: string; uri: PlaylistUri };
+  | { kind: 'tag'; prefix: string; suffix: string; uri: PlaylistUri }
+  /** An AES-128 `#EXT-X-KEY`: its URI becomes the signed key URL of the API at render time. */
+  | { kind: 'key'; prefix: string; suffix: string };
 
 /** HLS master playlist (`.m3u8`, query string allowed), as opposed to a progressive MP4. */
 export function isHlsPlaylist(url: string): boolean {
@@ -66,6 +68,7 @@ export function variantLines(raw: string, folder: string, streamUrl: string): Va
   return raw.split('\n').map((line): VariantLine => {
     const trimmed = line.trim();
     if (!trimmed) return { kind: 'raw', line };
+    if (trimmed.startsWith('#EXT-X-KEY:')) return keyTag(line);
     if (trimmed.startsWith('#')) return mapUriTag(line, uriOf);
     const uri = uriOf(trimmed);
     return uri ? { kind: 'segment', uri } : { kind: 'raw', line };
@@ -100,6 +103,21 @@ function mapUriTag(line: string, uriOf: (uri: string) => PlaylistUri | null): Va
     prefix: line.slice(0, valueStart + (quoted ? 1 : 0)),
     suffix: line.slice(valueStart + value.length - (quoted ? 1 : 0)),
     uri,
+  };
+}
+
+/** Splits an AES-128 key tag around its URI value; METHOD=NONE or a tag without a URI stays raw. */
+function keyTag(line: string): VariantLine {
+  if (!/METHOD=AES-128/i.test(line)) return { kind: 'raw', line };
+  const match = /URI=("[^"]*"|[^,]*)/.exec(line);
+  if (!match) return { kind: 'raw', line };
+  const value = match[1];
+  const quoted = value.startsWith('"');
+  const valueStart = match.index + 'URI='.length;
+  return {
+    kind: 'key',
+    prefix: line.slice(0, valueStart + (quoted ? 1 : 0)),
+    suffix: line.slice(valueStart + value.length - (quoted ? 1 : 0)),
   };
 }
 

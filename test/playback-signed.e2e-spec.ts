@@ -24,6 +24,9 @@ const local = (url: string) => {
   return `${parsed.pathname}${parsed.search}`;
 };
 
+/** The signed key URL a rendition playlist names in its AES-128 key tag. */
+const keyUrlOf = (playlist: string) => /#EXT-X-KEY:METHOD=AES-128,URI="([^"]+)"/.exec(playlist)![1];
+
 /**
  * Signed playback switched on (PLAYBACK_URL_SECRET), as on the VPS where the playback Worker is the only door into
  * the bucket: members get session-signed playlists, staff a `preview.<userId>` one, and neither opens the other.
@@ -75,6 +78,13 @@ describe('Signed playback and back-office preview (e2e)', () => {
     const variant = await request(server()).get(local(rendition)).expect(200);
     const segment = variant.text.split('\n').find((line) => line.includes(`/public/hls/${version.id}/`));
     expect(segment).toContain(`s=preview.${reviewer.id}&exp=`);
+
+    // Segments are AES-128 encrypted; the preview key comes from the API, never cached.
+    const keyUrl = keyUrlOf(variant.text);
+    expect(keyUrl).toContain(`/api/playback/preview/${version.id}/key?s=preview.${reviewer.id}`);
+    const key = await request(server()).get(local(keyUrl)).buffer(true).expect(200);
+    expect(key.body).toHaveLength(16);
+    expect(key.headers['cache-control']).toBe('no-store');
   });
 
   it('refuses a preview without a valid preview token', async () => {
@@ -99,7 +109,15 @@ describe('Signed playback and back-office preview (e2e)', () => {
     );
     const master = new URL(session.stream.masterUrl);
     expect(master.pathname).toBe(`/api/playback/s/${session.sessionId}/master.m3u8`);
-    await request(server()).get(local(session.stream.masterUrl)).expect(200);
+    // Bound to the member's device: the same URL from anywhere else is refused.
+    await request(server()).get(local(session.stream.masterUrl)).expect(403);
+    const onDevice = (url: string) => request(server()).get(local(url)).set('X-Device-Id', member.deviceId);
+    const masterText = (await onDevice(session.stream.masterUrl).expect(200)).text;
+    const rendition = masterText.split('\n').find((line) => line.includes('/renditions/'))!;
+    const keyUrl = keyUrlOf((await onDevice(rendition).expect(200)).text);
+    expect(keyUrl).toContain(`/api/playback/s/${session.sessionId}/key?s=${session.sessionId}`);
+    expect((await onDevice(keyUrl).buffer(true).expect(200)).body).toHaveLength(16);
+    await request(server()).get(local(keyUrl)).set('X-Device-Id', reviewer.deviceId).expect(403);
     for (const subtitle of session.subtitles)
       expect(new URL(subtitle.url).searchParams.get('s')).toBe(session.sessionId);
 
@@ -107,5 +125,7 @@ describe('Signed playback and back-office preview (e2e)', () => {
     const borrowed = `/api/playback/preview/${version.id}/master.m3u8${master.search}`;
     await request(server()).get(borrowed).expect(403);
     await member.post(`/playback/sessions/${session.sessionId}/stop`, { positionSeconds: 0 }, 201);
+    // A stopped session gets no key, even on its own device.
+    await onDevice(keyUrl).expect(403);
   });
 });

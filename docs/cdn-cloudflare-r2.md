@@ -66,6 +66,24 @@ biên vì cache key là đường dẫn (bỏ query string).
 trong tối đa 1 giờ người khác vẫn xem được asset đó. Đổi lại, hệ thống không phải ký hàng
 nghìn URL cho mỗi lượt xem. Muốn siết hơn thì giảm `PLAYBACK_URL_TTL_SECONDS` (tối thiểu 60s).
 
+## 2b. Gắn thiết bị, TTL ngắn và mã hóa AES-128 (08/12/2026)
+
+- **Gắn thiết bị:** token của member là `HMAC(key|assetId|exp|deviceKey)`. API (route playlist, route key) và Worker
+  (segment) chỉ chấp nhận khi request có `X-Device-Id` đúng thiết bị đã mở phiên. Mobile gửi header này kèm mọi request
+  của player (`playbackSource()` trong `lib/device.ts`). Copy URL sang máy khác hoặc trình duyệt: 403. Token xem trước
+  (`preview.<userId>`) không gắn thiết bị.
+- **TTL:** link master mà `POST /playback/sessions` trả về sống `PLAYBACK_URL_TTL_SECONDS` (mặc định **300 giây**). Link
+  bên trong playlist (rendition, segment, key) sống TTL + độ dài tập, vì player chỉ đọc playlist VOD một lần.
+- **AES-128 (RFC 8216 §5.2):** segment mã hóa AES-128-CBC, IV = số thứ tự segment. Key 16 byte mỗi video lưu ở
+  `private/hls-keys/<assetId>.key`; playlist ghi `#EXT-X-KEY:METHOD=AES-128,URI="aicinema-key"`, API thay URI bằng
+  `/api/playback/s/:sessionId/key?...` (hoặc `/api/playback/preview/:assetId/key`). Route key trả 16 byte, `no-store`,
+  chỉ khi phiên còn `ACTIVE` và đúng thiết bị. Tải segment về mà không có key thì không xem được.
+- Bản giao mới được mã hóa ngay khi transcode (chỉ khi có `PLAYBACK_URL_SECRET`). Video cũ: `npm run media:encrypt-hls`
+  (chạy thử), rồi `-- --apply`. Script lưu key trước, ghi segment mã hóa tên `enc_*`, đổi playlist, rồi mới xóa segment
+  bản rõ; chạy lại an toàn.
+- Giới hạn còn lại: segment bản rõ cũ có thể còn trong cache biên của Worker tới khi bị đẩy ra (workers.dev không
+  purge được), nhưng vẫn cần token gắn thiết bị hợp lệ mới lấy được. Quay màn hình bằng máy khác thì không chặn được.
+
 ## 3. Quy tắc cache và gỡ nội dung
 
 | Loại file | Cache-Control | Nơi đặt |

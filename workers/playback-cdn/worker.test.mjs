@@ -26,14 +26,21 @@ function bucketOf(objects) {
   };
 }
 
-function signed(path, { exp = Math.floor(Date.now() / 1000) + 600, s = 'session-1', asset = ASSET } = {}) {
-  const sig = createHmac('sha256', SECRET).update(`${s}|${asset}|${exp}`).digest('hex');
+const DEVICE = '9b2f4c1e-0000-4000-8000-00000000000d';
+
+function signed(
+  path,
+  { exp = Math.floor(Date.now() / 1000) + 600, s = 'session-1', asset = ASSET, device = DEVICE } = {},
+) {
+  const message = device ? `${s}|${asset}|${exp}|${device}` : `${s}|${asset}|${exp}`;
+  const sig = createHmac('sha256', SECRET).update(message).digest('hex');
   return `${BASE}/${path}?s=${s}&exp=${exp}&sig=${sig}`;
 }
 
 let bucket;
 let env;
-const call = (url, init) => worker.fetch(new Request(url, init), env, { waitUntil() {} });
+const call = (url, init = {}, device = DEVICE) =>
+  worker.fetch(new Request(url, { ...init, headers: device ? { 'X-Device-Id': device } : {} }), env, { waitUntil() {} });
 
 beforeEach(() => {
   globalThis.caches = { default: { match: async () => undefined, put: async () => {} } };
@@ -87,6 +94,17 @@ describe('fetch', () => {
     const vtt = await call(signed(`public/hls/${ASSET}/subtitles/vi.vtt`));
     assert.equal(vtt.status, 200);
     assert.equal(vtt.headers.get('Content-Type'), 'text/vtt');
+  });
+
+  it('binds a member token to its device and signs staff previews without one', async () => {
+    const url = signed(`public/hls/${ASSET}/master.m3u8`);
+    assert.equal((await call(url, {}, '')).status, 403);
+    assert.equal((await call(url, {}, '00000000-0000-4000-8000-0000000000ff')).status, 403);
+    assert.equal((await call(url)).status, 200);
+    const deviceless = signed(`public/hls/${ASSET}/master.m3u8`, { device: '' });
+    assert.equal((await call(deviceless, {}, '')).status, 403);
+    const preview = signed(`public/hls/${ASSET}/master.m3u8`, { s: 'preview.user-7', device: '' });
+    assert.equal((await call(preview, {}, '')).status, 200);
   });
 
   it('serves posters without a token, as images', async () => {
