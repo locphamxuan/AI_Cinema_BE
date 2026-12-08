@@ -41,6 +41,8 @@ jobs:
         run: npx tsc --noEmit -p tsconfig.json
       - name: Unit tests with coverage
         run: npm run test:cov
+      - name: Playback Worker tests
+        run: npm run test:worker
       - name: Build
         run: npm run build
       # The Dockerfile and start:prod run dist/main: a src file importing outside src would move it to dist/src/main.
