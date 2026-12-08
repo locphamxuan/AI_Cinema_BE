@@ -1,3 +1,4 @@
+import { encryptHlsOutput, hlsKeyStorageKey, newHlsKey } from 'src/common/hls/hls-encryption';
 import { createWriteStream } from 'node:fs';
 import { mkdtemp, open, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -126,8 +127,18 @@ export class MediaPipelineService implements OnModuleInit, OnApplicationBootstra
         const relative = path.relative(hls.outputDir, file).split(path.sep).join('/');
         return this.storage.putFile(`${prefix}/${relative}`, file, contentTypeOf(file), 'public');
       };
-      // Hundreds of small segments: several at a time, playlists last so none names a missing segment.
       const files = await filesUnder(hls.outputDir);
+      // Signed playback on: segments are AES-128 encrypted and the key is stored privately before any upload.
+      if (this.config.playback?.urlSecret) {
+        const key = newHlsKey();
+        await encryptHlsOutput(
+          hls.outputDir,
+          files.filter((file) => file.endsWith('.m3u8')),
+          key,
+        );
+        await this.storage.putBuffer(hlsKeyStorageKey(asset.id), key, 'application/octet-stream', 'private');
+      }
+      // Hundreds of small segments: several at a time, playlists last so none names a missing segment.
       await inParallel(
         files.filter((file) => !file.endsWith('.m3u8')),
         UPLOAD_PARALLELISM,

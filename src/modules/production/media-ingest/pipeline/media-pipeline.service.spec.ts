@@ -1,4 +1,5 @@
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { decryptSegment, isEncryptedPlaylist } from 'src/common/hls/hls-encryption';
 import * as path from 'node:path';
 import { Readable } from 'node:stream';
 import { MediaIngestStatus, MediaSourceMethod } from '@prisma/client';
@@ -36,7 +37,7 @@ const asset = {
 };
 
 /** A pipeline over mocked Prisma, storage and FFmpeg; `probed` is what ffprobe reports for the delivery. */
-function pipelineWith(probed: ProbedFile, extractSubtitle: MediaProcessor['extractSubtitle']) {
+function pipelineWith(probed: ProbedFile, extractSubtitle: MediaProcessor['extractSubtitle'], urlSecret?: string) {
   const prisma = {
     mediaAsset: { findUnique: jest.fn().mockResolvedValue(asset), update: jest.fn().mockResolvedValue({}) },
     mediaIngestJob: {
@@ -46,9 +47,18 @@ function pipelineWith(probed: ProbedFile, extractSubtitle: MediaProcessor['extra
     },
   };
   const order: string[] = [];
+  const uploaded = new Map<string, Buffer>();
   const storage = {
     stream: jest.fn(() => Promise.resolve(Readable.from([Buffer.from('video')]))),
-    putFile: jest.fn((key: string) => Promise.resolve(void order.push(key))),
+    putFile: jest.fn(async (key: string, file: string) => {
+      order.push(key);
+      uploaded.set(key, await readFile(file));
+    }),
+    putBuffer: jest.fn((key: string, body: Buffer, _type: string, visibility: string) => {
+      order.push(`${visibility}:${key}`);
+      uploaded.set(`${visibility}:${key}`, body);
+      return Promise.resolve();
+    }),
     publicUrl: (key: string) => `https://cdn.test/${key}`,
   };
   const processor = {
@@ -56,7 +66,10 @@ function pipelineWith(probed: ProbedFile, extractSubtitle: MediaProcessor['extra
     transcode: jest.fn(async (_in: string, out: string) => {
       await mkdir(path.join(out, '360p'), { recursive: true });
       await writeFile(path.join(out, 'master.m3u8'), '#EXTM3U');
-      await writeFile(path.join(out, '360p', 'index.m3u8'), '#EXTM3U');
+      await writeFile(
+        path.join(out, '360p', 'index.m3u8'),
+        ['#EXTM3U', '#EXTINF:4.0,', 'seg_000.ts', '#EXTINF:4.0,', 'seg_001.ts'].join('\n'),
+      );
       await writeFile(path.join(out, '360p', 'seg_000.ts'), 'ts');
       await writeFile(path.join(out, '360p', 'seg_001.ts'), 'ts');
       return { outputDir: out, qualities: ['360p'] };
@@ -70,9 +83,9 @@ function pipelineWith(probed: ProbedFile, extractSubtitle: MediaProcessor['extra
     storage as never,
     processor,
     outcomes as never,
-    { media: { allowPrivateUrls: false, concurrency: 1 } } as never,
+    { media: { allowPrivateUrls: false, concurrency: 1 }, playback: { urlSecret } } as never,
   );
-  return { service, order, outcomes, processor };
+  return { service, order, outcomes, processor, uploaded };
 }
 
 const VTT = 'WEBVTT\n\n00:00:00.000 --> 00:00:01.000\nXin chào\n';
@@ -129,6 +142,33 @@ describe('MediaPipelineService upload of an encoded delivery', () => {
       asset,
       expect.objectContaining({ streamUrl: 'https://cdn.test/hls/a1/master.m3u8', subtitles: [] }),
     );
+  });
+
+  it('encrypts segments with AES-128 and stores the key privately before any upload when signing is on', async () => {
+    const { service, order, uploaded } = pipelineWith(
+      { durationSeconds: 8, height: 360, hasAudio: false, subtitles: BOTH_LANGUAGES },
+      () => Promise.reject(new Error('the subtitle cannot be read')),
+      'secret',
+    );
+
+    await service.process('a1');
+
+    expect(order[0]).toBe('private:hls-keys/a1.key');
+    const key = uploaded.get('private:hls-keys/a1.key')!;
+    expect(isEncryptedPlaylist(uploaded.get('hls/a1/360p/index.m3u8')!.toString())).toBe(true);
+    expect(decryptSegment(uploaded.get('hls/a1/360p/seg_001.ts')!, key, 1).toString()).toBe('ts');
+  });
+
+  it('leaves segments in the clear when signing is off (local development)', async () => {
+    const { service, order, uploaded } = pipelineWith(
+      { durationSeconds: 8, height: 360, hasAudio: false, subtitles: BOTH_LANGUAGES },
+      () => Promise.reject(new Error('the subtitle cannot be read')),
+    );
+
+    await service.process('a1');
+
+    expect(order.some((key) => key.startsWith('private:'))).toBe(false);
+    expect(uploaded.get('hls/a1/360p/seg_000.ts')!.toString()).toBe('ts');
   });
 
   it('stores each muxed subtitle as public WebVTT and leaves out the ones that fail', async () => {

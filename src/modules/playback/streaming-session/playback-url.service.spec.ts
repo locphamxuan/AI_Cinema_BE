@@ -204,7 +204,7 @@ describe('PlaybackUrlService', () => {
     expect(text).not.toContain('https://cdn.example/public/hls/asset-1/720p/index.m3u8');
   });
 
-  it('re-signs playlist children with a fresh expiry on every serve (P2-2)', async () => {
+  it('signs playlist children for the TTL plus the episode length, fresh on every serve (P2-2)', async () => {
     jest.spyOn(Date, 'now').mockReturnValue(1_700_000_000_000);
     const inboundExp = 1_700_000_060;
     const inbound = {
@@ -218,7 +218,8 @@ describe('PlaybackUrlService', () => {
 
     const exps = [...`${master}\n${variant}`.matchAll(/[?&]exp=(\d+)/g)].map((match) => Number(match[1]));
     expect(exps.length).toBeGreaterThan(0);
-    expect(new Set(exps)).toEqual(new Set([1_700_003_600]));
+    // TTL 3600 + the 4-hour stand-in for an episode whose length the session row does not know.
+    expect(new Set(exps)).toEqual(new Set([1_700_018_000]));
     expect(Math.min(...exps)).toBeGreaterThan(inboundExp);
   });
 
@@ -389,7 +390,7 @@ describe('PlaybackUrlService', () => {
     const { maxQuality } = await service.masterPlaylist(SESSION_ID, token());
     expect(maxQuality).toBe('360p');
     expect(prisma.streamingSession.findUnique).toHaveBeenCalledWith(
-      expect.objectContaining({ select: { status: true, mediaAssetId: true, maxQuality: true } }),
+      expect.objectContaining({ select: expect.objectContaining({ maxQuality: true, device: expect.anything() }) }),
     );
   });
 

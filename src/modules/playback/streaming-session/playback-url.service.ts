@@ -16,26 +16,38 @@ import { assertPlaybackToken, isPreviewKey, playbackSignature, type PlaybackToke
 import { PlaylistOrigin, type PlayableAsset } from './playlist-origin';
 import { isHlsPlaylist, type PlaylistUri } from './playlist-rewrite';
 
-/** Who a playlist is rendered for: the token's key, the asset, the plan ceiling and the API route it lives under. */
+/** Playing time assumed when the length is unknown, so the URLs inside a playlist outlive the episode. */
+const UNKNOWN_LENGTH_SECONDS = 4 * 3600;
+
+/** A signed query: key, expiry, signature, and the device it is bound to (empty for a staff preview). */
+interface Signed extends PlaybackToken {
+  deviceKey: string;
+}
+
+/** Who a playlist is rendered for: the token's key and device, the asset, the plan ceiling and its API route. */
 interface PlaylistGrant {
   key: string;
+  deviceKey: string;
   asset: PlayableAsset;
   maxQuality: string;
   ceiling: number;
   route: string;
+  /** How long the URLs inside the playlists stay valid: the TTL plus the episode's length. */
+  windowSeconds: number;
 }
 
 /**
- * Phase 2: signed playback URLs plus server-side rendition filtering.
+ * Signed playback: rendition filtering, device-bound tokens and AES-128 keys.
  *
- * Token: `?s=<key>&exp=<unix>&sig=HMAC(secret, key|assetId|exp)`. The key is a member's session id, or
- * `preview.<userId>` for staff watching a delivered version in the back office. The signature binds the key
- * and the asset, so one token opens the master, the variant playlists, every segment and the subtitles of
- * that asset until `exp`. The edge Worker verifies the same token before the R2 bucket is touched; the API
- * re-checks the session row on the member playlist endpoints (cheap text responses, not segments).
+ * Token: `?s=<key>&exp=<unix>&sig=HMAC(secret, key|assetId|exp[|deviceKey])`. The key is a member's session id, or
+ * `preview.<userId>` for staff previewing a delivered version. A member's token is bound to the device the session
+ * was opened on: the API and the playback Worker verify it only with that device's X-Device-Id, so a copied URL is
+ * refused anywhere else.
  *
- * P2-2: `exp` is short (default 1h) and every playlist response re-signs its child
- * URLs, so an active viewer slides forward while a leaked link dies within the TTL.
+ * Expiry: the master URL handed out by `POST /sessions` lives `PLAYBACK_URL_TTL_SECONDS` (default 5 minutes). The
+ * URLs inside the playlists live for the episode's length on top, because players load a VOD playlist once. What
+ * keeps a long-lived segment URL harmless is the AES-128 key: the key URL is served by the API only while the session
+ * is ACTIVE, on the session's own device.
  */
 @Injectable()
 export class PlaybackUrlService {
@@ -57,17 +69,26 @@ export class PlaybackUrlService {
    * Absolute master URL for `POST /sessions`; direct origin URL when signing is off, the asset is
    * external, or the stream is a progressive file (an MP4 has no `hls/<asset>/` playlists to sign).
    */
-  masterUrl(sessionId: string, asset: { id: string; streamUrl: string; isSelfHosted: boolean }): string {
+  masterUrl(
+    sessionId: string,
+    asset: { id: string; streamUrl: string; isSelfHosted: boolean },
+    deviceKey = '',
+  ): string {
     if (!asset.isSelfHosted || !this.enabled() || !isHlsPlaylist(asset.streamUrl)) return asset.streamUrl;
-    const { exp, sig } = this.sign(sessionId, asset.id);
-    return `${this.config.apiPublicUrl}/api/playback/s/${sessionId}/master.m3u8?s=${sessionId}&exp=${exp}&sig=${sig}`;
+    const signed = this.sign(sessionId, asset.id, deviceKey);
+    return `${this.config.apiPublicUrl}/api/playback/s/${sessionId}/master.m3u8${query(signed)}`;
   }
 
   /**
    * A file of the asset's own folder (a subtitle) as a signed CDN URL, since the Worker serves nothing under
    * `public/hls/<asset>/` without a token. Files elsewhere, or with signing off, are handed back unchanged.
    */
-  fileUrl(sessionId: string, asset: { id: string; isSelfHosted: boolean }, url: string): string {
+  fileUrl(
+    sessionId: string,
+    asset: { id: string; isSelfHosted: boolean; durationSeconds?: number | null },
+    url: string,
+    deviceKey = '',
+  ): string {
     if (!asset.isSelfHosted || !this.enabled()) return url;
     let pathname: string;
     try {
@@ -75,14 +96,14 @@ export class PlaybackUrlService {
     } catch {
       return url;
     }
-    const folder = `/public/hls/${asset.id}/`;
-    const at = pathname.indexOf(folder);
+    const at = pathname.indexOf(`/public/hls/${asset.id}/`);
     if (at < 0) return url;
-    const { exp, sig } = this.sign(sessionId, asset.id);
-    return `${this.config.cdn.baseUrl}${pathname.slice(at)}?s=${sessionId}&exp=${exp}&sig=${sig}`;
+    const signed = this.sign(sessionId, asset.id, deviceKey, this.windowOf(asset.durationSeconds));
+    return `${this.config.cdn.baseUrl}${pathname.slice(at)}${query(signed)}`;
   }
 
-  sign(key: string, assetId: string): { exp: number; sig: string } {
+  /** Signs `key` for `assetId`, valid `seconds` (the TTL by default), bound to `deviceKey` when one is given. */
+  sign(key: string, assetId: string, deviceKey = '', seconds = this.config.playback.urlTtlSeconds): Signed {
     const secret = this.config.playback.urlSecret;
     if (!secret) {
       throw new UnprocessableEntityException({
@@ -90,19 +111,29 @@ export class PlaybackUrlService {
         details: { reason: 'PLAYBACK_SIGNING_DISABLED' },
       });
     }
-    const exp = Math.floor(Date.now() / 1000) + this.config.playback.urlTtlSeconds;
-    return { exp, sig: playbackSignature(secret, key, assetId, exp) };
+    const exp = Math.floor(Date.now() / 1000) + seconds;
+    return { sessionId: key, exp, sig: playbackSignature(secret, key, assetId, exp, deviceKey), deviceKey };
   }
 
   /** Master playlist with only renditions at or below the caller's ceiling. */
-  async masterPlaylist(sessionId: string, token: PlaybackToken): Promise<{ text: string; maxQuality: string }> {
-    const grant = await this.sessionGrant(sessionId, token);
+  async masterPlaylist(
+    sessionId: string,
+    token: PlaybackToken,
+    device?: string,
+  ): Promise<{ text: string; maxQuality: string }> {
+    const grant = await this.sessionGrant(sessionId, token, device);
     return { text: await this.renderMaster(grant), maxQuality: grant.maxQuality };
   }
 
   /** Variant playlist with every segment rewritten to an absolute signed CDN URL. */
-  async variantPlaylist(sessionId: string, quality: string, token: PlaybackToken): Promise<string> {
-    return this.renderVariant(await this.sessionGrant(sessionId, token), quality);
+  async variantPlaylist(sessionId: string, quality: string, token: PlaybackToken, device?: string): Promise<string> {
+    return this.renderVariant(await this.sessionGrant(sessionId, token, device), quality);
+  }
+
+  /** The AES-128 key, only to the session's own device while the session is ACTIVE. */
+  async sessionKey(sessionId: string, token: PlaybackToken, device?: string): Promise<Buffer> {
+    const grant = await this.sessionGrant(sessionId, token, device);
+    return this.origin.key(grant.asset.id);
   }
 
   /** Back-office preview of a delivered version: every rendition, no session row (staff hold a preview token). */
@@ -114,6 +145,14 @@ export class PlaybackUrlService {
     return this.renderVariant(await this.previewGrant(assetId, token), quality);
   }
 
+  async previewKey(assetId: string, token: PlaybackToken): Promise<Buffer> {
+    return this.origin.key((await this.previewGrant(assetId, token)).asset.id);
+  }
+
+  private windowOf(durationSeconds: number | null | undefined): number {
+    return this.config.playback.urlTtlSeconds + (durationSeconds ?? UNKNOWN_LENGTH_SECONDS);
+  }
+
   private async renderMaster(grant: PlaylistGrant): Promise<string> {
     const variants = await this.origin.master(grant.asset, grant.ceiling);
     if (variants.length === 0) {
@@ -122,12 +161,14 @@ export class PlaybackUrlService {
         details: { reason: 'QUALITY_NOT_ALLOWED', maxQuality: grant.maxQuality },
       });
     }
-    // Sliding expiry: the incoming token only gates this request; children get a fresh one.
-    const signed = { sessionId: grant.key, ...this.sign(grant.key, grant.asset.id) };
+    // A player may switch rendition late in the episode, so variant URLs get the whole window.
+    const signed = this.sign(grant.key, grant.asset.id, grant.deviceKey, grant.windowSeconds);
     const lines = ['#EXTM3U'];
     for (const variant of variants) {
-      // Variants go through the API so each serve re-checks the grant and re-signs segments.
-      lines.push(variant.tag, this.variantUrl(grant.route, variant.folder, signed));
+      lines.push(
+        variant.tag,
+        `${this.config.apiPublicUrl}${grant.route}/renditions/${variant.folder}/index.m3u8${query(signed)}`,
+      );
     }
     return lines.join('\n');
   }
@@ -141,8 +182,9 @@ export class PlaybackUrlService {
       });
     }
     const lines = await this.origin.variant(grant.asset, rung.name);
-    // Sliding expiry: segments are re-signed on every media-playlist load.
-    const signed = { sessionId: grant.key, ...this.sign(grant.key, grant.asset.id) };
+    // A VOD playlist is read once: its segments and key stay valid for the whole episode.
+    const signed = this.sign(grant.key, grant.asset.id, grant.deviceKey, grant.windowSeconds);
+    const keyUrl = `${this.config.apiPublicUrl}${grant.route}/key${query(signed)}`;
     return lines
       .map((line) => {
         switch (line.kind) {
@@ -152,12 +194,14 @@ export class PlaybackUrlService {
             return this.cdnUrl(grant.asset.id, line.uri, signed);
           case 'tag':
             return `${line.prefix}${this.cdnUrl(grant.asset.id, line.uri, signed)}${line.suffix}`;
+          case 'key':
+            return `${line.prefix}${keyUrl}${line.suffix}`;
         }
       })
       .join('\n');
   }
 
-  private async sessionGrant(sessionId: string, token: PlaybackToken): Promise<PlaylistGrant> {
+  private async sessionGrant(sessionId: string, token: PlaybackToken, device?: string): Promise<PlaylistGrant> {
     if (token.sessionId !== sessionId) {
       throw new BadRequestException({
         message: 'The token does not belong to this session',
@@ -166,7 +210,13 @@ export class PlaybackUrlService {
     }
     const session = await this.prisma.streamingSession.findUnique({
       where: { id: sessionId },
-      select: { status: true, mediaAssetId: true, maxQuality: true },
+      select: {
+        status: true,
+        mediaAssetId: true,
+        maxQuality: true,
+        durationSeconds: true,
+        device: { select: { deviceKey: true } },
+      },
     });
     if (!session || session.status !== StreamingSessionStatus.ACTIVE) {
       throw new ForbiddenException({
@@ -174,15 +224,25 @@ export class PlaybackUrlService {
         details: { reason: 'SESSION_NOT_ACTIVE' },
       });
     }
+    // The URL carries the token, so only the device the session was opened on may use it.
+    const deviceKey = session.device?.deviceKey ?? '';
+    if (deviceKey && device !== deviceKey) {
+      throw new ForbiddenException({
+        message: 'This stream belongs to another device',
+        details: { reason: 'PLAYBACK_DEVICE_MISMATCH' },
+      });
+    }
     const asset = await this.playableAsset(session.mediaAssetId);
-    assertPlaybackToken(token, asset.id, this.config.playback.urlSecret);
+    assertPlaybackToken(token, asset.id, this.config.playback.urlSecret, deviceKey);
     const maxQuality = session.maxQuality ?? DEFAULT_MAX_QUALITY;
     return {
       key: sessionId,
+      deviceKey,
       asset,
       maxQuality,
       ceiling: qualityCeiling(maxQuality),
       route: `/api/playback/s/${sessionId}`,
+      windowSeconds: this.windowOf(session.durationSeconds),
     };
   }
 
@@ -199,17 +259,19 @@ export class PlaybackUrlService {
     const asset = await this.playableAsset(assetId);
     return {
       key: token.sessionId,
+      deviceKey: '',
       asset,
       maxQuality: 'ALL',
       ceiling: Number.MAX_SAFE_INTEGER,
       route: `/api/playback/preview/${asset.id}`,
+      windowSeconds: this.windowOf(asset.durationSeconds),
     };
   }
 
-  private async playableAsset(mediaAssetId: string): Promise<PlayableAsset> {
+  private async playableAsset(mediaAssetId: string): Promise<PlayableAsset & { durationSeconds: number | null }> {
     const asset = await this.prisma.mediaAsset.findUnique({
       where: { id: mediaAssetId },
-      select: { id: true, streamUrl: true, isSelfHosted: true },
+      select: { id: true, streamUrl: true, isSelfHosted: true, durationSeconds: true },
     });
     if (!asset?.streamUrl || !asset.isSelfHosted) {
       throw new NotFoundException({
@@ -217,20 +279,19 @@ export class PlaybackUrlService {
         details: { reason: 'MEDIA_NOT_READY' },
       });
     }
-    return { id: asset.id, streamUrl: asset.streamUrl };
+    return { id: asset.id, streamUrl: asset.streamUrl, durationSeconds: asset.durationSeconds ?? null };
   }
 
-  /** API-issued variant URL: its response is where segment URLs receive a fresh expiry. */
-  private variantUrl(route: string, quality: string, token: PlaybackToken): string {
-    return `${this.config.apiPublicUrl}${route}/renditions/${quality}/index.m3u8?s=${token.sessionId}&exp=${token.exp}&sig=${token.sig}`;
-  }
-
-  private cdnUrl(assetId: string, uri: PlaylistUri, token: PlaybackToken): string {
+  private cdnUrl(assetId: string, uri: PlaylistUri, signed: Signed): string {
     // CDN_BASE_URL when the playback Worker fronts the bucket, the storage origin otherwise,
     // so a local demo keeps serving the same signed paths straight from the API's /media mount.
     const base = this.config.cdn.baseUrl;
     // Keep the playlist's own query; ours joins it instead of starting a second one.
-    const separator = uri.search ? '&' : '?';
-    return `${base}/public/hls/${assetId}/${uri.path}${uri.search}${separator}s=${token.sessionId}&exp=${token.exp}&sig=${token.sig}`;
+    const signedQuery = query(signed).slice(1);
+    return `${base}/public/hls/${assetId}/${uri.path}${uri.search}${uri.search ? '&' : '?'}${signedQuery}`;
   }
+}
+
+function query(signed: PlaybackToken): string {
+  return `?s=${signed.sessionId}&exp=${signed.exp}&sig=${signed.sig}`;
 }

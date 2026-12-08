@@ -88,9 +88,9 @@ export interface AppConfig {
   playback: {
     urlSecret?: string;
     /**
-     * Lifetime of a signed URL. Playlist responses re-sign their child URLs on every serve,
-     * so this bounds a leaked link rather than an actively playing session.
-     * Keep it inside the 30–60 minute window.
+     * Lifetime of the master URL a session hands out (default 5 minutes). The URLs inside a playlist live
+     * this long plus the episode's length, since players read a VOD playlist once; they are bound to the
+     * device and the segments are AES-128 encrypted, so a copied URL plays nowhere else.
      */
     urlTtlSeconds: number;
     /**
@@ -232,7 +232,7 @@ export function loadConfig(env: Env = process.env): AppConfig {
     briefFontPath: read.optional('BRIEF_FONT_PATH') ?? null,
     playback: {
       urlSecret: read.optional('PLAYBACK_URL_SECRET'),
-      urlTtlSeconds: read.int('PLAYBACK_URL_TTL_SECONDS', 3600, 60),
+      urlTtlSeconds: read.int('PLAYBACK_URL_TTL_SECONDS', 300, 60),
       sessionRetentionDays: read.int('STREAMING_SESSION_RETENTION_DAYS', 90, 0),
       allowedDevicePlatforms: platformsOf(read.optional('DEVICE_ALLOWED_PLATFORMS')),
     },

@@ -1,4 +1,5 @@
 import { BadGatewayException, Logger, NotFoundException } from '@nestjs/common';
+import { hlsKeyStorageKey } from 'src/common/hls/hls-encryption';
 import type { ObjectStorage } from 'src/infrastructure/storage/object-storage';
 import { selectVariants, variantLines, type MasterVariant, type VariantLine } from './playlist-rewrite';
 
@@ -47,6 +48,19 @@ export class PlaylistOrigin {
         return this.invalidPlaylist(key, 'The rendition playlist is invalid', error);
       }
     });
+  }
+
+  /** The asset's AES-128 key from private storage; never cached, never public. */
+  async key(assetId: string): Promise<Buffer> {
+    try {
+      return await this.storage.read(hlsKeyStorageKey(assetId), 'private');
+    } catch (error) {
+      this.logger.error(`Failed to read the HLS key of ${assetId}: ${describeError(error)}`);
+      throw new NotFoundException({
+        message: 'The episode key is not available',
+        details: { reason: 'MEDIA_KEY_UNAVAILABLE' },
+      });
+    }
   }
 
   /**

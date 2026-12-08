@@ -38,6 +38,8 @@ export class FakeMediaProcessor extends MediaProcessor {
         path.join(outputDir, rung.name, 'index.m3u8'),
         ['#EXTM3U', '#EXT-X-TARGETDURATION:4', '#EXTINF:4.0,', 'seg_000.ts', '#EXT-X-ENDLIST', ''].join('\n'),
       );
+      // With signed playback on, the pipeline encrypts the segments a rendition names, so they must exist.
+      await writeFile(path.join(outputDir, rung.name, 'seg_000.ts'), Buffer.alloc(188, 0x47));
     }
     return { outputDir, qualities: [...HLS_LADDER].reverse().map((rung) => rung.name) };
   }

@@ -9,7 +9,10 @@ The only door into the **private** Cloudflare R2 bucket `ai-cinema-media`.
 | Anything else (`private/`, original MP4 uploads under `ai-film/`) | 404, the bucket is never read |
 
 The token key is a member's streaming session id, or `preview.<userId>` for staff previewing a delivered version in
-the back office. Only GET and HEAD are answered; a path with an empty, `.` or `..` segment is refused.
+the back office. A member's token is **bound to the device**: HMAC over `key|assetId|exp|deviceKey`, verified with the
+request's `X-Device-Id`, so a copied URL answers 403 on any other device. Only a preview token is signed without a
+device. Segments are **AES-128 encrypted**; their key is served by the API (`/api/playback/s/:id/key`), never by this
+Worker. Only GET and HEAD are answered; a path with an empty, `.` or `..` segment is refused.
 
 ## Deploy
 
