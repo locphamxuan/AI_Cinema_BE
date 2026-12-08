@@ -70,9 +70,12 @@ describe('Watch party and recommendations (e2e)', () => {
   it('runs a room: create, join by code, Host-only sync, next episode, transfer and disband', async () => {
     // Watch rooms are for Members only (2026-11-13): the Admin is refused, a second Member joins.
     await admin.post('/watch-rooms/join', { roomCode: 'ABC-DEF' }, 403);
+    // A fresh Host: the seeded member01 is shared with other suites, whose streams on its other devices can still
+    // hold the plan's only concurrent-stream slot (MF-4) and turn the room down with DEVICE_LIMIT_EXCEEDED.
+    const host = await registerMember(app);
     const viewer = await registerMember(app);
-    await Promise.all([giveMonthlyPlan(app, member.id), giveMonthlyPlan(app, viewer.id)]);
-    const room = await member.post<Room>('/watch-rooms', { episodeId: episodeId(0) }, 201);
+    await Promise.all([giveMonthlyPlan(app, host.id), giveMonthlyPlan(app, viewer.id)]);
+    const room = await host.post<Room>('/watch-rooms', { episodeId: episodeId(0) }, 201);
     expect(room.roomCode).toMatch(/^[A-HJ-NP-Z2-9]{3}-[A-HJ-NP-Z2-9]{3}$/);
 
     // Codes are case- and dash-insensitive; a wrong one is a plain 404.
@@ -82,7 +85,7 @@ describe('Watch party and recommendations (e2e)', () => {
 
     // Only the Host drives the clock; a late reader gets it extrapolated with the server time.
     await viewer.call('put', `/watch-rooms/${room.id}`, { state: 'PLAYING', positionSeconds: 5 }, 403);
-    await member.call('put', `/watch-rooms/${room.id}`, { state: 'PLAYING', positionSeconds: 30 }, 200);
+    await host.call('put', `/watch-rooms/${room.id}`, { state: 'PLAYING', positionSeconds: 30 }, 200);
     const snapshot = await viewer.get<Room>(`/watch-rooms/${room.id}`);
     expect(snapshot.status).toBe('PLAYING');
     expect(snapshot.currentPositionSeconds).toBeGreaterThanOrEqual(30);
@@ -90,16 +93,12 @@ describe('Watch party and recommendations (e2e)', () => {
     await reviewer.get(`/watch-rooms/${room.id}`, 403);
 
     // The Monthly plan covers the paid episode, so the Host moves the room on; a member cannot.
-    const moved = await member.post<Room & { blockedUserIds: string[] }>(
-      `/watch-rooms/${room.id}/next-episode`,
-      {},
-      200,
-    );
+    const moved = await host.post<Room & { blockedUserIds: string[] }>(`/watch-rooms/${room.id}/next-episode`, {}, 200);
     expect(moved).toMatchObject({ episodeId: episodeId(1), status: 'PAUSED', blockedUserIds: [] });
     await viewer.post(`/watch-rooms/${room.id}/next-episode`, {}, 403);
 
     // A leaving Host hands the room to the earliest member; that Host then closes it for everyone.
-    const handed = await member.post<{ closed: boolean; newHostUserId: string }>(
+    const handed = await host.post<{ closed: boolean; newHostUserId: string }>(
       `/watch-rooms/${room.id}/leave`,
       {},
       200,
@@ -107,7 +106,7 @@ describe('Watch party and recommendations (e2e)', () => {
     expect(handed.closed).toBe(false);
     const closed = await viewer.post<{ closed: boolean }>(`/watch-rooms/${room.id}/leave`, { action: 'DISBAND' }, 200);
     expect(closed.closed).toBe(true);
-    await member.post(`/watch-rooms/${room.id}/join`, {}, 409);
+    await host.post(`/watch-rooms/${room.id}/join`, {}, 409);
   });
 
   it('hands the room to the member the Host picks, who then controls it (BR-69)', async () => {
