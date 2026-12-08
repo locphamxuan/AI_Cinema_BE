@@ -58,12 +58,22 @@ export class StreamingSessionService {
       { verified, memberPlan, deviceId },
     );
     const { session, reused, idempotent } = outcome;
-    const asset = { id: verified.mediaAssetId, streamUrl: verified.streamUrl, isSelfHosted: verified.isSelfHosted };
-    const masterUrl = this.urls.masterUrl(session.id, asset);
+    const asset = {
+      id: verified.mediaAssetId,
+      streamUrl: verified.streamUrl,
+      isSelfHosted: verified.isSelfHosted,
+      durationSeconds: verified.durationSeconds,
+    };
+    // Bound to the device the session opens on: the URLs play only with its X-Device-Id.
+    const deviceKey = deviceId ? (input.device?.key ?? '') : '';
+    const masterUrl = this.urls.masterUrl(session.id, asset, deviceKey);
     // Subtitles live in the asset's HLS folder, which the Worker opens only with this session's token.
     const signed = {
       ...verified,
-      subtitles: verified.subtitles.map((s) => ({ ...s, fileUrl: this.urls.fileUrl(session.id, asset, s.fileUrl) })),
+      subtitles: verified.subtitles.map((s) => ({
+        ...s,
+        fileUrl: this.urls.fileUrl(session.id, asset, s.fileUrl, deviceKey),
+      })),
     };
     if (reused) {
       return sessionView(session, signed, masterUrl, {

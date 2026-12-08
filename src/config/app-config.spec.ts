@@ -90,9 +90,9 @@ describe('loadConfig', () => {
     expect(tuned.rateLimit.playbackHeartbeatLimit).toBe(5000);
   });
 
-  it('keeps the signed playback window inside the 30–60 minute hardening range', () => {
+  it('hands out master URLs that live 5 minutes unless configured', () => {
     const config = loadConfig(base);
-    expect(config.playback.urlTtlSeconds).toBe(3600);
+    expect(config.playback.urlTtlSeconds).toBe(300);
     expect(loadConfig({ ...base, PLAYBACK_URL_TTL_SECONDS: '1800' }).playback.urlTtlSeconds).toBe(1800);
   });
 

@@ -1,4 +1,17 @@
-import { Body, Controller, Get, Header, Headers, Ip, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Header,
+  Headers,
+  Ip,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+  StreamableFile,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiHeader, ApiOkResponse, ApiOperation, ApiProduces, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import type { AuthenticatedUser } from 'src/common/auth/authenticated-user';
@@ -87,8 +100,9 @@ export class StreamingSessionController {
     @Query('s') s: string,
     @Query('exp') exp: string,
     @Query('sig') sig: string,
+    @Headers('x-device-id') device?: string,
   ) {
-    return this.urls.masterPlaylist(sessionId, tokenOf(s, exp, sig)).then(({ text }) => text);
+    return this.urls.masterPlaylist(sessionId, tokenOf(s, exp, sig), device).then(({ text }) => text);
   }
 
   @Public()
@@ -103,8 +117,24 @@ export class StreamingSessionController {
     @Query('s') s: string,
     @Query('exp') exp: string,
     @Query('sig') sig: string,
+    @Headers('x-device-id') device?: string,
   ) {
-    return this.urls.variantPlaylist(sessionId, quality, tokenOf(s, exp, sig));
+    return this.urls.variantPlaylist(sessionId, quality, tokenOf(s, exp, sig), device);
+  }
+
+  /** AES-128 key of the episode: only on the session's own device, only while the session is ACTIVE. */
+  @Public()
+  @Get('s/:sessionId/key')
+  @ApiOperation({ summary: 'AES-128 key of the session episode (signed, device-bound, never cached)' })
+  @Header('Cache-Control', 'no-store')
+  async sessionKey(
+    @Param('sessionId', ID) sessionId: string,
+    @Query('s') s: string,
+    @Query('exp') exp: string,
+    @Query('sig') sig: string,
+    @Headers('x-device-id') device?: string,
+  ) {
+    return keyFile(await this.urls.sessionKey(sessionId, tokenOf(s, exp, sig), device));
   }
 
   /** Back-office preview (Content Manager, Reviewer): a `preview.<userId>` token from the media list, every rendition. */
@@ -137,6 +167,19 @@ export class StreamingSessionController {
     @Query('sig') sig: string,
   ) {
     return this.urls.previewVariantPlaylist(assetId, quality, tokenOf(s, exp, sig));
+  }
+
+  @Public()
+  @Get('preview/:assetId/key')
+  @ApiOperation({ summary: 'AES-128 key for a staff preview (signed preview token, never cached)' })
+  @Header('Cache-Control', 'no-store')
+  async previewKey(
+    @Param('assetId', ID) assetId: string,
+    @Query('s') s: string,
+    @Query('exp') exp: string,
+    @Query('sig') sig: string,
+  ) {
+    return keyFile(await this.urls.previewKey(assetId, tokenOf(s, exp, sig)));
   }
 
   @Throttle(heartbeatRateLimit)
@@ -186,6 +229,10 @@ export class StreamingSessionController {
   next(@Param('episodeId', ID) episodeId: string) {
     return this.sessions.nextEpisode(episodeId);
   }
+}
+
+function keyFile(key: Buffer): StreamableFile {
+  return new StreamableFile(key, { type: 'application/octet-stream', length: key.length });
 }
 
 function tokenOf(s: string, exp: string, sig: string): PlaybackToken {
