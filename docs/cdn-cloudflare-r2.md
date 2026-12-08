@@ -21,12 +21,28 @@ Player ──4── GET https://<CDN_BASE_URL>/public/hls/<assetId>/720p/seg_00
 
 - **Playlist** (master + rendition) do **API** trả về. Mỗi lần trả, API kiểm tra lại phiên
   xem (`StreamingSession` còn `ACTIVE`) và **ký lại** toàn bộ URL con với hạn mới.
-- **Segment** (`.ts`, `.m4s`, `init.mp4`) do **CDN** trả về. Worker ở biên xác thực chữ ký
+- **Segment** (`.ts`, `.m4s`, `init.mp4`) và **phụ đề** (`.vtt`) do **CDN** trả về. Worker ở biên xác thực chữ ký
   rồi đọc object từ R2 qua binding, nên bucket giữ ở chế độ **private**.
+- Worker là **cửa duy nhất** vào bucket (từ 08/12/2026):
+
+  | Đường dẫn | Quyền |
+  |---|---|
+  | `/public/hls/<assetId>/*` | Bắt buộc token |
+  | Tiền tố trong `PUBLIC_PREFIXES` (mặc định `public/`, `ai-film/posters/`) | Công khai (poster, artwork) |
+  | Còn lại (`private/`, MP4 gốc trong `ai-film/`) | 404, không đọc bucket |
+
+- **Xem trước ở back-office** (Content Manager, Reviewer): `GET /episodes/:id/media` trả `streamUrl` là
+  `/api/playback/preview/<assetId>/master.m3u8?s=preview.<userId>&exp=&sig=`. Route này không cần phiên xem, liệt
+  kê mọi chất lượng, và ký segment bằng cùng khoá `preview.<userId>`. Token phiên của member không mở được route
+  preview, và token preview không mở được route phiên.
+- **Phụ đề**: `POST /playback/sessions` trả URL phụ đề đã ký. Còn `GET /subtitles/:id` đọc thẳng từ bucket, không
+  `fetch` URL công khai.
+- `GET /episodes/:id/access` **không còn** trả `streamUrl` gốc. Link phát chỉ có ở phiên xem.
 
 ## 2. Cơ chế ký và hạn dùng
 
-- Token: `?s=<sessionId>&exp=<unix>&sig=HMAC_SHA256(PLAYBACK_URL_SECRET, "sessionId|assetId|exp")`.
+- Token: `?s=<key>&exp=<unix>&sig=HMAC_SHA256(PLAYBACK_URL_SECRET, "key|assetId|exp")`. `key` là id phiên xem của
+  member, hoặc `preview.<userId>` cho nhân viên xem trước.
 - Chữ ký gắn với **phiên xem + asset**, không gắn với từng đường dẫn file. Một token mở được
   master, các rendition và mọi segment của asset đó cho đến `exp`.
 - `exp` mặc định 1 giờ (`PLAYBACK_URL_TTL_SECONDS`). Mỗi lần tải playlist, API ký lại URL con,
@@ -82,8 +98,8 @@ Khi một tập bị gỡ (`POST /api/publications/:id/unpublish` cho bản đã
 | `S3_REGION` | `auto` |
 | `S3_BUCKET` | Tên bucket R2 |
 | `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` | R2 API token (Object Read & Write) |
-| `STORAGE_PUBLIC_BASE_URL` | Origin của object store; cũng là nơi phát khi không có CDN |
-| `CDN_BASE_URL` | Custom domain Cloudflare trỏ vào Worker. **Để trống = không dùng CDN** |
+| `STORAGE_PUBLIC_BASE_URL` | Gốc của URL object công khai được lưu trong DB. Với R2 phải là **địa chỉ Worker**, không phải `r2.dev` |
+| `CDN_BASE_URL` | Địa chỉ Worker (workers.dev hoặc custom domain trỏ vào Worker). **Để trống = không dùng CDN** |
 | `PLAYBACK_URL_SECRET` | Khoá HMAC ký URL. Phải **giống hệt** secret của Worker. Để trống = tắt ký (chỉ dùng local) |
 | `PLAYBACK_URL_TTL_SECONDS` | Hạn của URL đã ký, mặc định `3600`, tối thiểu `60` |
 | `CLOUDFLARE_ZONE_ID` | Zone chứa custom domain, dùng để purge cache |
@@ -102,7 +118,14 @@ chạy trên địa chỉ miễn phí `https://aicinema-playback-cdn.<subdomain>
 - `CDN_BASE_URL` = địa chỉ `workers.dev` đó; `CLOUDFLARE_ZONE_ID` và `CLOUDFLARE_API_TOKEN` để trống (không có zone để purge).
 - Cache biên (`caches.default`) vẫn chạy trên `workers.dev` (đã thấy `CF-Cache-Status: HIT`); chỉ thiếu purge theo zone,
   nên bản đã gỡ còn trong cache tối đa theo `Cache-Control` của nó. Muốn purge thì mua tên miền riêng và làm theo mục 5.
-- 108 tập catalog (MP4 trong `ai-film/`) vẫn phát qua `r2.dev`; chỉ tắt `r2.dev` sau khi chuyển chúng sang HLS.
+- Kiểm tra trên VPS ngày 08/12/2026: **không còn tập MP4 nào** (`stream_url ILIKE '%.mp4'` = 0). Còn URL `r2.dev` lưu
+  trong DB: 65 `media_assets.stream_url`, 58 `media_subtitles.file_url`, 30 `movies.poster_url`.
+- Bucket **vẫn đang bật r2.dev**, nên đó là cửa sau bỏ qua token. Thứ tự đóng lại:
+  1. Deploy Worker bản mới (`npx wrangler deploy`), đặt `CDN_BASE_URL` = địa chỉ Worker, restart API.
+  2. Backup DB, chạy `npm run media:rebase-public-url -- --from=<r2.dev> --to=<worker>` (chạy thử), rồi thêm `--apply`.
+  3. Đặt `STORAGE_PUBLIC_BASE_URL` = địa chỉ Worker, restart API. Deploy FE và Studio Web (poster trang đăng nhập).
+  4. Thử trên điện thoại: poster, phụ đề, video. Link không token phải ra 403.
+  5. Tắt **Public Development URL** của bucket trên Cloudflare.
 
 ## 5. Việc phải làm thủ công trên Cloudflare
 
@@ -124,6 +147,9 @@ chạy trên địa chỉ miễn phí `https://aicinema-playback-cdn.<subdomain>
 
 ## 6. FE / Mobile có phải sửa gì không?
 
-Không. Client vẫn gọi `POST /api/playback/sessions` và phát `streamUrl` nhận được. Mọi thay đổi
-nằm ở phía server: URL segment bên trong playlist đổi host, còn hợp đồng API giữ nguyên.
+- **Mobile**: không. App vẫn gọi `POST /api/playback/sessions` và phát `stream.masterUrl`; phụ đề lấy qua
+  `GET /subtitles/:id`. Trường `streamUrl` (đã deprecated) được gỡ khỏi type `AccessDecision`.
+- **FE back-office**: không sửa player. `HlsPreview` phát `streamUrl` mà API đã đổi thành URL preview có chữ ký.
+- **FE và Studio Web**: poster nền trang đăng nhập đổi từ `r2.dev` sang Worker (`ai-film/posters/`).
+
 Nhãn AI (`aiLabel`) và các ràng buộc tuân thủ không bị đụng tới.
