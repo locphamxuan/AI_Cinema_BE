@@ -1,8 +1,10 @@
 /**
- * Edge gate in front of the Cloudflare R2 bucket for `/public/hls/*`.
+ * The only door into the private Cloudflare R2 bucket.
  *
- * - Verifies `?s=<sessionId>&exp=<unix>&sig=HMAC_SHA256(PLAYBACK_URL_SECRET,
- *   sessionId|assetId|exp)` where assetId is the 3rd path segment (a UUID).
+ * - `/public/hls/*` (episodes and their subtitles) needs a token: `?s=<sessionId>&exp=<unix>&sig=HMAC_SHA256(
+ *   PLAYBACK_URL_SECRET, sessionId|assetId|exp)` where assetId is the 3rd path segment (a UUID).
+ * - Other paths under a PUBLIC_PREFIXES entry (posters, artwork) are served without a token.
+ * - Anything else (private/, original MP4 uploads) answers 404 and is never read.
  * - Reads verified objects straight from the R2 binding (MEDIA_BUCKET), so the bucket
  *   stays private: with no public r2.dev URL and no public custom domain, this Worker is
  *   the only way in and the token can never be walked around. ORIGIN_BASE stays as an
@@ -25,14 +27,44 @@ const CORS = {
   'Access-Control-Expose-Headers': 'Accept-Ranges, Content-Length, Content-Range',
 };
 
+const HLS_PREFIX = 'public/hls/';
+// Posters and artwork the apps show to everyone; MP4 originals beside ai-film/posters/ stay unreachable.
+const DEFAULT_PUBLIC_PREFIXES = ['public/', 'ai-film/posters/'];
+
+/** PUBLIC_PREFIXES as a comma list ("public/,ai-film/posters/"), else the defaults. */
+export function publicPrefixes(value) {
+  const prefixes = (value ?? '')
+    .split(',')
+    .map((prefix) => prefix.trim().replace(/^\/+/, ''))
+    .filter(Boolean)
+    .map((prefix) => (prefix.endsWith('/') ? prefix : `${prefix}/`));
+  return prefixes.length ? prefixes : DEFAULT_PUBLIC_PREFIXES;
+}
+
+/**
+ * What a path is: 'signed' (an episode: token required), 'open' (a public poster) or null (never served).
+ * A key with an empty, `.` or `..` segment is refused so no prefix can be walked out of.
+ */
+export function accessOf(key, prefixes) {
+  const segments = key.split('/');
+  if (segments.some((segment) => segment === '' || segment === '.' || segment === '..')) return null;
+  if (key.startsWith(HLS_PREFIX)) return UUID_PATTERN.test(segments[2] ?? '') ? 'signed' : null;
+  return prefixes.some((prefix) => key.startsWith(prefix)) ? 'open' : null;
+}
+
 export default {
   async fetch(request, env, ctx) {
+    if (request.method !== 'GET' && request.method !== 'HEAD') return text('Method not allowed', 405);
     const url = new URL(request.url);
-    if (!url.pathname.startsWith('/public/hls/')) return text('Not found', 404);
-
-    const assetId = url.pathname.split('/')[3];
-    if (!assetId || !UUID_PATTERN.test(assetId)) return text('Not found', 404);
-    if (!(await valid(url.searchParams, assetId, env.PLAYBACK_URL_SECRET))) {
+    let key;
+    try {
+      key = decodeURIComponent(url.pathname.slice(1));
+    } catch {
+      return text('Not found', 404);
+    }
+    const access = accessOf(key, publicPrefixes(env.PUBLIC_PREFIXES));
+    if (!access) return text('Not found', 404);
+    if (access === 'signed' && !(await valid(url.searchParams, key.split('/')[2], env.PLAYBACK_URL_SECRET))) {
       return text('Forbidden', 403);
     }
 
@@ -49,7 +81,7 @@ export default {
     let origin;
     try {
       origin = env.MEDIA_BUCKET
-        ? await fromBucket(env.MEDIA_BUCKET, url.pathname.slice(1), request)
+        ? await fromBucket(env.MEDIA_BUCKET, key, request)
         : await fromOrigin(env.ORIGIN_BASE, url.pathname, request);
     } catch (error) {
       // Keep read failures distinct from a real 404 so operators can alert on them.
@@ -170,6 +202,12 @@ const TYPES = {
   '.m4s': 'video/iso.segment',
   '.mp4': 'video/mp4',
   '.vtt': 'text/vtt',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.png': 'image/png',
+  '.webp': 'image/webp',
+  '.avif': 'image/avif',
+  '.gif': 'image/gif',
 };
 const SEGMENT_EXTENSIONS = ['.ts', '.m4s', '.mp4'];
 
@@ -178,8 +216,9 @@ function extensionOf(pathname) {
   return dot >= 0 ? pathname.slice(dot).toLowerCase() : '';
 }
 
-function contentType(pathname) {
-  return TYPES[extensionOf(pathname)] ?? 'application/octet-stream';
+/** The known type for the extension, else what R2 stored with the object, else bytes. */
+function contentType(pathname, stored) {
+  return TYPES[extensionOf(pathname)] ?? stored ?? 'application/octet-stream';
 }
 
 function cacheControl(pathname) {
@@ -195,6 +234,6 @@ function decorate(response, pathname) {
   const headers = new Headers(response.headers);
   for (const [name, value] of Object.entries(CORS)) headers.set(name, value);
   headers.set('Cache-Control', cacheControl(pathname));
-  headers.set('Content-Type', contentType(pathname));
+  headers.set('Content-Type', contentType(pathname, response.headers.get('Content-Type')));
   return new Response(response.body, { status: response.status, headers });
 }

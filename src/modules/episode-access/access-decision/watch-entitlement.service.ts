@@ -14,13 +14,12 @@ export class WatchEntitlementService {
     private readonly access: AccessDecisionService,
   ) {}
 
-  /** True when the member may play the episode right now, with the signed URL to use. */
+  /** True when the member may play the episode right now; the stream itself comes from a playback session. */
   async canWatch(episodeId: string, userId: string) {
     const decision = await this.access.decide(episodeId, userId);
     return {
       allowed: decision.accessGranted,
       reason: decision.notice ?? decision.nextAction,
-      streamUrl: decision.streamUrl,
       required: decision.required,
     };
   }
