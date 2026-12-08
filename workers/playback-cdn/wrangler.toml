@@ -9,13 +9,15 @@ compatibility_date = "2026-01-01"
 # routes = [{ pattern = "stream.example.com/public/hls/*", zone_name = "example.com" }]
 workers_dev = true
 
-# The bucket holding public/hls/*. Keep it PRIVATE: no r2.dev URL, no public custom domain.
+# The bucket holding public/hls/* and the posters. Keep it PRIVATE: no r2.dev URL, no public custom domain.
 # The Worker is then the only way in, so the signed token cannot be walked around.
 [[r2_buckets]]
 binding = "MEDIA_BUCKET"
 bucket_name = "ai-cinema-media"
 
 [vars]
+# Paths served without a token besides the signed public/hls/*: posters and artwork. Comma list of key prefixes.
+PUBLIC_PREFIXES = "public/,ai-film/posters/"
 # Development fallback only, used when MEDIA_BUCKET is not bound: a plain HTTP origin
 # such as a local MinIO, e.g. http://127.0.0.1:9000. Leave unset in production.
 # ORIGIN_BASE = ""

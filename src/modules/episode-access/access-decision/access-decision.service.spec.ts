@@ -40,7 +40,6 @@ describe('AccessDecisionService.decide', () => {
     jest.clearAllMocks();
     settings.get.mockResolvedValue({ episodeCoinPriceMin: 1 });
     prisma.episode.findFirst.mockResolvedValue(episode());
-    prisma.episode.findUnique.mockResolvedValue({ approvedMediaAsset: { streamUrl: 'https://cdn/ep-1.mp4' } });
     prisma.subscription.findFirst.mockResolvedValue(null);
     prisma.episodeAccess.findFirst.mockResolvedValue(null);
     prisma.membershipPlanPrice.findFirst.mockResolvedValue({ priceCoins: 900 });
@@ -114,9 +113,11 @@ describe('AccessDecisionService.decide', () => {
     expect(prisma.subscription.findFirst).not.toHaveBeenCalled();
   });
 
-  it('hands the stream to the player only once access is granted', async () => {
+  it('never hands out the origin stream URL, granted or not', async () => {
     prisma.episode.findFirst.mockResolvedValue(episode({ isFreeForMember: true }));
-    await expect(service.decide('ep-1', 'u1')).resolves.toMatchObject({ streamUrl: 'https://cdn/ep-1.mp4' });
+    const granted = await service.decide('ep-1', 'u1');
+    expect(granted.accessGranted).toBe(true);
+    expect(granted).not.toHaveProperty('streamUrl');
 
     prisma.episode.findFirst.mockResolvedValue(episode());
     const refused = await service.decide('ep-1', 'u1');

@@ -107,6 +107,38 @@ export class StreamingSessionController {
     return this.urls.variantPlaylist(sessionId, quality, tokenOf(s, exp, sig));
   }
 
+  /** Back-office preview (Content Manager, Reviewer): a `preview.<userId>` token from the media list, every rendition. */
+  @Public()
+  @Get('preview/:assetId/master.m3u8')
+  @ApiOperation({ summary: 'Staff preview master playlist of a delivered version (signed preview token)' })
+  @ApiProduces('application/vnd.apple.mpegurl')
+  @Header('Content-Type', 'application/vnd.apple.mpegurl')
+  @Header('Cache-Control', 'private, max-age=10')
+  previewMaster(
+    @Param('assetId', ID) assetId: string,
+    @Query('s') s: string,
+    @Query('exp') exp: string,
+    @Query('sig') sig: string,
+  ) {
+    return this.urls.previewMasterPlaylist(assetId, tokenOf(s, exp, sig));
+  }
+
+  @Public()
+  @Get('preview/:assetId/renditions/:quality/index.m3u8')
+  @ApiOperation({ summary: 'Staff preview variant playlist with segments rewritten to signed CDN URLs' })
+  @ApiProduces('application/vnd.apple.mpegurl')
+  @Header('Content-Type', 'application/vnd.apple.mpegurl')
+  @Header('Cache-Control', 'private, max-age=10')
+  previewRendition(
+    @Param('assetId', ID) assetId: string,
+    @Param('quality') quality: string,
+    @Query('s') s: string,
+    @Query('exp') exp: string,
+    @Query('sig') sig: string,
+  ) {
+    return this.urls.previewVariantPlaylist(assetId, quality, tokenOf(s, exp, sig));
+  }
+
   @Throttle(heartbeatRateLimit)
   @Patch('sessions/:sessionId/heartbeat')
   @ApiOperation({ summary: 'Keep the session alive and persist the position (flow 3, step 15)' })

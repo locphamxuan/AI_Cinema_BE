@@ -7,6 +7,17 @@ export interface PlaybackToken {
   sig: string;
 }
 
+/** Prefix of the token key staff get for a back-office preview (`preview.<userId>`); session keys are UUIDs. */
+const PREVIEW_KEY_PREFIX = 'preview.';
+
+export function previewKeyOf(userId: string): string {
+  return `${PREVIEW_KEY_PREFIX}${userId}`;
+}
+
+export function isPreviewKey(key: string | undefined): boolean {
+  return typeof key === 'string' && key.startsWith(PREVIEW_KEY_PREFIX) && key.length > PREVIEW_KEY_PREFIX.length;
+}
+
 export function playbackSignature(secret: string, sessionId: string, assetId: string, exp: number): string {
   return createHmac('sha256', secret).update(`${sessionId}|${assetId}|${exp}`).digest('hex');
 }

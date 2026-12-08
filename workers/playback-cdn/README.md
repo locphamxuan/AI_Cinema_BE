@@ -1,45 +1,52 @@
 # playback-cdn Worker (MF-3 phase 2)
 
-Edge gate between players and the **private** Cloudflare R2 bucket. Verifies the API's signed
-token (`?s=&exp=&sig=`, HMAC-SHA256 over `sessionId|assetId|exp`) on every `/public/hls/*`
-request, reads the object through the R2 binding, and caches it by path.
+The only door into the **private** Cloudflare R2 bucket `ai-cinema-media`.
+
+| Path | Access |
+|---|---|
+| `/public/hls/<assetId>/*` (playlists, segments, subtitles) | Signed token required: `?s=&exp=&sig=`, HMAC-SHA256 over `key\|assetId\|exp` |
+| Under a `PUBLIC_PREFIXES` entry (default `public/`, `ai-film/posters/`) | Served without a token (posters, artwork) |
+| Anything else (`private/`, original MP4 uploads under `ai-film/`) | 404, the bucket is never read |
+
+The token key is a member's streaming session id, or `preview.<userId>` for staff previewing a delivered version in
+the back office. Only GET and HEAD are answered; a path with an empty, `.` or `..` segment is refused.
 
 ## Deploy
 
-1. `wrangler secret put PLAYBACK_URL_SECRET` — same value as the API's env.
-2. Uncomment the `[[r2_buckets]]` block in `wrangler.toml` and set `bucket_name` to the
-   bucket that holds `public/hls/*`.
-3. Add the `routes` line for the CDN domain (= API `CDN_BASE_URL`).
-4. `wrangler deploy`.
+1. `npx wrangler login` (the Cloudflare account that owns the bucket).
+2. `npx wrangler secret put PLAYBACK_URL_SECRET`: the same value as the API's env.
+3. `npx wrangler deploy`. `wrangler.toml` already binds `MEDIA_BUCKET` and serves on the free `workers.dev` address.
+4. Point the API at it: `CDN_BASE_URL` (segments) and, once stored URLs are moved, `STORAGE_PUBLIC_BASE_URL`.
 
-Leave the bucket private: do **not** enable its r2.dev URL and do **not** attach a public
-custom domain to the bucket itself. The custom domain belongs to this Worker, not to R2.
-`ORIGIN_BASE` exists only for local development against a plain HTTP origin (MinIO); when
-`MEDIA_BUCKET` is bound it is ignored.
+Leave the bucket private: **disable its r2.dev URL** and do not attach a custom domain to the bucket itself. A custom
+domain, if any, belongs to this Worker. `ORIGIN_BASE` exists only for local development against a plain HTTP origin
+(MinIO); when `MEDIA_BUCKET` is bound it is ignored.
 
-## Test vector
+## Moving off r2.dev
 
-- secret `test-secret`, message `sess-1|00000000-0000-4000-8000-000000000001|2000000000`
-- `node -e "console.log(require('crypto').createHmac('sha256','test-secret').update('sess-1|00000000-0000-4000-8000-000000000001|2000000000').digest('hex'))"`
-  → `cda353ff69ce01510989fad924a2a432cf96f82d1f71cd0af1d2b7217ae07b9c`
-- The Worker must accept `?s=sess-1&exp=2000000000&sig=<that hex>` on
-  `/public/hls/00000000-0000-4000-8000-000000000001/720p/index.m3u8`, 403
-  anything tampered/expired, and 404 a non-UUID asset id.
+Stored URLs (`stream_url`, subtitle `file_url`, `poster_url`, `thumbnail_url`) still name the r2.dev host. After the
+Worker is deployed and the API uses it:
+
+1. Back the database up.
+2. `npm run media:rebase-public-url -- --from=https://pub-xxxx.r2.dev --to=https://<worker>.workers.dev` (dry run:
+   counts per column and warns about paths the Worker would not serve).
+3. Same command with `--apply`, then set `STORAGE_PUBLIC_BASE_URL` to the Worker and restart the API.
+4. Check posters, subtitles and playback on a phone, then disable the bucket's r2.dev URL.
+
+## Tests
+
+`npm run test:worker` (Node's test runner, an in-memory bucket stands in for R2).
 
 ## Notes
 
-- Token binds the session, not the path: one token opens master, variants and
-  segments of that asset until `exp` (default 1h, `PLAYBACK_URL_TTL_SECONDS`).
-  The API re-signs child URLs on every master/variant serve, so active playback
-  slides forward while a leaked link expires within the TTL. This is why the design
-  does not use S3 presigned URLs: those sign one object each, and an episode has
-  thousands of segments.
-- Revocation is expiry-based plus a purge: `POST /sessions/:id/stop` stops the player from
-  refreshing, playlist endpoints re-check the session row on every load, and a take-down
-  calls Cloudflare's cache purge for `.../public/hls/<assetId>/` (see the API's
-  `CdnPurgeService`).
-- P2-4: the third path segment must be a UUID; `Range` is answered as a 206 built from
-  R2's own `object.range` (206 bodies bypass the cache); conditional requests answer
-  304/412; a read failure becomes 502.
-- Local dev needs no Worker: `CDN_BASE_URL` stays empty, `STORAGE_PUBLIC_BASE_URL` points
-  at the API's `/media` and the static server ignores the query string.
+- Token binds the key and the asset, not the path: one token opens master, variants, segments and subtitles of that
+  asset until `exp` (default 1h, `PLAYBACK_URL_TTL_SECONDS`). The API re-signs child URLs on every master/variant
+  serve, so active playback slides forward while a leaked link expires within the TTL. This is why the design does not
+  use S3 presigned URLs: those sign one object each, and an episode has thousands of segments.
+- Revocation is expiry-based plus a purge: `POST /sessions/:id/stop` stops the player from refreshing, playlist
+  endpoints re-check the session row on every load, and a take-down calls Cloudflare's cache purge for
+  `.../public/hls/<assetId>/` (needs a zone of your own; `workers.dev` has none).
+- The third path segment of an HLS path must be a UUID; `Range` is answered as a 206 (206 bodies bypass the cache);
+  conditional requests answer 304/412; a read failure becomes 502.
+- Local dev needs no Worker: `CDN_BASE_URL` stays empty, `STORAGE_PUBLIC_BASE_URL` points at the API's `/media` and
+  the static server ignores the query string.

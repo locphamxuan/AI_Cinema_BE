@@ -70,14 +70,6 @@ export class AccessDecisionDto {
   @ApiProperty({ type: AccessRequired })
   required: AccessRequired;
 
-  @ApiPropertyOptional({
-    example: 'https://cdn.example.com/public/episodes/1/master.m3u8',
-    deprecated: true,
-    description:
-      'Deprecated: open POST /playback/sessions instead, the stream limit and progress. Only present when access is granted.',
-  })
-  streamUrl?: string;
-
   @ApiProperty({
     enum: NEXT_ACTION,
     example: 'HANDOFF_TO_PLAYBACK',
