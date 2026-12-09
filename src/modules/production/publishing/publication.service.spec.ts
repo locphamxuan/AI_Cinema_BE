@@ -42,6 +42,15 @@ const publication = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
+/** The AI label of the approved version, under a policy in force. */
+const LABEL = {
+  id: 'label-1',
+  labelType: 'AI_GENERATED',
+  labelText: 'Phim do AI tạo',
+  displayLocation: 'TOP_RIGHT',
+  policy: { id: 'pol-1', name: 'Nhãn AI', version: '1.0', isActive: true, effectiveFrom: null, effectiveTo: null },
+};
+
 describe('PublicationService', () => {
   const db = {
     publication: {
@@ -65,7 +74,7 @@ describe('PublicationService', () => {
     episodeAccess: { findMany: jest.fn() },
     movieLike: { findMany: jest.fn() },
     savedMovie: { findMany: jest.fn() },
-    aiContentLabel: { count: jest.fn() },
+    aiContentLabel: { findUnique: jest.fn() },
     complianceCheck: { count: jest.fn() },
   };
   const prisma = { ...db, $transaction: jest.fn((work: (tx: unknown) => Promise<unknown>) => work(db)) };
@@ -95,7 +104,7 @@ describe('PublicationService', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     access.episode.mockResolvedValue(episode());
-    db.aiContentLabel.count.mockResolvedValue(1);
+    db.aiContentLabel.findUnique.mockResolvedValue(LABEL);
     db.complianceCheck.count.mockResolvedValue(4);
     db.publication.findFirst.mockResolvedValue(null);
     db.publication.create.mockResolvedValue(publication());
@@ -131,11 +140,18 @@ describe('PublicationService', () => {
         'a Coin price (BR-29)',
         'the movie synopsis',
       ]);
-      expect(db.aiContentLabel.count).not.toHaveBeenCalled();
+      expect(db.aiContentLabel.findUnique).not.toHaveBeenCalled();
+    });
+
+    it('asks for a new label when its policy is no longer in force (BR-40)', async () => {
+      db.aiContentLabel.findUnique.mockResolvedValue({ ...LABEL, policy: { ...LABEL.policy, isActive: false } });
+      await expect(service.missingForRelease(episode() as never)).resolves.toEqual([
+        expect.stringContaining('no longer is, label the version again'),
+      ]);
     });
 
     it('asks for the AI label and all four compliance items', async () => {
-      db.aiContentLabel.count.mockResolvedValue(0);
+      db.aiContentLabel.findUnique.mockResolvedValue(null);
       db.complianceCheck.count.mockResolvedValue(3);
       await expect(service.missingForRelease(episode() as never)).resolves.toEqual([
         'an AI label (BR-40)',
@@ -159,7 +175,7 @@ describe('PublicationService', () => {
         where: { id: 'e1', status: EpisodeStatus.COMPLIANCE_PASSED },
         data: { status: EpisodeStatus.PUBLISHED },
       });
-      expect(actions()).toEqual([CONTENT_EVENT.EPISODE_PUBLISHED]);
+      expect(actions()).toEqual([CONTENT_EVENT.AI_LABEL_PUBLISHED, CONTENT_EVENT.EPISODE_PUBLISHED]);
       expect(notifications.notify).toHaveBeenCalledWith(
         ['rev'],
         expect.objectContaining({ type: NOTIFICATION_TYPE.EPISODE_PUBLISHED }),
@@ -210,7 +226,7 @@ describe('PublicationService', () => {
       await expect(service.publish('e1', { scheduledAt: '2000-01-01T00:00:00Z' }, ADMIN)).rejects.toBeInstanceOf(
         BadRequestException,
       );
-      db.aiContentLabel.count.mockResolvedValue(0);
+      db.aiContentLabel.findUnique.mockResolvedValue(null);
       await expect(service.publish('e1', {}, ADMIN)).rejects.toBeInstanceOf(ConflictException);
       access.episode.mockResolvedValue(episode({ project: { ...PROJECT, status: ProjectStatus.DRAFT } }));
       await expect(service.publish('e1', {}, ADMIN)).rejects.toBeInstanceOf(ConflictException);
@@ -276,6 +292,15 @@ describe('PublicationService', () => {
       expect(entitlements.refundEpisodeRemoval).toHaveBeenCalledWith(db, 'e1', UnpublishReason.COMPLIANCE_ISSUE);
       // Edge 1.4 (BR-69): every watch room on the episode is terminated after the commit.
       expect(roomTermination.episodeTakenDown).toHaveBeenCalledWith('e1');
+      // The regulatory trail records that the label stopped being shown with the episode.
+      expect(auditLog.record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: CONTENT_EVENT.AI_LABEL_WITHDRAWN,
+          entityId: 'label-1',
+          payload: expect.objectContaining({ mode: UnpublishMode.REMOVAL, policyVersion: '1.0' }) as unknown,
+        }),
+        db,
+      );
     });
 
     it('skips the refund when the platform turned it off', async () => {
@@ -343,6 +368,16 @@ describe('PublicationService', () => {
         where: { id: 'refused', publishedAt: null, unpublishedAt: null },
         data: expect.objectContaining({ unpublishReason: UnpublishReason.MANUAL }),
       });
+    });
+
+    it('withdraws a due release whose AI label lost its policy meanwhile, never publishing it', async () => {
+      db.publication.findMany.mockResolvedValue([publication({ id: 'stale' })]);
+      db.aiContentLabel.findUnique.mockResolvedValue({ ...LABEL, policy: { ...LABEL.policy, isActive: false } });
+      await expect(service.publishDue(new Date())).resolves.toBe(0);
+      expect(actions()).not.toContain(CONTENT_EVENT.AI_LABEL_PUBLISHED);
+      expect(db.publication.updateMany).toHaveBeenLastCalledWith(
+        expect.objectContaining({ where: { id: 'stale', publishedAt: null, unpublishedAt: null } }),
+      );
     });
 
     it('leaves a release due when the database is unreachable', async () => {

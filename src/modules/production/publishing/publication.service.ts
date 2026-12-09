@@ -28,6 +28,7 @@ import { afterRemoval, tellBack, tellUnderMaintenance } from './audience-notice'
 import type { PublishEpisodeRequestDto, UnpublishRequestDto } from './dto/publishing.request.dto';
 import { EpisodeRevisionService } from './episode-revision.service';
 import { isRefusal, withdrawFailedRelease } from './failed-release';
+import { recordLabelPublished, recordLabelWithdrawn } from './label-audit';
 import { announceTakedown, assertProjectComplete, missingForRelease } from './release-gate';
 import { RoomTerminationService } from 'src/modules/playback/watch-room/room-termination.service';
 import { liftProject, WITH_PROJECT } from 'src/modules/production/project-access/project-relations';
@@ -168,6 +169,7 @@ export class PublicationService {
         tx,
       );
       if (live) await announceTakedown(tx, this.notifications, episode, { mode, note: dto.note.trim(), publicationId });
+      if (live) await recordLabelWithdrawn(tx, this.auditLog, { publication, episode, actorId: user.id, mode });
     });
     // The episode is down: drop its HLS objects from the edge cache, so a signed URL issued
     // before the take-down cannot keep playing cached segments. Best effort, never blocking.
@@ -241,6 +243,7 @@ export class PublicationService {
     // A scheduled release of a project stopped meanwhile never goes out (BR-39).
     assertProjectStatus(episode.project.status, RELEASING_PROJECT, 'publish');
     await this.moveEpisode(tx, episode, EpisodeStatus.PUBLISHED);
+    await recordLabelPublished(tx, this.auditLog, { publication, episode, actorId });
     if (episode.revisionStartedAt) {
       // The fixed version is out: no longer shown as under maintenance (BR-56).
       await tx.episode.update({ where: { id: episode.id }, data: { revisionStartedAt: null } });
