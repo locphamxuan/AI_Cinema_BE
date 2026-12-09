@@ -40,6 +40,8 @@ export const PERMISSION = {
   ANALYTICS_REVENUE_READ: 'analytics.revenue.read',
   // MF-5 — Admin only: profit, BR-48 revenue sharing
   FINANCE_REPORT_READ: 'finance:report.read',
+  // Điều 44 Luật 134/2025/QH15 — Admin only: the AI label audit trail for the regulator
+  COMPLIANCE_REPORT_READ: 'compliance:report.read',
 
   // AI Customer Support
   SUPPORT_CHAT: 'support:chat',
@@ -137,6 +139,10 @@ export const PERMISSION_CATALOG: Record<PermissionKey, { area: string; descripti
     area: 'finance',
     description: 'Read profit and the Monthly-plan revenue shared per movie',
   },
+  'compliance:report.read': {
+    area: 'compliance',
+    description: 'Read and export the AI label audit trail for regulatory reporting (Admin only)',
+  },
   // AI Customer Support
   'support:chat': { area: 'support', description: 'Thành viên mở chat hỗ trợ' },
   'watch-party:use': { area: 'playback', description: 'Thành viên xem phim nhóm và kết bạn' },
@@ -160,7 +166,14 @@ export const ALL_PERMISSIONS = Object.keys(PERMISSION_CATALOG) as PermissionKey[
  * The Admin can never take these away from ADMIN, so an Admin cannot lock every
  * Admin out of user and permission management.
  */
-export const LOCKED_ADMIN_PERMISSIONS: PermissionKey[] = [PERMISSION.USER_MANAGE, PERMISSION.ROLE_MANAGE];
+export const LOCKED_ADMIN_PERMISSIONS: PermissionKey[] = [
+  PERMISSION.USER_MANAGE,
+  PERMISSION.ROLE_MANAGE,
+  PERMISSION.COMPLIANCE_REPORT_READ,
+];
+
+/** Owner, 09/12/2026: only the Admin reads the regulatory AI label report; no other role may be granted it. */
+export const ADMIN_ONLY_PERMISSIONS: PermissionKey[] = [PERMISSION.COMPLIANCE_REPORT_READ];
 
 /** The §2.2 matrix, seeded for a role that has no permission yet. */
 export const DEFAULT_ROLE_PERMISSIONS: Record<UserRole, PermissionKey[]> = {
@@ -224,6 +237,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<UserRole, PermissionKey[]> = {
     PERMISSION.REWARD_RULE_MANAGE,
     PERMISSION.ANALYTICS_REVENUE_READ,
     PERMISSION.FINANCE_REPORT_READ,
+    PERMISSION.COMPLIANCE_REPORT_READ,
     PERMISSION.SUPPORT_CASE_READ,
     PERMISSION.SUPPORT_KNOWLEDGE_MANAGE,
   ],

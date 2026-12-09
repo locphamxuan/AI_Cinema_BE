@@ -33,6 +33,7 @@ import { ScriptModule } from 'src/modules/production/script/script.module';
 import { StudioPortalModule } from 'src/modules/production/studio-portal/studio-portal.module';
 import { PlatformSettingModule } from 'src/modules/platform/platform-setting/platform-setting.module';
 import { FinanceModule } from 'src/modules/platform/finance/finance.module';
+import { ComplianceReportModule } from 'src/modules/platform/compliance-report/compliance-report.module';
 import { UserModule } from 'src/modules/identity/user/user.module';
 import { UserPreferenceModule } from 'src/modules/user-preference/user-preference.module';
 import { HomeFeedModule } from 'src/modules/home-feed/home-feed.module';
@@ -61,6 +62,7 @@ import { AppController } from './app.controller';
     PolicyModule,
     PlatformSettingModule,
     FinanceModule,
+    ComplianceReportModule,
     UserModule,
     ProjectAccessModule,
     MovieProjectModule,

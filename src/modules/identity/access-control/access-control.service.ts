@@ -1,7 +1,12 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { UserRole } from '@prisma/client';
 import { PrismaService } from 'src/infrastructure/prisma/prisma.service';
-import { ALL_PERMISSIONS, LOCKED_ADMIN_PERMISSIONS, type PermissionKey } from 'src/common/auth/permissions';
+import {
+  ADMIN_ONLY_PERMISSIONS,
+  ALL_PERMISSIONS,
+  LOCKED_ADMIN_PERMISSIONS,
+  type PermissionKey,
+} from 'src/common/auth/permissions';
 
 export interface AccountState {
   role: UserRole;
@@ -69,6 +74,8 @@ export class AccessControlService {
     const wanted = [...new Set(permissions)];
     const unknown = wanted.filter((p) => !ALL_PERMISSIONS.includes(p as PermissionKey));
     if (unknown.length) throw new BadRequestException(`Unknown permissions: ${unknown.join(', ')}`);
+    const adminOnly = role === UserRole.ADMIN ? [] : ADMIN_ONLY_PERMISSIONS.filter((p) => wanted.includes(p));
+    if (adminOnly.length) throw new BadRequestException(`Only ADMIN may hold ${adminOnly.join(', ')}`);
     if (role === UserRole.ADMIN) {
       const missing = LOCKED_ADMIN_PERMISSIONS.filter((p) => !wanted.includes(p));
       if (missing.length) {

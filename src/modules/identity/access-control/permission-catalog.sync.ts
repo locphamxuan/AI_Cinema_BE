@@ -1,6 +1,11 @@
 import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
-import type { UserRole } from '@prisma/client';
-import { DEFAULT_ROLE_PERMISSIONS, PERMISSION_CATALOG } from 'src/common/auth/permissions';
+import { UserRole } from '@prisma/client';
+import {
+  ADMIN_ONLY_PERMISSIONS,
+  DEFAULT_ROLE_PERMISSIONS,
+  LOCKED_ADMIN_PERMISSIONS,
+  PERMISSION_CATALOG,
+} from 'src/common/auth/permissions';
 import { PrismaService } from 'src/infrastructure/prisma/prisma.service';
 
 /**
@@ -42,6 +47,16 @@ export class PermissionCatalogSync implements OnApplicationBootstrap {
         await tx.rolePermission.createMany({ data: defaults.map((permissionKey) => ({ role, permissionKey })) });
         granted.push(role);
       }
+      // After the defaults, so an empty database still seeds the Admin's full set first.
+      // The Admin always holds the locked keys, a key added after the Admin's grants were edited included.
+      await tx.rolePermission.createMany({
+        data: LOCKED_ADMIN_PERMISSIONS.map((permissionKey) => ({ role: UserRole.ADMIN, permissionKey })),
+        skipDuplicates: true,
+      });
+      // An admin-only key granted to another role before it became admin-only is taken back.
+      await tx.rolePermission.deleteMany({
+        where: { role: { not: UserRole.ADMIN }, permissionKey: { in: ADMIN_ONLY_PERMISSIONS } },
+      });
     });
   }
 }

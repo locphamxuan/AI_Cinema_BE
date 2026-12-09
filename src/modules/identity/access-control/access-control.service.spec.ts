@@ -50,6 +50,16 @@ describe('AccessControlService', () => {
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
+  it('grants the AI label report to no role but ADMIN', async () => {
+    await expect(
+      service.setRolePermissions(UserRole.CONTENT_MANAGER, [PERMISSION.COMPLIANCE_REPORT_READ]),
+    ).rejects.toThrow('Only ADMIN may hold compliance:report.read');
+    await expect(
+      service.setRolePermissions(UserRole.ADMIN, [PERMISSION.USER_MANAGE, PERMISSION.ROLE_MANAGE]),
+    ).rejects.toThrow('compliance:report.read');
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
   it('caches the account state until the account is forgotten', async () => {
     prisma.user.findUnique.mockResolvedValue({ role: UserRole.STAFF, isActive: true });
     await service.accountState('u1');
