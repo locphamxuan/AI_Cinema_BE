@@ -83,6 +83,22 @@ describe('PlaybackUrlService', () => {
     expect(text).toContain('720p/index.m3u8');
   });
 
+  it('carries the AI label of the version as #EXT-X-SESSION-DATA metadata (Điều 44 Luật 134/2025/QH15)', async () => {
+    const aiContentLabel = { labelType: 'AI_GENERATED', labelText: 'Phim do AI tạo', policy: { version: '1.0' } };
+    prisma.mediaAsset.findUnique.mockResolvedValue({
+      id: ASSET_ID,
+      streamUrl: asset.streamUrl,
+      isSelfHosted: true,
+      aiContentLabel,
+    });
+    const { text } = await service.masterPlaylist(SESSION_ID, token());
+    const lines = text.split(String.fromCharCode(10));
+    expect(lines[0]).toBe('#EXTM3U');
+    expect(lines[1]).toBe('#EXT-X-SESSION-DATA:DATA-ID="vn.aicinema.ai-label.type",VALUE="AI_GENERATED"');
+    expect(text).toContain('DATA-ID="vn.aicinema.ai-label.text",VALUE="Phim do AI tạo",LANGUAGE="vi"');
+    expect(text).toContain('720p/index.m3u8');
+  });
+
   it('filters renditions above the plan ceiling but keeps unknown ones', async () => {
     prisma.streamingSession.findUnique.mockResolvedValue(liveSession('360p'));
     const { text } = await service.masterPlaylist(SESSION_ID, token());

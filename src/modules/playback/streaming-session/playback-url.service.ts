@@ -13,7 +13,8 @@ import { ObjectStorage } from 'src/infrastructure/storage/object-storage';
 import { qualityRung } from 'src/common/hls/quality-ladder';
 import { DEFAULT_MAX_QUALITY, qualityCeiling } from './playback-quality';
 import { assertPlaybackToken, isPreviewKey, playbackSignature, type PlaybackToken } from './playback-token';
-import { PlaylistOrigin, type PlayableAsset } from './playlist-origin';
+import { aiLabelSessionData, PLAYABLE_ASSET_SELECT, type LabelledAsset } from './ai-label-tags';
+import { PlaylistOrigin } from './playlist-origin';
 import { isHlsPlaylist, type PlaylistUri } from './playlist-rewrite';
 
 /** Playing time assumed when the length is unknown, so the URLs inside a playlist outlive the episode. */
@@ -28,7 +29,7 @@ interface Signed extends PlaybackToken {
 interface PlaylistGrant {
   key: string;
   deviceKey: string;
-  asset: PlayableAsset;
+  asset: LabelledAsset;
   maxQuality: string;
   ceiling: number;
   route: string;
@@ -163,7 +164,8 @@ export class PlaybackUrlService {
     }
     // A player may switch rendition late in the episode, so variant URLs get the whole window.
     const signed = this.sign(grant.key, grant.asset.id, grant.deviceKey, grant.windowSeconds);
-    const lines = ['#EXTM3U'];
+    // The AI label travels inside the stream as metadata, next to the overlay the player draws (BR-10).
+    const lines = ['#EXTM3U', ...aiLabelSessionData(grant.asset.aiLabel)];
     for (const variant of variants) {
       lines.push(
         variant.tag,
@@ -268,10 +270,10 @@ export class PlaybackUrlService {
     };
   }
 
-  private async playableAsset(mediaAssetId: string): Promise<PlayableAsset & { durationSeconds: number | null }> {
+  private async playableAsset(mediaAssetId: string): Promise<LabelledAsset> {
     const asset = await this.prisma.mediaAsset.findUnique({
       where: { id: mediaAssetId },
-      select: { id: true, streamUrl: true, isSelfHosted: true, durationSeconds: true },
+      select: PLAYABLE_ASSET_SELECT,
     });
     if (!asset?.streamUrl || !asset.isSelfHosted) {
       throw new NotFoundException({
@@ -279,7 +281,8 @@ export class PlaybackUrlService {
         details: { reason: 'MEDIA_NOT_READY' },
       });
     }
-    return { id: asset.id, streamUrl: asset.streamUrl, durationSeconds: asset.durationSeconds ?? null };
+    const { id, streamUrl, durationSeconds, aiContentLabel } = asset;
+    return { id, streamUrl, durationSeconds: durationSeconds ?? null, aiLabel: aiContentLabel };
   }
 
   private cdnUrl(assetId: string, uri: PlaylistUri, signed: Signed): string {

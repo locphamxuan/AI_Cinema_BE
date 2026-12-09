@@ -8,6 +8,7 @@ import {
   type RunningPlanSnapshot,
 } from 'src/modules/episode-access/subscription/running-plan';
 import { PlatformSettingService } from 'src/modules/platform/platform-setting/platform-setting.service';
+import { AI_LABEL_LEGAL_BASIS } from 'src/modules/production/content-review/ai-label-rules';
 import { assertOldEnough } from './age-gate';
 
 /** A plan in one of these states lapsed on its own, so the session it opened may finish. */
@@ -28,7 +29,7 @@ export interface VerifiedPlayback {
   accessType: PlaybackAccessType;
   planCode: string | null;
   subtitles: { language: string; fileUrl: string; isDefault: boolean }[];
-  aiLabel: { type: string; text: string; displayLocation: string | null } | null;
+  aiLabel: { type: string; text: string; displayLocation: string | null; legalBasis: string } | null;
 }
 
 /**
@@ -121,6 +122,13 @@ export class PlaybackAccessService {
         details: { reason: 'MEDIA_NOT_READY' },
       });
     }
+    // BR-10: nothing plays without its AI label; the publish gate guarantees one, this refuses a row that slipped by.
+    if (!media.aiContentLabel) {
+      throw new ConflictException({
+        message: 'The episode has no AI label and cannot be played',
+        details: { reason: 'AI_LABEL_MISSING' },
+      });
+    }
     const base = {
       episodeId: episode.id,
       movieId: episode.movieId,
@@ -134,13 +142,12 @@ export class PlaybackAccessService {
         fileUrl: subtitle.fileUrl,
         isDefault: subtitle.isDefault,
       })),
-      aiLabel: media.aiContentLabel
-        ? {
-            type: media.aiContentLabel.labelType,
-            text: media.aiContentLabel.labelText,
-            displayLocation: media.aiContentLabel.displayLocation,
-          }
-        : null,
+      aiLabel: {
+        type: media.aiContentLabel.labelType,
+        text: media.aiContentLabel.labelText,
+        displayLocation: media.aiContentLabel.displayLocation,
+        legalBasis: AI_LABEL_LEGAL_BASIS,
+      },
     };
 
     const settings = await this.settings.get();

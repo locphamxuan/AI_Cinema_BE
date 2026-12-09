@@ -27,7 +27,7 @@ describe('PlaybackAccessService.verify', () => {
     qualities: ['360p', '720p'],
     durationSeconds: 1200,
     subtitles: [],
-    aiContentLabel: null,
+    aiContentLabel: { labelType: 'AI_GENERATED', labelText: 'Phim do AI tạo', displayLocation: 'TOP_RIGHT' },
     ...overrides,
   });
 
@@ -81,6 +81,22 @@ describe('PlaybackAccessService.verify', () => {
     prisma.episode.findFirst.mockResolvedValue(episode({ approvedMediaAsset: media({ streamUrl: null }) }));
     await expect(service.verify('ep-1', 'u-1')).rejects.toMatchObject({
       response: expect.objectContaining({ details: expect.objectContaining({ reason: 'MEDIA_NOT_READY' }) }),
+    });
+  });
+
+  it('refuses an episode with no AI label and hands the label out with its legal basis (BR-10)', async () => {
+    prisma.episode.findFirst.mockResolvedValue(episode({ approvedMediaAsset: media({ aiContentLabel: null }) }));
+    await expect(service.verify('ep-1', 'u-1')).rejects.toMatchObject({
+      response: expect.objectContaining({ details: expect.objectContaining({ reason: 'AI_LABEL_MISSING' }) }),
+    });
+    prisma.episode.findFirst.mockResolvedValue(episode({ isFreeForMember: true }));
+    await expect(service.verify('ep-1', 'u-1')).resolves.toMatchObject({
+      aiLabel: {
+        type: 'AI_GENERATED',
+        text: 'Phim do AI tạo',
+        displayLocation: 'TOP_RIGHT',
+        legalBasis: expect.stringContaining('Điều 44 Luật số 134/2025/QH15'),
+      },
     });
   });
 
