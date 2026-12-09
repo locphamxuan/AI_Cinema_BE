@@ -13,6 +13,18 @@ export function inForceWhere(now = new Date()): Prisma.PolicyWhereInput {
   };
 }
 
+/** The same rule as `inForceWhere`, for a policy already loaded (a label's, checked again at release). */
+export function isInForce(
+  policy: { isActive: boolean; effectiveFrom: Date | null; effectiveTo: Date | null },
+  now = new Date(),
+): boolean {
+  return (
+    policy.isActive &&
+    (policy.effectiveFrom === null || policy.effectiveFrom <= now) &&
+    (policy.effectiveTo === null || policy.effectiveTo > now)
+  );
+}
+
 /** The newest policy of `type` in force now; labels and compliance checks record which one they followed. */
 export async function activePolicyId(tx: PrismaTx, type: PolicyType, now = new Date()): Promise<string> {
   const policy = await tx.policy.findFirst({

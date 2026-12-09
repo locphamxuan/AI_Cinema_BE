@@ -3,6 +3,7 @@ import { ConflictException } from '@nestjs/common';
 import type { PrismaService, PrismaTx } from 'src/infrastructure/prisma/prisma.service';
 import type { NotificationService } from 'src/modules/platform/notification/notification.service';
 import { NOTIFICATION_TYPE } from 'src/modules/platform/notification/notification-types';
+import { LABEL_FOR_RELEASE, labelProblem } from 'src/modules/production/content-review/ai-label-rules';
 
 const COMPLIANCE_ITEMS = 4;
 
@@ -21,10 +22,11 @@ export async function missingForRelease(
   if (!episode.movie.synopsis?.trim()) missing.push('the movie synopsis');
   if (mediaAssetId) {
     const [label, passed] = await Promise.all([
-      db.aiContentLabel.count({ where: { mediaAssetId } }),
+      db.aiContentLabel.findUnique({ where: { mediaAssetId }, select: LABEL_FOR_RELEASE }),
       db.complianceCheck.count({ where: { mediaAssetId, result: ComplianceResult.PASS } }),
     ]);
-    if (!label) missing.push('an AI label (BR-40)');
+    const labelMissing = labelProblem(label);
+    if (labelMissing) missing.push(labelMissing);
     if (passed < COMPLIANCE_ITEMS) missing.push('a passed compliance check (BR-42)');
   }
   return missing;

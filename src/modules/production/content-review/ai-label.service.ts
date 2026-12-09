@@ -13,6 +13,7 @@ import {
 import { activePolicyId } from 'src/modules/platform/policy/active-policy';
 import { ContentReviewService, REVIEWED_STATUSES } from './content-review.service';
 import type { ApplyAiLabelRequestDto } from './dto/content-review.request.dto';
+import { AI_LABEL_LEGAL_BASIS } from './ai-label-rules';
 
 /**
  * MF-1 step 10 (BR-40): the Content Manager confirms or changes the label the studio proposed. A
@@ -58,6 +59,7 @@ export class AiLabelService {
         where: { mediaAssetId: asset.id },
         create: { mediaAssetId: asset.id, ...label },
         update: label,
+        include: { policy: { select: { name: true, version: true } } },
       });
       await this.auditLog.record(
         {
@@ -72,6 +74,11 @@ export class AiLabelService {
             proposedLabelType: asset.proposedLabelType,
             labelType: saved.labelType,
             labelText: saved.labelText,
+            displayLocation: saved.displayLocation,
+            policyId: saved.policyId,
+            policyName: saved.policy.name,
+            policyVersion: saved.policy.version,
+            legalBasis: AI_LABEL_LEGAL_BASIS,
             previous: previous ? { labelType: previous.labelType, labelText: previous.labelText } : null,
           },
         },

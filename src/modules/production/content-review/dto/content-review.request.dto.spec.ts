@@ -24,6 +24,14 @@ describe('content-review requests', () => {
     ]);
   });
 
+  it('takes an AI label only when it says the content is AI-made', async () => {
+    const label = (labelText: string) => refused(ApplyAiLabelRequestDto, { labelType: 'AI_GENERATED', labelText });
+    expect(await label('Phim được tạo bằng trí tuệ nhân tạo')).toEqual([]);
+    expect(await label('Nội dung có sử dụng AI')).toEqual([]);
+    expect(await label('Phim hoạt hình mới')).toEqual(['labelText']);
+    expect(await label('Phim của RAIN studio')).toEqual(['labelText']);
+  });
+
   it('refuses a blank AI label text and blank failure reasons', async () => {
     expect(await refused(ApplyAiLabelRequestDto, { labelType: 'AI_GENERATED', labelText: '      ' })).toEqual([
       'labelText',

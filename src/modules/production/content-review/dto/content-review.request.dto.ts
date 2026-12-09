@@ -16,6 +16,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { Trim } from 'src/common/validation/trim';
+import { saysAiMade } from '../ai-label-rules';
 
 /** Feedback the studio acts on is at least 5 characters; a comment on an approval may be shorter. */
 const FeedbackWhenChangesRequested = () =>
@@ -58,11 +59,21 @@ export class ApplyAiLabelRequestDto {
   @IsEnum(LabelType)
   labelType: LabelType;
 
-  @ApiProperty({ example: 'Phim được tạo bằng trí tuệ nhân tạo (AI)' })
+  @ApiProperty({
+    example: 'Phim được tạo bằng trí tuệ nhân tạo (AI)',
+    description: 'Must say the content is AI-made: contains "AI" or "trí tuệ nhân tạo" (Điều 44 Luật 134/2025/QH15)',
+  })
   @Trim()
   @IsString()
   @MinLength(5)
   @MaxLength(500)
+  @ValidateBy({
+    name: 'saysAiMade',
+    validator: {
+      validate: (value: unknown) => typeof value === 'string' && saysAiMade(value),
+      defaultMessage: () => 'labelText must say the content is AI-made ("AI" or "trí tuệ nhân tạo")',
+    },
+  })
   labelText: string;
 
   @ApiPropertyOptional({ enum: LABEL_LOCATIONS, default: 'TOP_RIGHT' })

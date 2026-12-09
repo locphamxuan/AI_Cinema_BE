@@ -64,7 +64,7 @@ describe('AiLabelService.apply (BR-40)', () => {
     tx.policy.findFirst.mockResolvedValue({ id: 'policy-1' });
     tx.aiContentLabel.findUnique.mockResolvedValue(null);
     tx.aiContentLabel.upsert.mockImplementation(({ create }: { create: Record<string, unknown> }) =>
-      Promise.resolve({ id: 'label-1', ...create }),
+      Promise.resolve({ id: 'label-1', ...create, policy: { name: 'Nhãn AI', version: '1.0' } }),
     );
     reviews.sheet.mockResolvedValue({ sheet: true });
   });
@@ -106,7 +106,14 @@ describe('AiLabelService.apply (BR-40)', () => {
         action: CONTENT_EVENT.AI_LABEL_APPLIED,
         entityId: 'label-1',
         projectId: 'movie-1',
-        payload: expect.objectContaining({ proposedLabelType: LabelType.AI_GENERATED, previous: null }),
+        payload: expect.objectContaining({
+          proposedLabelType: LabelType.AI_GENERATED,
+          previous: null,
+          displayLocation: 'TOP_RIGHT',
+          policyId: 'policy-1',
+          policyVersion: '1.0',
+          legalBasis: expect.stringContaining('Điều 18 Nghị định số 142/2026/NĐ-CP'),
+        }),
       }),
       tx,
     );

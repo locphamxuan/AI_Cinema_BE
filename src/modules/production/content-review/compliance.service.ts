@@ -13,6 +13,7 @@ import {
 import { activePolicyId } from 'src/modules/platform/policy/active-policy';
 import { ContentReviewService, type ReviewedAsset } from './content-review.service';
 import type { RunComplianceRequestDto } from './dto/content-review.request.dto';
+import { saysAiMade } from './ai-label-rules';
 
 interface Verdict {
   checkType: ComplianceCheckType;
@@ -35,7 +36,7 @@ export function complianceVerdicts(
 ): Verdict[] {
   const disclosure = asset.aiDisclosure as { noRealPersonLikeness?: boolean } | null;
   const studioCommitted = disclosure?.noRealPersonLikeness === true;
-  const labelled = Boolean(asset.label?.labelText.trim());
+  const labelled = Boolean(asset.label && saysAiMade(asset.label.labelText));
   const fromReviewer = (item: RunComplianceRequestDto['contentSafety']) => ({
     result: item.result,
     failureReason: item.result === ComplianceResult.FAIL ? item.failureReason!.trim() : null,
