@@ -1,11 +1,18 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from 'src/infrastructure/prisma/prisma.service';
+import { JobQueue } from 'src/infrastructure/queue/job-queue.service';
+import { enqueueTasteRefresh } from 'src/modules/recommendation/ai/taste-profile.service';
 import { GENRES, LISTED_MOVIE, movieCard } from '../catalog.service';
 
 /** A Member's "Danh sách của tôi": movies kept to watch later, newest first. */
 @Injectable()
 export class SavedMovieService {
-  constructor(private readonly prisma: PrismaService) {}
+  private readonly logger = new Logger(SavedMovieService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly queue: JobQueue,
+  ) {}
 
   /** Only movies still on the platform; a deleted or fully removed one drops out of the list without being deleted. */
   async list(userId: string) {
@@ -32,11 +39,13 @@ export class SavedMovieService {
       update: {},
       create: { userId, movieId },
     });
+    await enqueueTasteRefresh(this.queue, userId, this.logger);
     return { saved: true };
   }
 
   async unsave(movieId: string, userId: string): Promise<{ saved: boolean }> {
-    await this.prisma.savedMovie.deleteMany({ where: { movieId, userId } });
+    const { count } = await this.prisma.savedMovie.deleteMany({ where: { movieId, userId } });
+    if (count) await enqueueTasteRefresh(this.queue, userId, this.logger);
     return { saved: false };
   }
 }

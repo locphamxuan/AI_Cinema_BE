@@ -15,6 +15,7 @@ export interface MovieEmbeddingStatus {
   embeddingModel: string;
   dimensions: number;
   listedMovies: number;
+  tasteProfiles: number;
   ready: number;
   pending: number;
   failed: number;
@@ -121,6 +122,7 @@ export class MovieEmbeddingJob implements OnModuleInit {
       embeddingModel: this.config.support.aiEmbeddingModel,
       dimensions: this.config.support.aiEmbeddingDimensions,
       listedMovies: listed.length,
+      tasteProfiles: await this.prisma.userTasteProfile.count(),
       ready,
       pending,
       failed,

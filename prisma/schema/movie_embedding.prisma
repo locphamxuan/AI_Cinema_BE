@@ -18,7 +18,7 @@ model MovieEmbedding {
   dimensions     Int                         @default(768)
   lastError      String?                     @map("last_error") @db.Text
   indexedAt      DateTime?                   @map("indexed_at") @db.Timestamptz(6)
-  updatedAt      DateTime                    @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedAt      DateTime                    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   movie Movie @relation(fields: [movieId], references: [id], onDelete: Cascade)
 

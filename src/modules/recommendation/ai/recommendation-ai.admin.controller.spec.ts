@@ -9,6 +9,7 @@ describe('RecommendationAiAdminController', () => {
     embeddingModel: 'embed-model',
     dimensions: 768,
     listedMovies: 2,
+    tasteProfiles: 0,
     ready: 1,
     pending: 0,
     failed: 0,

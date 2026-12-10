@@ -1,7 +1,9 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { paginate, type PaginateQuery } from '@nestarc/pagination';
 import { EpisodeStatus, Prisma, type MovieProjectType } from '@prisma/client';
 import { PrismaService, type PrismaTx } from 'src/infrastructure/prisma/prisma.service';
+import { JobQueue } from 'src/infrastructure/queue/job-queue.service';
+import { enqueueTasteRefresh } from 'src/modules/recommendation/ai/taste-profile.service';
 import { EPISODE_PLACE_SELECT, episodePlace, type EpisodePlaceRow } from 'src/modules/catalog/episode-place';
 import { playbackAvailability } from 'src/modules/catalog/episode-visibility';
 import { HistoryItemDto } from 'src/modules/playback/watch-progress/dto/history-item.dto';
@@ -14,12 +16,14 @@ interface ProgressSaveInput {
   at: Date;
 }
 
-/**
- * Saved resume positions (flow 3, steps 8–10, 20): one row per (member, episode).
- */
 @Injectable()
 export class WatchProgressService {
-  constructor(private readonly prisma: PrismaService) {}
+  private readonly logger = new Logger(WatchProgressService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly queue: JobQueue,
+  ) {}
 
   /** Step 8: the member's saved position, or a blank answer when never opened. */
   async progress(userId: string, episodeId: string): Promise<ProgressViewDto> {
@@ -54,6 +58,7 @@ export class WatchProgressService {
     const existing = await this.prisma.watchProgress.findUnique({ where });
     if (existing) {
       await this.applyUpdate(existing, input);
+      await this.enqueueTasteRefreshOnMilestone(userId, existing, input);
       return;
     }
     try {
@@ -68,6 +73,7 @@ export class WatchProgressService {
           lastWatchedAt: input.at,
         },
       });
+      if (input.completed) await enqueueTasteRefresh(this.queue, userId, this.logger);
     } catch (error) {
       // P3-1: two tabs can both miss the row and race the insert. The loser re-reads the row the
       // winner created and applies its update to it, instead of surfacing P2002 as a 500.
@@ -75,6 +81,7 @@ export class WatchProgressService {
       const winner = await this.prisma.watchProgress.findUnique({ where });
       if (!winner) throw error;
       await this.applyUpdate(winner, input);
+      await this.enqueueTasteRefreshOnMilestone(userId, winner, input);
     }
   }
 
@@ -99,6 +106,27 @@ export class WatchProgressService {
       create: { userId, episodeId, ...position, completed: false, completedAt: null },
       update: position,
     });
+  }
+
+  /**
+   * Taste refreshes fire on milestones only — the moment an episode completes or the viewer
+   * crosses 80% — never on every heartbeat (plan §5.2). The taste job dedupes by member.
+   */
+  private async enqueueTasteRefreshOnMilestone(
+    userId: string,
+    existing: { completed: boolean; positionSeconds: number; durationSeconds: number | null },
+    input: ProgressSaveInput,
+  ): Promise<void> {
+    const becameCompleted = input.completed && !existing.completed;
+    const duration = input.durationSeconds ?? existing.durationSeconds;
+    const crossedEngaged =
+      !!duration &&
+      duration > 0 &&
+      existing.positionSeconds / duration < 0.8 &&
+      input.positionSeconds / duration >= 0.8;
+    if (becameCompleted || crossedEngaged) {
+      await enqueueTasteRefresh(this.queue, userId, this.logger);
+    }
   }
 
   private async applyUpdate(

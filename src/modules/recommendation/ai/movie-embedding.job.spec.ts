@@ -17,6 +17,7 @@ function buildJob() {
   const db = {
     movie: { findMany: jest.fn(), findUnique: jest.fn() },
     movieEmbedding: { findMany: jest.fn() },
+    userTasteProfile: { count: jest.fn().mockResolvedValue(3) },
   };
   const service = {
     indexMovie: jest.fn().mockResolvedValue('indexed'),
@@ -110,6 +111,7 @@ describe('MovieEmbeddingJob', () => {
       mode: 'off',
       embeddingModel: 'embed-model',
       listedMovies: 4,
+      tasteProfiles: 3,
       ready: 2,
       pending: 0,
       failed: 1,
