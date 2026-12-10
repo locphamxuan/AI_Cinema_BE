@@ -1,4 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { createHash } from 'node:crypto';
 import { PrismaService } from 'src/infrastructure/prisma/prisma.service';
 import { ViewingHistoryService } from 'src/modules/viewing-history/viewing-history.service';
 import { UserPreferenceService } from 'src/modules/user-preference/user-preference.service';
@@ -38,7 +39,7 @@ const MOVIE_TASTE = {
 @Injectable()
 export class RecommendationService {
   private readonly cache = new Map<string, { at: number; stamp: string; rows: RecommendationResponseDto[] }>();
-  private snapshot?: { at: number; movies: CandidateMovie[]; popularity: Map<string, number> };
+  private snapshot?: { at: number; movies: CandidateMovie[]; popularity: Map<string, number>; stamp: string };
 
   constructor(
     private readonly prisma: PrismaService,
@@ -60,11 +61,11 @@ export class RecommendationService {
     const page = Math.max(query?.page ?? 1, 1);
     const offset = (page - 1) * limit;
 
-    // A like, a save, a watch or a birthday change since the last scoring makes the cached list stale at once.
-    // The AI segment keeps classic and AI lists in separate cache entries when the mode flips.
+    // A like, a save, a watch or a birthday change makes the cached list stale at once; the AI segment
+    // and catalog stamp keep mode flips and catalog changes from serving a stale entry (plan §8.2).
     const adult = await this.isAdultViewer(userId);
-    const stamp = `${adult ? 'adult' : 'minor'}:${await this.tasteStamp(userId)}:${this.aiOrchestrator.cacheSegment(userId)}`;
-    const { movies, popularity } = await this.catalog();
+    const { movies, popularity, stamp: catalogStamp } = await this.catalog();
+    const stamp = `${adult ? 'adult' : 'minor'}:${await this.tasteStamp(userId)}:${this.aiOrchestrator.cacheSegment(userId)}:${catalogStamp}`;
     const cached = this.cache.get(userId);
     if (cached && cached.stamp === stamp && Date.now() - cached.at < CACHE_TTL_MS) {
       // Mark as recently used for the in-memory LRU behavior.
@@ -246,11 +247,18 @@ export class RecommendationService {
     return adult || !AGE_GATE_LABELS.has(movie.ageRating ?? '');
   }
 
-  /** Candidate movies (R2-playable only) and their popularity, shared by every viewer for a few minutes. */
-  private async catalog(): Promise<{ movies: CandidateMovie[]; popularity: Map<string, number> }> {
+  private async catalog(): Promise<{ movies: CandidateMovie[]; popularity: Map<string, number>; stamp: string }> {
     if (this.snapshot && Date.now() - this.snapshot.at < CATALOG_TTL_MS) return this.snapshot;
     const [movies, popularity] = await Promise.all([loadCandidates(this.prisma), loadPopularity(this.prisma)]);
-    this.snapshot = { at: Date.now(), movies, popularity };
+    const stamp = createHash('sha256')
+      .update(
+        movies
+          .map((m) => m.id)
+          .sort()
+          .join(','),
+      )
+      .digest('hex');
+    this.snapshot = { at: Date.now(), movies, popularity, stamp };
     return this.snapshot;
   }
 

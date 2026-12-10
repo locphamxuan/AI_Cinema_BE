@@ -164,6 +164,23 @@ describe('RecommendationService', () => {
     expect(prisma.movie.findMany).toHaveBeenCalledTimes(1);
   });
 
+  it('rescores when the catalog set changes, even without any new interaction', async () => {
+    const now = jest.spyOn(Date, 'now').mockReturnValue(1_000_000);
+    prisma.user.findUnique.mockResolvedValue({ dateOfBirth: new Date('1990-01-01') });
+    prisma.movie.findMany.mockResolvedValue([movie({ id: 'a' }), movie({ id: 'b' })]);
+    const service = newService();
+    await service.forYou('u1');
+
+    prisma.movie.findMany.mockResolvedValue([movie({ id: 'a' })]);
+    now.mockReturnValue(1_000_000 + 6 * 60 * 1000); // past the 5-minute catalog snapshot, inside the 6 h list cache
+    const res = await service.forYou('u1');
+
+    // The catalog stamp changed, so the taste is read and scored again instead of serving the cache.
+    expect(prisma.movieLike.findMany).toHaveBeenCalledTimes(2);
+    expect(res.map((r) => r.movieId)).toEqual(['a']);
+    now.mockRestore();
+  });
+
   it('rescores at once after the member likes or watches something new (audit 2026-11-12)', async () => {
     prisma.user.findUnique.mockResolvedValue({ dateOfBirth: new Date('1990-01-01') });
     prisma.movie.findMany.mockResolvedValue([movie()]);

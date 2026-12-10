@@ -3,6 +3,8 @@ import { AiModule } from 'src/infrastructure/ai/ai.module';
 import { MovieEmbeddingJob } from './ai/movie-embedding.job';
 import { MovieEmbeddingService } from './ai/movie-embedding.service';
 import { AiRerankerService } from './ai/ai-reranker.service';
+import { RecommendationLogCleanupJob } from './ai/recommendation-log-cleanup.job';
+import { RecommendationWarmJob } from './ai/recommendation-warm.job';
 import { RecommendationAiLogService } from './ai/recommendation-ai.log.service';
 import { RecommendationAiOrchestrator } from './ai/recommendation-ai.orchestrator';
 import { SemanticRecallService } from './ai/semantic-recall.service';
@@ -27,6 +29,8 @@ import { UserPreferenceModule } from 'src/modules/user-preference/user-preferenc
     RecommendationAiOrchestrator,
     AiRerankerService,
     RecommendationAiLogService,
+    RecommendationWarmJob,
+    RecommendationLogCleanupJob,
   ],
   exports: [RecommendationService],
 })
