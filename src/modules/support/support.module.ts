@@ -15,6 +15,7 @@ import { SummaryService } from './ai/summary.service';
 import { ActivityTools } from './ai/tools/activity-tools';
 import { RecommendationModule } from 'src/modules/recommendation/recommendation.module';
 import { DailyRewardModule } from 'src/modules/episode-access/daily-reward/daily-reward.module';
+import { DeviceModule } from 'src/modules/playback/device/device.module';
 import { HandoffSummaryAiService } from './ai/handoff-summary-ai.service';
 import { SupportTools } from './ai/tools/support-tools.service';
 import { EscalationService } from './chat/escalation.service';
@@ -49,6 +50,7 @@ import { AiPlaygroundService } from './ai-console/ai-playground.service';
     CatalogModule,
     RecommendationModule,
     DailyRewardModule,
+    DeviceModule,
   ],
   controllers: [MemberSupportController, StaffSupportController, KnowledgeController, AiConsoleController],
   providers: [
