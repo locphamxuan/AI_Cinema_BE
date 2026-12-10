@@ -6,6 +6,7 @@ import type { PlatformSettingService } from 'src/modules/platform/platform-setti
 import type { DeviceEligibilityPort } from '../playback-access/device-eligibility.port';
 import type { PlaybackAccessService } from '../playback-access/playback-access.service';
 import type { NotificationRealtimeGateway } from 'src/modules/platform/notification/notification-realtime.gateway';
+import type { NotificationService } from 'src/modules/platform/notification/notification.service';
 import { DeviceService } from './device.service';
 
 describe('DeviceService (MF-4)', () => {
@@ -17,9 +18,10 @@ describe('DeviceService (MF-4)', () => {
   const prisma = { ...tx, $transaction: jest.fn((work: (db: typeof tx) => Promise<unknown>) => work(tx)) };
   const settings = { get: jest.fn().mockResolvedValue({ playbackHeartbeatTimeoutSeconds: 90 }) };
   const access = { runningPlanOf: jest.fn(), freePlanOf: jest.fn() };
-  const audit = { recordMany: jest.fn() };
+  const audit = { record: jest.fn(), recordMany: jest.fn() };
   const eligibility = { register: jest.fn() };
   const realtime = { publishDeviceSignedOut: jest.fn() };
+  const notifications = { notify: jest.fn() };
   const service = new DeviceService(
     prisma as unknown as PrismaService,
     settings as unknown as PlatformSettingService,
@@ -27,6 +29,7 @@ describe('DeviceService (MF-4)', () => {
     audit as unknown as AuditLogService,
     eligibility as unknown as DeviceEligibilityPort,
     realtime as unknown as NotificationRealtimeGateway,
+    notifications as unknown as NotificationService,
   );
 
   it('registers the phone a member just signed in on against the plan it is on (Free when none runs)', async () => {
@@ -99,7 +102,7 @@ describe('DeviceService (MF-4)', () => {
   });
 
   it('removes a device after ending what it plays as KICKED', async () => {
-    tx.userDevice.findFirst.mockResolvedValue({ id: 'd-1', deviceKey: 'key-b' });
+    tx.userDevice.findFirst.mockResolvedValue({ id: 'd-1', deviceKey: 'key-b', name: 'Pixel 8' });
     tx.streamingSession.findMany.mockResolvedValue([live]);
 
     await service.remove('u-1', 'd-1');
@@ -109,14 +112,48 @@ describe('DeviceService (MF-4)', () => {
       where: { userId: 'u-1', deviceKey: 'key-b', revokedAt: null },
       data: { revokedAt: expect.any(Date) },
     });
-    expect(realtime.publishDeviceSignedOut).toHaveBeenCalledWith('u-1', 'key-b');
+    expect(realtime.publishDeviceSignedOut).toHaveBeenCalledWith('u-1', 'key-b', false);
 
     expect(tx.streamingSession.updateMany).toHaveBeenCalledWith({
       where: { id: { in: ['s-1'] }, status: StreamingSessionStatus.ACTIVE },
       data: { status: StreamingSessionStatus.ENDED, endReason: StreamingEndReason.KICKED, endedAt: expect.any(Date) },
     });
-    expect(audit.recordMany).toHaveBeenCalledWith([expect.objectContaining({ entityId: 's-1' })], tx);
+    expect(audit.recordMany).toHaveBeenCalledWith([expect.objectContaining({ entityId: 's-1', actorId: 'u-1' })], tx);
     expect(tx.userDevice.delete).toHaveBeenCalledWith({ where: { id: 'd-1' } });
+    // Filed under the member account for the Admin's device activity; the member removed it, so no notification.
+    expect(audit.record).toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'DEVICE_REMOVED', entityType: 'User', entityId: 'u-1', actorId: 'u-1' }),
+      tx,
+    );
+    expect(notifications.notify).not.toHaveBeenCalled();
+  });
+
+  it('removes a device for the member when an Admin does it, and tells the member', async () => {
+    tx.userDevice.findFirst.mockResolvedValue({ id: 'd-1', deviceKey: 'key-b', name: 'Pixel 8' });
+    tx.streamingSession.findMany.mockResolvedValue([live]);
+
+    await service.remove('u-1', 'd-1', 'admin-1');
+
+    expect(audit.recordMany).toHaveBeenCalledWith([expect.objectContaining({ actorId: 'admin-1' })], tx);
+    expect(audit.record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'DEVICE_REMOVED',
+        entityId: 'u-1',
+        actorId: 'admin-1',
+        payload: { deviceId: 'd-1' },
+      }),
+      tx,
+    );
+    expect(notifications.notify).toHaveBeenCalledWith(
+      ['u-1'],
+      expect.objectContaining({
+        type: 'DEVICE_REMOVED_BY_ADMIN',
+        link: '/devices',
+        body: expect.stringContaining('Pixel 8'),
+      }),
+      tx,
+    );
+    expect(realtime.publishDeviceSignedOut).toHaveBeenCalledWith('u-1', 'key-b', true);
   });
 
   it("refuses another member's device and a stream that is not the caller's live one", async () => {
@@ -138,6 +175,29 @@ describe('DeviceService (MF-4)', () => {
       where: { id: 's-1', userId: 'u-1', status: StreamingSessionStatus.ACTIVE },
     });
     expect(tx.streamingSession.updateMany).toHaveBeenCalled();
+    expect(notifications.notify).not.toHaveBeenCalled();
+  });
+
+  it("ends a member's live stream for an Admin, who is the audit actor, and tells the member", async () => {
+    tx.streamingSession.findFirst.mockResolvedValue(live);
+
+    await service.endSession('u-1', 's-1', 'admin-1');
+
+    expect(audit.recordMany).toHaveBeenCalledWith(
+      [
+        expect.objectContaining({
+          entityId: 's-1',
+          actorId: 'admin-1',
+          payload: expect.objectContaining({ userId: 'u-1' }),
+        }),
+      ],
+      tx,
+    );
+    expect(notifications.notify).toHaveBeenCalledWith(
+      ['u-1'],
+      expect.objectContaining({ type: 'STREAM_ENDED_BY_ADMIN', payload: { sessionId: 's-1' } }),
+      tx,
+    );
   });
 
   it('refuses to register again a phone whose sessions were signed out by a removal', async () => {
