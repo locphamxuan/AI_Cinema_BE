@@ -74,7 +74,7 @@ describe('DeviceService (MF-4)', () => {
     const view = await service.overview('u-1', 'k-1');
 
     expect(access.freePlanOf).not.toHaveBeenCalled();
-    expect(view.limits).toEqual({ maxRegisteredDevices: 4, maxConcurrentStreams: 2 });
+    expect(view.limits).toEqual({ maxRegisteredDevices: 4, maxConcurrentStreams: 2, maxNewDevicesPer30Days: null });
     expect(view.devices.map((d) => [d.id, d.current])).toEqual([
       ['d-1', true],
       ['d-2', false],
@@ -98,7 +98,11 @@ describe('DeviceService (MF-4)', () => {
     tx.userDevice.findMany.mockResolvedValue([]);
     tx.streamingSession.findMany.mockResolvedValue([]);
 
-    expect((await service.overview('u-1')).limits).toEqual({ maxRegisteredDevices: 2, maxConcurrentStreams: 1 });
+    expect((await service.overview('u-1')).limits).toEqual({
+      maxRegisteredDevices: 2,
+      maxConcurrentStreams: 1,
+      maxNewDevicesPer30Days: null,
+    });
   });
 
   it('removes a device after ending what it plays as KICKED', async () => {

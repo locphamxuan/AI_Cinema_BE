@@ -40,8 +40,6 @@ process.env.RATE_LIMIT_MAX = '10000';
 process.env.RATE_LIMIT_AUTH_MAX = '10000';
 process.env.RATE_LIMIT_PLAYBACK_SESSION_MAX = '10000';
 process.env.RATE_LIMIT_PLAYBACK_HEARTBEAT_MAX = '10000';
-// Every sign-in is a new device and the suites sign the same seeded members in many times.
-process.env.DEVICE_CHANGE_ALLOWANCE = '10000';
 // Schedulers are driven by the tests, never by timers.
 process.env.PUBLICATION_SWEEP_MS = '0';
 process.env.OVERDUE_SWEEP_MS = '0';

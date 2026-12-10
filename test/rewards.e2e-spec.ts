@@ -190,6 +190,15 @@ describe('Daily check-in and the reward wheel (e2e)', () => {
       { features: { maxRegisteredDevices: 1, maxConcurrentStreams: 2 } },
       400,
     );
+    // Nor lets an account add fewer new devices in 30 days than it registers (BR-34, 10/12/2026).
+    await admin.patch(
+      `/admin/membership-plans/${plan.id}`,
+      { features: { maxRegisteredDevices: 4, maxNewDevicesPer30Days: 3 } },
+      400,
+    );
+    await admin.patch(`/admin/membership-plans/${plan.id}`, {
+      features: { maxRegisteredDevices: 2, maxConcurrentStreams: 1, maxNewDevicesPer30Days: 4 },
+    });
     await admin.patch(`/admin/membership-plans/${plan.id}`, { isActive: false });
   });
 

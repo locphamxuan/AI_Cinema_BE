@@ -72,14 +72,22 @@ export function maxRegisteredDevicesOf(features: unknown): number | null {
   return positiveInteger((features as { maxRegisteredDevices?: unknown }).maxRegisteredDevices);
 }
 
+/** Reads `maxNewDevicesPer30Days` (BR-34, 10/12/2026) the same way: null when the plan sets no such limit. */
+export function maxNewDevicesPer30DaysOf(features: unknown): number | null {
+  if (!features || typeof features !== 'object') return null;
+  return positiveInteger((features as { maxNewDevicesPer30Days?: unknown }).maxNewDevicesPer30Days);
+}
+
 /**
- * The two limits of the plan a member is on. A plan saved before the split (only `maxDevices`) or without a device
- * limit registers as many devices as it may stream on, so the number always comes from the plan itself.
+ * The limits of the plan a member is on. A plan saved before the split (only `maxDevices`) or without a device
+ * limit registers as many devices as it may stream on, so the number always comes from the plan itself. The new-device
+ * limit is the Admin's choice alone: a plan without it lets an account add devices without a 30-day cap.
  */
 export function deviceLimitsOf(memberPlan: RunningPlanSnapshot | null) {
   const streams = maxConcurrentStreamsOf(memberPlan?.features);
   return {
     maxRegisteredDevices: maxRegisteredDevicesOf(memberPlan?.features) ?? streams ?? DEFAULT_MAX_REGISTERED_DEVICES,
     maxConcurrentStreams: streams ?? DEFAULT_MAX_CONCURRENT_STREAMS,
+    maxNewDevicesPer30Days: maxNewDevicesPer30DaysOf(memberPlan?.features),
   };
 }

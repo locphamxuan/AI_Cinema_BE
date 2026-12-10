@@ -8,13 +8,14 @@ import type { WatchProgressService } from '../watch-progress/watch-progress.serv
 import { DeviceEligibilityService } from './device-eligibility.service';
 
 const KEY = '0f9c8e2a-2f1b-4a53-9d4f-6f0b6a1d2c33';
-const DEVICE_CHANGE_ALLOWANCE = 2;
-const ANDROID_ONLY = {
-  playback: { allowedDevicePlatforms: ['ANDROID'], deviceChangeAllowance: DEVICE_CHANGE_ALLOWANCE },
-} as AppConfig;
-const PLAN = { code: 'MONTHLY', features: { maxRegisteredDevices: 2 } } as unknown as RunningPlanSnapshot;
+const ANDROID_ONLY = { playback: { allowedDevicePlatforms: ['ANDROID'] } } as AppConfig;
+/** The Admin lets this plan register 2 devices and add 4 new ones in 30 days. */
+const PLAN = {
+  code: 'MONTHLY',
+  features: { maxRegisteredDevices: 2, maxNewDevicesPer30Days: 4 },
+} as unknown as RunningPlanSnapshot;
 
-/** BR-34 (10/12/2026): device events feed the Admin's sharing signals, and phone swapping has a 30-day cap. */
+/** BR-34 (10/12/2026): device events feed the Admin's sharing signals; the plan may cap new devices per 30 days. */
 describe('DeviceEligibilityService device activity', () => {
   const tx = {
     $executeRaw: jest.fn(),
@@ -57,21 +58,21 @@ describe('DeviceEligibilityService device activity', () => {
     );
   });
 
-  it('lets a member replace a phone while the 30-day count is under the plan limit plus the allowance', async () => {
-    tx.auditLog.groupBy.mockResolvedValue(added(2 + DEVICE_CHANGE_ALLOWANCE - 1));
+  it("lets a member replace a phone while the 30-day count is under the plan's new-device limit", async () => {
+    tx.auditLog.groupBy.mockResolvedValue(added(3));
 
     await expect(service.register('u-1', { key: KEY, platform: 'ANDROID' }, PLAN)).resolves.toBe('dev-new');
   });
 
-  it('refuses one more new phone once the account added the plan limit plus the allowance in 30 days', async () => {
-    tx.auditLog.groupBy.mockResolvedValue(added(2 + DEVICE_CHANGE_ALLOWANCE));
+  it("refuses one more new phone once the account added the plan's new-device limit in 30 days", async () => {
+    tx.auditLog.groupBy.mockResolvedValue(added(4));
 
     const refusal = service.register('u-1', { key: KEY, platform: 'ANDROID' }, PLAN);
 
     await expect(refusal).rejects.toBeInstanceOf(ForbiddenException);
     await expect(refusal).rejects.toMatchObject({
       response: {
-        details: { reason: 'DEVICE_CHANGE_LIMIT_REACHED', maxNewDevices: 4, newDevices: 4, windowDays: 30 },
+        details: { reason: 'DEVICE_CHANGE_LIMIT_REACHED', maxNewDevicesPer30Days: 4, newDevices: 4, windowDays: 30 },
       },
     });
     expect(tx.userDevice.create).not.toHaveBeenCalled();
@@ -80,6 +81,13 @@ describe('DeviceEligibilityService device activity', () => {
     expect(audit.record).toHaveBeenCalledWith(
       expect.objectContaining({ action: 'DEVICE_LIMIT_REFUSED', payload: { reason: 'DEVICE_CHANGE_LIMIT_REACHED' } }),
     );
+  });
+
+  it('sets no 30-day cap when the plan does not set one', async () => {
+    const uncapped = { code: 'FREE', features: { maxRegisteredDevices: 2 } } as unknown as RunningPlanSnapshot;
+
+    await expect(service.register('u-1', { key: KEY, platform: 'ANDROID' }, uncapped)).resolves.toBe('dev-new');
+    expect(tx.auditLog.groupBy).not.toHaveBeenCalled();
   });
 
   it('records a refusal at the registered-device limit without reading the 30-day count', async () => {

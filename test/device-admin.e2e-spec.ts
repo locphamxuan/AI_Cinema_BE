@@ -2,11 +2,11 @@ import { INestApplication } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import type { App } from 'supertest/types';
 import { type Actor, bootApp, signIn } from './support/api';
-import { registerMember } from './support/members';
+import { registerMember, subscribeTo } from './support/members';
 
 interface MemberDevices {
   member: { id: string; email: string };
-  limits: { maxRegisteredDevices: number; maxConcurrentStreams: number };
+  limits: { maxRegisteredDevices: number; maxConcurrentStreams: number; maxNewDevicesPer30Days: number | null };
   devices: { id: string; name: string }[];
   activeSessions: unknown[];
   activity: { newDevices: number; removedDevices: number; limitRefusals: number; signals: string[] };
@@ -83,6 +83,44 @@ describe('Member devices in the back office (e2e)', () => {
     expect(overview.flaggedAccounts).toContainEqual(
       expect.objectContaining({ member: expect.objectContaining({ id: member.id }), limitRefusals: 3 }),
     );
+  });
+
+  it('caps the new phones a member adds in 30 days at the limit the Admin set on the plan', async () => {
+    const plan = await admin.post(
+      '/admin/membership-plans',
+      {
+        code: `e2e_new_devices_${Date.now()}`,
+        name: 'Gói giới hạn máy mới e2e',
+        period: 'MONTHLY',
+        durationDays: 30,
+        features: { maxRegisteredDevices: 1, maxConcurrentStreams: 1, maxNewDevicesPer30Days: 2 },
+      },
+      201,
+    );
+    // Kept off sale, so other suites never list or buy it.
+    await admin.patch(`/admin/membership-plans/${plan.id}`, { isActive: false });
+    const swapper = await registerMember(app);
+    await subscribeTo(app, swapper.id, plan.id);
+    await registerDevice(swapper);
+    const { member: account, limits } = await devicesOf(admin, swapper.id);
+    expect(limits.maxNewDevicesPer30Days).toBe(2);
+
+    // Remove the phone and add another one: the second new phone of the window still gets in.
+    const removeOwnDevice = async (phone: Actor) => {
+      const { devices } = await phone.get<{ devices: { id: string }[] }>('/devices');
+      await phone.call('delete', `/devices/${devices[0].id}`, undefined, 204);
+    };
+    await removeOwnDevice(swapper);
+    const second = await signIn(app, account.email, 'Member@123');
+    await registerDevice(second);
+    await removeOwnDevice(second);
+
+    // A third new phone in 30 days is refused, although the account holds no device now.
+    const third = await signIn(app, account.email, 'Member@123');
+    const refused = await registerDevice(third, 403);
+    expect(refused).toMatchObject({
+      error: { details: { reason: 'DEVICE_CHANGE_LIMIT_REACHED', maxNewDevicesPer30Days: 2, newDevices: 2 } },
+    });
   });
 
   it('lets the Admin remove a member’s device, which the member is told about', async () => {

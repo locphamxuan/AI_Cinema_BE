@@ -76,7 +76,7 @@ export class DeviceEligibilityService extends DeviceEligibilityPort {
         });
         return { deviceId: known.id };
       }
-      const refusal = await this.roomForNewDevice(tx, userId, deviceLimitsOf(memberPlan).maxRegisteredDevices);
+      const refusal = await this.roomForNewDevice(tx, userId, deviceLimitsOf(memberPlan));
       if (refusal) return refusal;
       const created = await tx.userDevice.create({
         data: { userId, deviceKey: device.key, name: name ?? UNNAMED_DEVICE, platform },
@@ -94,10 +94,14 @@ export class DeviceEligibilityService extends DeviceEligibilityPort {
 
   /**
    * Why a new device may not join, or null when it may: the plan's `maxRegisteredDevices` is already used, or the
-   * account already added that many devices plus `deviceChangeAllowance` in the last 30 days. A member replacing a
-   * phone gets in; removing a phone and adding another to share one account without end does not (BR-34).
+   * account already added the plan's `maxNewDevicesPer30Days` in the last 30 days, so removing a phone and adding
+   * another cannot share one account without end (BR-34). A plan without that limit has no 30-day cap.
    */
-  private async roomForNewDevice(tx: PrismaTx, userId: string, maxRegisteredDevices: number): Promise<Refusal | null> {
+  private async roomForNewDevice(
+    tx: PrismaTx,
+    userId: string,
+    { maxRegisteredDevices, maxNewDevicesPer30Days }: ReturnType<typeof deviceLimitsOf>,
+  ): Promise<Refusal | null> {
     // A computer or iPhone registered before BR-83 can never play again, so it does not hold a slot.
     const registeredDevices = await tx.userDevice.count({
       where: {
@@ -113,14 +117,14 @@ export class DeviceEligibilityService extends DeviceEligibilityPort {
         details: { reason: 'DEVICE_LIMIT_REACHED', maxRegisteredDevices, registeredDevices },
       };
     }
+    if (maxNewDevicesPer30Days === null) return null;
     const { newDevices } = await deviceActivityOf(tx, userId);
-    const maxNewDevices = maxRegisteredDevices + this.config.playback.deviceChangeAllowance;
-    if (newDevices >= maxNewDevices) {
+    if (newDevices >= maxNewDevicesPer30Days) {
       return {
         message: 'Too many new devices on this account in the last 30 days',
         details: {
           reason: 'DEVICE_CHANGE_LIMIT_REACHED',
-          maxNewDevices,
+          maxNewDevicesPer30Days,
           newDevices,
           windowDays: DEVICE_ACTIVITY_WINDOW_DAYS,
         },
