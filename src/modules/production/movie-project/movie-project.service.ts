@@ -1,8 +1,9 @@
-import { ForbiddenException, Injectable } from '@nestjs/common';
+import { ForbiddenException, Injectable, Logger } from '@nestjs/common';
 import { ProductionCostEntryType, ProjectStatus, Prisma } from '@prisma/client';
 import { paginate, type PaginateQuery } from '@nestarc/pagination';
 import type { AuthenticatedUser } from 'src/common/auth/authenticated-user';
 import { PrismaService, type PrismaTx } from 'src/infrastructure/prisma/prisma.service';
+import { JobQueue } from 'src/infrastructure/queue/job-queue.service';
 import { AuditLogService } from 'src/modules/platform/audit-log/audit-log.service';
 import { CONTENT_EVENT } from 'src/modules/platform/audit-log/content-events';
 import { ProductionCostService } from 'src/modules/production/production-cost/production-cost.service';
@@ -17,6 +18,7 @@ import {
 import { revisionSummary } from './revision-summary';
 import { resolveGenreIds } from './genre-resolver';
 import { assertDeliveredBeforeRelease, deadlineDay, seasonRelease } from './episode-schedule';
+import { enqueueMovieEmbedding } from 'src/modules/recommendation/ai/movie-embedding.service';
 import { StudioService } from 'src/modules/production/studio/studio.service';
 import { ProjectLifecycleService } from './project-lifecycle.service';
 import { assertFormatChange } from './project-format';
@@ -73,6 +75,8 @@ function splitUpdate(fields: Omit<UpdateMovieProjectRequestDto, 'genreIds'>) {
 
 @Injectable()
 export class MovieProjectService {
+  private readonly logger = new Logger(MovieProjectService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly access: ProjectAccessService,
@@ -80,6 +84,7 @@ export class MovieProjectService {
     private readonly studios: StudioService,
     private readonly lifecycle: ProjectLifecycleService,
     private readonly auditLog: AuditLogService,
+    private readonly queue: JobQueue,
   ) {}
 
   /**
@@ -253,6 +258,15 @@ export class MovieProjectService {
         tx,
       );
     });
+    // The project id is the movie id (1:1). Only embedding-text fields matter here; the index
+    // job dedupes by content hash, and its sweep is the safety net when the queue is down.
+    const touchesEmbeddingText =
+      genreIds !== undefined ||
+      'projectType' in changes.project ||
+      'title' in changes.movie ||
+      'synopsis' in changes.movie ||
+      'releaseYear' in changes.movie;
+    if (touchesEmbeddingText) await enqueueMovieEmbedding(this.queue, projectId, this.logger);
     return this.detail(projectId, user);
   }
 

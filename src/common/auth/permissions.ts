@@ -48,6 +48,8 @@ export const PERMISSION = {
   SUPPORT_CASE_MANAGE: 'support:case.manage',
   SUPPORT_CASE_ASSIGN: 'support:case.assign',
   SUPPORT_KNOWLEDGE_MANAGE: 'support:knowledge.manage',
+  // AI Recommendation
+  RECOMMENDATION_MANAGE: 'recommendation:manage',
   // Administration
   MEMBER_OPS_READ: 'member:ops.read',
   USER_READ: 'user:read',
@@ -144,6 +146,10 @@ export const PERMISSION_CATALOG: Record<PermissionKey, { area: string; descripti
   'support:case.manage': { area: 'support', description: 'Staff manage case: claim, reply, resolve, close' },
   'support:case.assign': { area: 'support', description: 'ADMIN gán case cho Nhân viên hỗ trợ' },
   'support:knowledge.manage': { area: 'support', description: 'Quản trị viên quản lý Knowledge Base' },
+  'recommendation:manage': {
+    area: 'recommendation',
+    description: 'Quản trị AI recommendation: reindex embedding phim, xem trạng thái index',
+  },
   'member:ops.read': { area: 'administration', description: 'Read member accounts (read-only, BR-20)' },
   'user:read': { area: 'administration', description: 'Read every account, staff included' },
   'user:manage': { area: 'administration', description: 'Create staff accounts, change roles, lock accounts' },
@@ -226,5 +232,6 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<UserRole, PermissionKey[]> = {
     PERMISSION.FINANCE_REPORT_READ,
     PERMISSION.SUPPORT_CASE_READ,
     PERMISSION.SUPPORT_KNOWLEDGE_MANAGE,
+    PERMISSION.RECOMMENDATION_MANAGE,
   ],
 };

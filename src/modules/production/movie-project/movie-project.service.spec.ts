@@ -2,6 +2,8 @@ import { ConflictException, ForbiddenException } from '@nestjs/common';
 import { paginate, type PaginateQuery } from '@nestarc/pagination';
 import { ProjectStatus, UserRole } from '@prisma/client';
 import type { PrismaService } from 'src/infrastructure/prisma/prisma.service';
+import type { JobQueue } from 'src/infrastructure/queue/job-queue.service';
+import { MOVIE_EMBEDDING_JOB } from 'src/modules/recommendation/ai/movie-embedding.service';
 import type { AuditLogService } from 'src/modules/platform/audit-log/audit-log.service';
 import { CONTENT_EVENT } from 'src/modules/platform/audit-log/content-events';
 import type { ProductionCostService } from 'src/modules/production/production-cost/production-cost.service';
@@ -45,6 +47,7 @@ describe('MovieProjectService', () => {
     assignCreator: jest.fn(),
   };
   const auditLog = { record: jest.fn(), findForProject: jest.fn() };
+  const queue = { add: jest.fn().mockResolvedValue(undefined) };
   const service = new MovieProjectService(
     prisma as unknown as PrismaService,
     access as unknown as ProjectAccessService,
@@ -52,6 +55,7 @@ describe('MovieProjectService', () => {
     studios as unknown as StudioService,
     lifecycle as unknown as ProjectLifecycleService,
     auditLog as unknown as AuditLogService,
+    queue as unknown as JobQueue,
   );
 
   const detailRow = {
@@ -249,6 +253,7 @@ describe('MovieProjectService', () => {
         }),
         db,
       );
+      expect(queue.add).toHaveBeenCalledWith(MOVIE_EMBEDDING_JOB, { movieId: 'p1' }, 'movie-p1');
     });
 
     it('replaces the genres when new ones are sent', async () => {
