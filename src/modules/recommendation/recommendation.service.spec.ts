@@ -1,5 +1,5 @@
 import type { AppConfig } from 'src/config/app-config';
-import { RecommendationAiOrchestrator } from './ai/recommendation-ai.orchestrator';
+import { RecommendationAiOrchestrator, type AiRankedMovie } from './ai/recommendation-ai.orchestrator';
 import { RecommendationService } from './recommendation.service';
 import { RecommendationResponseDto } from './dto/recommendation.response.dto';
 
@@ -20,6 +20,7 @@ describe('RecommendationService', () => {
     getGenrePreferences: jest.fn(),
   };
   const orchestrator = {
+    isEnabledFor: jest.fn().mockReturnValue(false),
     cacheSegment: jest.fn().mockReturnValue('classic'),
     rankForYou: jest.fn().mockResolvedValue(null),
     rankSimilar: jest.fn().mockResolvedValue(null),
@@ -39,11 +40,20 @@ describe('RecommendationService', () => {
     support: { aiMode: 'live', aiEmbeddingModel: 'embed-model', aiEmbeddingDimensions: 2 },
     recommendationAi: { mode: 'embeddings', rolloutPercent: 100, recallTopK: 120, mmrLambda: 1, similarMinScore: 0.65 },
   } as unknown as AppConfig;
-  const newAiService = (stubs: { getTasteVector: jest.Mock; recallForTaste: jest.Mock; vectorsOf: jest.Mock }) => {
+  const newAiService = (
+    stubs: { getTasteVector: jest.Mock; recallForTaste: jest.Mock; vectorsOf: jest.Mock },
+    opts: { mode?: string; rerankRanked?: jest.Mock } = {},
+  ) => {
+    const config = {
+      ...aiConfig,
+      recommendationAi: { ...aiConfig.recommendationAi, mode: opts.mode ?? 'embeddings' },
+    } as unknown as AppConfig;
+    const reranker = { rerankRanked: opts.rerankRanked ?? jest.fn((scored: AiRankedMovie[]) => scored) };
     const ai = new RecommendationAiOrchestrator(
-      aiConfig,
+      config,
       { getTasteVector: stubs.getTasteVector } as never,
       { recallForTaste: stubs.recallForTaste, vectorsOf: stubs.vectorsOf } as never,
+      reranker as never,
     );
     return new RecommendationService(prisma as never, viewingHistory as never, userPreferences as never, ai);
   };
@@ -333,6 +343,28 @@ describe('RecommendationService', () => {
       expect(res[0]).toMatchObject({ aiMode: 'semantic', aiFallback: false });
       expect(res[1].aiFallback).toBe(true);
       expect(res[1].aiMode).toBeUndefined();
+    });
+
+    it('forYou surfaces the reranked order, reason and AI fields in full mode', async () => {
+      prisma.user.findUnique.mockResolvedValue({ dateOfBirth: new Date('1990-01-01') });
+      prisma.movie.findMany.mockResolvedValue([
+        movie({ id: 'm1' }),
+        movie({ id: 'm2', genres: [{ genre: { name: 'Comedy' } }] }),
+      ]);
+      const s = stubs();
+      s.recallForTaste.mockResolvedValue(new Map([['m2', 0.9]]));
+      const rerankRanked = jest.fn((scored: AiRankedMovie[]) =>
+        scored.map((item, index) =>
+          index === 0
+            ? { ...item, reason: 'Lý do AI', aiMode: 'rerank' as const, aiRank: 1, aiModel: 'gemini-test' }
+            : item,
+        ),
+      );
+
+      const res = await newAiService(s, { mode: 'full', rerankRanked }).forYou('u1');
+
+      expect(res[0].movieId).toBe('m2');
+      expect(res[0]).toMatchObject({ reason: 'Lý do AI', aiMode: 'rerank', aiRank: 1, aiModel: 'gemini-test' });
     });
 
     it('forYou falls back to flagged classic scores when there is no taste vector', async () => {

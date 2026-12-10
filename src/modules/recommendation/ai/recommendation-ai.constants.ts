@@ -21,3 +21,7 @@ export const MMR_POOL_SIZE = 20;
 /** Soft cap: at most this many of the top 10 share the same primary genre. */
 export const MMR_MAX_PER_PRIMARY_GENRE = 2;
 export const MMR_TOP_N = 10;
+
+/** How long a response may wait for the LLM re-rank before serving the hybrid order;
+ * the re-rank keeps running in the background and warms the cache (plan §5.6). */
+export const RERANK_SOFT_BUDGET_MS = 1500;

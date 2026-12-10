@@ -92,11 +92,14 @@ export class RecommendationService {
       preferences: preferenceMap,
       popularity,
       allowLlm: options?.allowLlm,
+      cacheKey: stamp,
     });
     const rows = aiRanked
       ? aiRanked.map((s) =>
-          RecommendationResponseDto.from(s.movie, s.score, 'hybrid', reasonFor(s.movie, taste), {
-            aiMode: s.aiFallback ? undefined : 'semantic',
+          RecommendationResponseDto.from(s.movie, s.score, 'hybrid', s.reason ?? reasonFor(s.movie, taste), {
+            aiMode: s.aiMode ?? (s.aiFallback ? undefined : 'semantic'),
+            aiRank: s.aiRank,
+            aiModel: s.aiModel,
             aiFallback: s.aiFallback,
           }),
         )
@@ -151,7 +154,9 @@ export class RecommendationService {
     if (aiRanked) {
       return aiRanked.slice(offset, offset + limit).map((s) =>
         RecommendationResponseDto.from(s.movie, s.score, 'similar', s.reason ?? null, {
-          aiMode: s.aiFallback ? undefined : 'semantic',
+          aiMode: s.aiMode ?? (s.aiFallback ? undefined : 'semantic'),
+          aiRank: s.aiRank,
+          aiModel: s.aiModel,
           aiFallback: s.aiFallback,
         }),
       );
@@ -188,11 +193,16 @@ export class RecommendationService {
     const offset = (page - 1) * limit;
     const candidates = movies.filter((m) => m.id !== movieId && !taste.seen.has(m.id) && this.allowed(m, adult));
 
-    const aiRanked = await this.aiOrchestrator.rankAfter({ userId, target, candidates, taste, popularity });
+    const cacheKey = this.aiOrchestrator.isEnabledFor(userId)
+      ? `${adult ? 'adult' : 'minor'}:${await this.tasteStamp(userId)}:after:${movieId}`
+      : undefined;
+    const aiRanked = await this.aiOrchestrator.rankAfter({ userId, target, candidates, taste, popularity, cacheKey });
     if (aiRanked) {
       return aiRanked.slice(offset, offset + limit).map((s) =>
         RecommendationResponseDto.from(s.movie, s.score, 'after', s.reason ?? null, {
-          aiMode: s.aiFallback ? undefined : 'semantic',
+          aiMode: s.aiMode ?? (s.aiFallback ? undefined : 'semantic'),
+          aiRank: s.aiRank,
+          aiModel: s.aiModel,
           aiFallback: s.aiFallback,
         }),
       );

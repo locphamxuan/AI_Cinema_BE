@@ -4,6 +4,7 @@ import { APP_CONFIG, type AppConfig } from 'src/config/app-config';
 import type { CandidateMovie } from '../recommendation-catalog';
 import { genreAffinity, genreOverlap, reasonFor, type Taste, type TasteMovie } from '../recommendation-taste';
 import { recommendationScore } from '../recommendation.scoring';
+import { AiRerankerService } from './ai-reranker.service';
 import {
   AFTER_AI_WEIGHTS,
   AFTER_SEMANTIC_BLEND,
@@ -27,6 +28,9 @@ export interface AiRankedMovie {
   semanticScore?: number;
   aiFallback: boolean;
   reason?: string | null;
+  aiMode?: 'semantic' | 'rerank';
+  aiRank?: number;
+  aiModel?: string;
 }
 
 interface RankForYouInput {
@@ -37,6 +41,7 @@ interface RankForYouInput {
   preferences: Map<string, number>;
   popularity: Map<string, number>;
   allowLlm?: boolean;
+  cacheKey?: string;
 }
 
 interface RankSimilarInput {
@@ -54,6 +59,7 @@ interface RankAfterInput {
   candidates: CandidateMovie[];
   taste: Taste;
   popularity: Map<string, number>;
+  cacheKey?: string;
 }
 
 /** Stable 0..99 bucket of a member id, for the percentage rollout. */
@@ -70,17 +76,18 @@ const byScoreDesc = (a: AiRankedMovie, b: AiRankedMovie) => b.score - a.score;
  * cosine scoring for `similar`, and the target/user vector blend for `after`. It only ever
  * re-ranks the classic candidate catalog — age gate, seen-exclusion and access rules stay
  * with the caller. `null` means "not enabled for this member", and every AI failure degrades
- * to the classic scores instead of failing the request. LLM re-ranking joins in Phase 5
- * behind `allowLlm`.
+ * to the classic scores instead of failing the request. In `full` mode the top pool then goes
+ * through the LLM re-ranker (Phase 5) behind cache, single-flight and the soft budget;
+ * `allowLlm=false` callers (the support tool) always keep the hybrid order.
  */
 @Injectable()
 export class RecommendationAiOrchestrator {
   private readonly logger = new Logger(RecommendationAiOrchestrator.name);
-
   constructor(
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly tasteProfiles: TasteProfileService,
     private readonly recall: SemanticRecallService,
+    private readonly reranker: AiRerankerService,
   ) {}
 
   /** Mode off, the global AI kill switch, or the member outside the rollout all mean classic. */
@@ -116,13 +123,21 @@ export class RecommendationAiOrchestrator {
               popularity,
               ...(semanticScore != null ? { semanticScore } : {}),
             }),
-            ...(semanticScore != null ? { semanticScore } : {}),
+            ...(semanticScore != null ? { semanticScore, aiMode: 'semantic' as const } : {}),
             aiFallback: semanticScore == null,
           } satisfies AiRankedMovie;
         })
         .sort(byScoreDesc);
 
-      return this.diversify(scored);
+      const diversified = await this.diversify(scored);
+      return this.reranker.rerankRanked(diversified, {
+        surface: 'for-you',
+        userId: input.userId,
+        cacheKey: input.cacheKey,
+        allowLlm: input.allowLlm,
+        taste: input.taste,
+        preferences: input.preferences,
+      });
     } catch (error) {
       this.logger.warn(`AI for-you ranking fell back to classic: ${(error as Error).message}`);
       return this.classicForYou(input);
@@ -170,6 +185,7 @@ export class RecommendationAiOrchestrator {
           score,
           semanticScore,
           aiFallback: false,
+          aiMode: 'semantic',
           reason: shared.length ? `Cùng thể loại ${shared[0]}` : `Cùng vibe với "${input.targetTitle}"`,
         });
       }
@@ -214,14 +230,20 @@ export class RecommendationAiOrchestrator {
             AFTER_AI_WEIGHTS.semantic * semantic +
             AFTER_AI_WEIGHTS.taste * genreAffinity(movie, input.taste) +
             AFTER_AI_WEIGHTS.popularity * popularity,
-          ...(aiFallback ? {} : { semanticScore: semantic }),
+          ...(aiFallback ? {} : { semanticScore: semantic, aiMode: 'semantic' as const }),
           aiFallback,
           reason: shared.length
             ? `Vì bạn vừa xem "${input.target.title}": cùng thể loại ${shared[0]}`
             : reasonFor(movie, input.taste),
         } satisfies AiRankedMovie;
       });
-      return ranked.sort(byScoreDesc);
+      const sorted = ranked.sort(byScoreDesc);
+      return this.reranker.rerankRanked(sorted, {
+        surface: 'after',
+        userId: input.userId,
+        cacheKey: input.cacheKey,
+        taste: input.taste,
+      });
     } catch (error) {
       this.logger.warn(`AI after ranking fell back to classic: ${(error as Error).message}`);
       return null;

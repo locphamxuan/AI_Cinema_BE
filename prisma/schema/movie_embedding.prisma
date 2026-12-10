@@ -22,6 +22,9 @@ model MovieEmbedding {
 
   movie Movie @relation(fields: [movieId], references: [id], onDelete: Cascade)
 
+  // The HNSW cosine index (`movie_embeddings_embedding_idx`) is created by migration SQL only:
+  // Prisma cannot declare it for an Unsupported column, so `migrate dev` diffs may propose
+  // dropping it as drift — review generated migrations and keep the index.
   @@index([status])
   @@index([embeddingModel])
   @@map("movie_embeddings")

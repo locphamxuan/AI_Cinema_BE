@@ -32,6 +32,9 @@ function buildOrchestrator(
     recallForTaste: jest.fn().mockResolvedValue(new Map<string, number>()),
     vectorsOf: jest.fn().mockResolvedValue(new Map<string, number[]>()),
   };
+  const reranker = {
+    rerankRanked: jest.fn((scored: unknown[]) => scored),
+  };
   const config = {
     support: { aiMode: overrides.aiMode ?? 'live' },
     recommendationAi: {
@@ -46,8 +49,9 @@ function buildOrchestrator(
     config,
     tasteProfiles as unknown as TasteProfileService,
     recall as unknown as SemanticRecallService,
+    reranker as never,
   );
-  return { tasteProfiles, recall, orchestrator };
+  return { tasteProfiles, recall, reranker, orchestrator };
 }
 
 describe('gating', () => {
@@ -115,6 +119,24 @@ describe('rankForYou', () => {
   it('returns null when disabled so the caller runs the untouched classic path', async () => {
     const { orchestrator } = buildOrchestrator({ mode: 'off' });
     await expect(orchestrator.rankForYou(input())).resolves.toBeNull();
+  });
+
+  it('delegates to the LLM re-ranker in full mode (Phase 5)', async () => {
+    const { tasteProfiles, recall, reranker, orchestrator } = buildOrchestrator({ mode: 'full' });
+    tasteProfiles.getTasteVector.mockResolvedValue([1, 0]);
+    recall.recallForTaste.mockResolvedValue(new Map([['m2', 0.9]]));
+    reranker.rerankRanked.mockImplementation((scored: { movie: { id: string } }[]) =>
+      [...scored].reverse().map((item, index) => ({ ...item, aiMode: 'rerank' as const, aiRank: index + 1 })),
+    );
+
+    const ranked = await orchestrator.rankForYou(input());
+
+    expect(reranker.rerankRanked).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ surface: 'for-you', userId: 'u1' }),
+    );
+    expect(ranked![0].movie.id).toBe('m1');
+    expect(ranked![0].aiMode).toBe('rerank');
   });
 
   it('diversifies the top pool with MMR', async () => {
