@@ -16,7 +16,7 @@ describe('DeviceEligibilityService.check (hardening #13, P4-5)', () => {
     streamingSession: { count: jest.fn() },
   };
   const settings = { get: jest.fn() };
-  const audit = { recordMany: jest.fn() };
+  const audit = { record: jest.fn(), recordMany: jest.fn() };
   const progress = { saveStopPoint: jest.fn() };
   const service = new DeviceEligibilityService(
     prisma as unknown as PrismaService,
@@ -180,12 +180,14 @@ describe('DeviceEligibilityService.register (MF-4 §4.4.1)', () => {
   const tx = {
     $executeRaw: jest.fn(),
     userDevice: { findUnique: jest.fn(), update: jest.fn(), count: jest.fn(), create: jest.fn() },
+    auditLog: { groupBy: jest.fn() },
   };
+  const audit = { record: jest.fn() };
   const prisma = { $transaction: jest.fn((work: (db: typeof tx) => Promise<unknown>) => work(tx)) };
   const service = new DeviceEligibilityService(
     prisma as unknown as PrismaService,
     {} as PlatformSettingService,
-    {} as AuditLogService,
+    audit as unknown as AuditLogService,
     {} as WatchProgressService,
     ANDROID_ONLY,
   );
@@ -195,7 +197,8 @@ describe('DeviceEligibilityService.register (MF-4 §4.4.1)', () => {
     jest.clearAllMocks();
     tx.userDevice.findUnique.mockResolvedValue(null);
     tx.userDevice.count.mockResolvedValue(0);
-    tx.userDevice.create.mockResolvedValue({ id: 'dev-new' });
+    tx.userDevice.create.mockResolvedValue({ id: 'dev-new', platform: 'ANDROID' });
+    tx.auditLog.groupBy.mockResolvedValue([]);
   });
 
   it.each([[undefined], [{ key: 'not-a-uuid' }]])(

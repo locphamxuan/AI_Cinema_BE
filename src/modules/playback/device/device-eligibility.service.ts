@@ -10,8 +10,21 @@ import { DeviceEligibilityPort, deviceLimitsOf, type DeviceIdentity } from '../p
 import { playingStreamsWhere } from '../playback-access/playing-streams';
 import { sessionEnded } from '../streaming-session/playback-events';
 import { WatchProgressService } from '../watch-progress/watch-progress.service';
+import {
+  DEVICE_ACTIVITY_WINDOW_DAYS,
+  type DeviceLimitReason,
+  deviceActivityOf,
+  deviceLimitRefused,
+  deviceRegistered,
+} from './device-activity';
 
 const UNNAMED_DEVICE = 'Thiết bị chưa đặt tên';
+
+/** Why a new device may not join: the body of the 403 the member's app reads. */
+interface Refusal {
+  message: string;
+  details: { reason: Exclude<DeviceLimitReason, 'CONCURRENT_LIMIT_REACHED'> } & Record<string, unknown>;
+}
 
 /**
  * MF-4 for a member opening a stream: registers the device against the plan's
@@ -53,7 +66,7 @@ export class DeviceEligibilityService extends DeviceEligibilityPort {
     }
     const name = device.name?.trim().slice(0, 120) || undefined;
     // Two first plays from new devices must not both slip under the limit.
-    return this.prisma.$transaction(async (tx) => {
+    const outcome = await this.prisma.$transaction(async (tx): Promise<{ deviceId: string } | Refusal> => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'devices:' + userId}))`;
       const known = await tx.userDevice.findUnique({ where: { userId_deviceKey: { userId, deviceKey: device.key } } });
       if (known) {
@@ -61,29 +74,59 @@ export class DeviceEligibilityService extends DeviceEligibilityPort {
           where: { id: known.id },
           data: { lastSeenAt: new Date(), platform, ...(name ? { name } : {}) },
         });
-        return known.id;
+        return { deviceId: known.id };
       }
-      const { maxRegisteredDevices } = deviceLimitsOf(memberPlan);
-      // A computer or iPhone registered before BR-83 can never play again, so it does not hold a slot.
-      const registeredDevices = await tx.userDevice.count({
-        where: {
-          userId,
-          OR: this.config.playback.allowedDevicePlatforms.map((allowed) => ({
-            platform: { equals: allowed, mode: 'insensitive' as const },
-          })),
-        },
-      });
-      if (registeredDevices >= maxRegisteredDevices) {
-        throw new ForbiddenException({
-          message: 'Too many registered devices for this plan',
-          details: { reason: 'DEVICE_LIMIT_REACHED', maxRegisteredDevices, registeredDevices },
-        });
-      }
+      const refusal = await this.roomForNewDevice(tx, userId, deviceLimitsOf(memberPlan).maxRegisteredDevices);
+      if (refusal) return refusal;
       const created = await tx.userDevice.create({
         data: { userId, deviceKey: device.key, name: name ?? UNNAMED_DEVICE, platform },
       });
-      return created.id;
+      await this.audit.record(deviceRegistered(userId, created), tx);
+      return { deviceId: created.id };
     });
+    if ('details' in outcome) {
+      // Written outside the refused transaction, so the Admin still sees the attempt (device sharing signal).
+      await this.audit.record(deviceLimitRefused(userId, outcome.details.reason));
+      throw new ForbiddenException(outcome);
+    }
+    return outcome.deviceId;
+  }
+
+  /**
+   * Why a new device may not join, or null when it may: the plan's `maxRegisteredDevices` is already used, or the
+   * account already added that many devices plus `deviceChangeAllowance` in the last 30 days. A member replacing a
+   * phone gets in; removing a phone and adding another to share one account without end does not (BR-34).
+   */
+  private async roomForNewDevice(tx: PrismaTx, userId: string, maxRegisteredDevices: number): Promise<Refusal | null> {
+    // A computer or iPhone registered before BR-83 can never play again, so it does not hold a slot.
+    const registeredDevices = await tx.userDevice.count({
+      where: {
+        userId,
+        OR: this.config.playback.allowedDevicePlatforms.map((allowed) => ({
+          platform: { equals: allowed, mode: 'insensitive' as const },
+        })),
+      },
+    });
+    if (registeredDevices >= maxRegisteredDevices) {
+      return {
+        message: 'Too many registered devices for this plan',
+        details: { reason: 'DEVICE_LIMIT_REACHED', maxRegisteredDevices, registeredDevices },
+      };
+    }
+    const { newDevices } = await deviceActivityOf(tx, userId);
+    const maxNewDevices = maxRegisteredDevices + this.config.playback.deviceChangeAllowance;
+    if (newDevices >= maxNewDevices) {
+      return {
+        message: 'Too many new devices on this account in the last 30 days',
+        details: {
+          reason: 'DEVICE_CHANGE_LIMIT_REACHED',
+          maxNewDevices,
+          newDevices,
+          windowDays: DEVICE_ACTIVITY_WINDOW_DAYS,
+        },
+      };
+    }
+    return null;
   }
 
   async check(
@@ -100,6 +143,8 @@ export class DeviceEligibilityService extends DeviceEligibilityPort {
     });
     const { maxConcurrentStreams } = deviceLimitsOf(memberPlan);
     if (liveSessions >= maxConcurrentStreams) {
+      // Outside the caller's transaction, which this refusal rolls back.
+      await this.audit.record(deviceLimitRefused(userId, 'CONCURRENT_LIMIT_REACHED'));
       throw new ForbiddenException({
         message: 'Too many concurrent streams for this plan',
         details: { reason: 'CONCURRENT_LIMIT_REACHED', maxConcurrentStreams, liveSessions },

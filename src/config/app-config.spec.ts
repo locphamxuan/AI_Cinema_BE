@@ -96,6 +96,11 @@ describe('loadConfig', () => {
     expect(loadConfig({ ...base, PLAYBACK_URL_TTL_SECONDS: '1800' }).playback.urlTtlSeconds).toBe(1800);
   });
 
+  it('lets an account add two devices beyond its plan limit in 30 days unless configured (BR-34)', () => {
+    expect(loadConfig(base).playback.deviceChangeAllowance).toBe(2);
+    expect(loadConfig({ ...base, DEVICE_CHANGE_ALLOWANCE: '0' }).playback.deviceChangeAllowance).toBe(0);
+  });
+
   it('retains finished playback sessions for a window, switchable off', () => {
     const config = loadConfig(base);
     expect(config.playback.sessionRetentionDays).toBe(90);

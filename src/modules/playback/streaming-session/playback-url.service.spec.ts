@@ -324,6 +324,7 @@ describe('PlaybackUrlService', () => {
         urlTtlSeconds: 3600,
         sessionRetentionDays: 90,
         allowedDevicePlatforms: ['ANDROID'],
+        deviceChangeAllowance: 2,
       },
     });
     expect(off.masterUrl(SESSION_ID, { id: ASSET_ID, streamUrl: asset.streamUrl, isSelfHosted: true })).toBe(

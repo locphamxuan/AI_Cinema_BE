@@ -104,6 +104,11 @@ export interface AppConfig {
      * DEVICE_ALLOWED_PLATFORMS=ANDROID,WEB lets developers test the member app in a browser.
      */
     allowedDevicePlatforms: string[];
+    /**
+     * New devices a member account may add in 30 days beyond its plan's `maxRegisteredDevices` (BR-34): room to
+     * replace a phone, not to keep swapping phones to share the account.
+     */
+    deviceChangeAllowance: number;
   };
   /** Google Sign-In (OIDC). Empty clientIds = provider disabled. */
   google: { clientIds: string[] };
@@ -235,6 +240,7 @@ export function loadConfig(env: Env = process.env): AppConfig {
       urlTtlSeconds: read.int('PLAYBACK_URL_TTL_SECONDS', 300, 60),
       sessionRetentionDays: read.int('STREAMING_SESSION_RETENTION_DAYS', 90, 0),
       allowedDevicePlatforms: platformsOf(read.optional('DEVICE_ALLOWED_PLATFORMS')),
+      deviceChangeAllowance: read.int('DEVICE_CHANGE_ALLOWANCE', 2, 0),
     },
     support: supportConfig(read),
     oauth: { codeTtlSeconds: read.int('OAUTH_CODE_TTL_SECONDS', DEFAULT_CODE_TTL_SECONDS, 30) },
