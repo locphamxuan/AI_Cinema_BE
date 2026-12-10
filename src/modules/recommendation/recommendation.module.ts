@@ -2,6 +2,8 @@ import { Module } from '@nestjs/common';
 import { AiModule } from 'src/infrastructure/ai/ai.module';
 import { MovieEmbeddingJob } from './ai/movie-embedding.job';
 import { MovieEmbeddingService } from './ai/movie-embedding.service';
+import { RecommendationAiOrchestrator } from './ai/recommendation-ai.orchestrator';
+import { SemanticRecallService } from './ai/semantic-recall.service';
 import { TasteProfileJob } from './ai/taste-profile.job';
 import { TasteProfileService } from './ai/taste-profile.service';
 import { RecommendationAiAdminController } from './ai/recommendation-ai.admin.controller';
@@ -13,7 +15,15 @@ import { UserPreferenceModule } from 'src/modules/user-preference/user-preferenc
 @Module({
   imports: [AiModule, ViewingHistoryModule, UserPreferenceModule],
   controllers: [RecommendationController, RecommendationAiAdminController],
-  providers: [RecommendationService, MovieEmbeddingService, MovieEmbeddingJob, TasteProfileService, TasteProfileJob],
+  providers: [
+    RecommendationService,
+    MovieEmbeddingService,
+    MovieEmbeddingJob,
+    TasteProfileService,
+    TasteProfileJob,
+    SemanticRecallService,
+    RecommendationAiOrchestrator,
+  ],
   exports: [RecommendationService],
 })
 export class RecommendationModule {}

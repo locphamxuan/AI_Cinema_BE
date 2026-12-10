@@ -1,3 +1,5 @@
+import type { AppConfig } from 'src/config/app-config';
+import { RecommendationAiOrchestrator } from './ai/recommendation-ai.orchestrator';
 import { RecommendationService } from './recommendation.service';
 import { RecommendationResponseDto } from './dto/recommendation.response.dto';
 
@@ -17,9 +19,34 @@ describe('RecommendationService', () => {
   const userPreferences = {
     getGenrePreferences: jest.fn(),
   };
-  /** A fresh service per test: results are cached 6 h per member. */
+  const orchestrator = {
+    cacheSegment: jest.fn().mockReturnValue('classic'),
+    rankForYou: jest.fn().mockResolvedValue(null),
+    rankSimilar: jest.fn().mockResolvedValue(null),
+    rankAfter: jest.fn().mockResolvedValue(null),
+  };
+  /** A fresh service per test: results are cached 6 h per member. The orchestrator is stubbed
+   * off here so the classic-path tests stay exactly as they were before the AI layer. */
   const newService = () =>
-    new RecommendationService(prisma as never, viewingHistory as never, userPreferences as never);
+    new RecommendationService(
+      prisma as never,
+      viewingHistory as never,
+      userPreferences as never,
+      orchestrator as never,
+    );
+
+  const aiConfig = {
+    support: { aiMode: 'live', aiEmbeddingModel: 'embed-model', aiEmbeddingDimensions: 2 },
+    recommendationAi: { mode: 'embeddings', rolloutPercent: 100, recallTopK: 120, mmrLambda: 1, similarMinScore: 0.65 },
+  } as unknown as AppConfig;
+  const newAiService = (stubs: { getTasteVector: jest.Mock; recallForTaste: jest.Mock; vectorsOf: jest.Mock }) => {
+    const ai = new RecommendationAiOrchestrator(
+      aiConfig,
+      { getTasteVector: stubs.getTasteVector } as never,
+      { recallForTaste: stubs.recallForTaste, vectorsOf: stubs.vectorsOf } as never,
+    );
+    return new RecommendationService(prisma as never, viewingHistory as never, userPreferences as never, ai);
+  };
 
   const movie = (overrides: Record<string, unknown> = {}) => ({
     id: 'm1',
@@ -281,6 +308,99 @@ describe('RecommendationService', () => {
       await expect(newService().similar('t', 'u1')).resolves.toHaveLength(1);
       prisma.movie.findFirst.mockResolvedValue(null);
       await expect(newService().similar('x', 'u1')).rejects.toThrow('Movie not found');
+    });
+  });
+
+  describe('AI layer (embeddings mode)', () => {
+    const stubs = () => ({
+      getTasteVector: jest.fn().mockResolvedValue([1, 0]),
+      recallForTaste: jest.fn().mockResolvedValue(new Map<string, number>()),
+      vectorsOf: jest.fn().mockResolvedValue(new Map<string, number[]>()),
+    });
+
+    it('forYou ranks by semantic recall and flags each item', async () => {
+      prisma.user.findUnique.mockResolvedValue({ dateOfBirth: new Date('1990-01-01') });
+      prisma.movie.findMany.mockResolvedValue([
+        movie({ id: 'm1' }),
+        movie({ id: 'm2', genres: [{ genre: { name: 'Comedy' } }] }),
+      ]);
+      const s = stubs();
+      s.recallForTaste.mockResolvedValue(new Map([['m2', 0.9]]));
+
+      const res = await newAiService(s).forYou('u1');
+
+      expect(res.map((r) => r.movieId)).toEqual(['m2', 'm1']);
+      expect(res[0]).toMatchObject({ aiMode: 'semantic', aiFallback: false });
+      expect(res[1].aiFallback).toBe(true);
+      expect(res[1].aiMode).toBeUndefined();
+    });
+
+    it('forYou falls back to flagged classic scores when there is no taste vector', async () => {
+      prisma.user.findUnique.mockResolvedValue({ dateOfBirth: new Date('1990-01-01') });
+      prisma.movie.findMany.mockResolvedValue([
+        movie({ id: 'm1' }),
+        movie({ id: 'm2', genres: [{ genre: { name: 'Comedy' } }] }),
+      ]);
+      userPreferences.getGenrePreferences.mockResolvedValue([{ genre: 'Drama', score: 1 }]);
+      const s = stubs();
+      s.getTasteVector.mockResolvedValue(null);
+
+      const res = await newAiService(s).forYou('u1');
+
+      expect(res.map((r) => r.movieId)).toEqual(['m1', 'm2']);
+      expect(res.every((r) => r.aiFallback === true)).toBe(true);
+    });
+
+    it('similar ranks by cosine to the target vector', async () => {
+      prisma.user.findUnique.mockResolvedValue({ dateOfBirth: new Date('1990-01-01') });
+      prisma.movie.findFirst.mockResolvedValue({
+        id: 't',
+        title: 'Target',
+        genres: [{ genre: { name: 'Drama' } }],
+      });
+      prisma.movie.findMany.mockResolvedValue([
+        movie({ id: 't' }),
+        movie({ id: 'a' }),
+        movie({ id: 'b', genres: [{ genre: { name: 'Comedy' } }] }),
+      ]);
+      const s = stubs();
+      s.vectorsOf.mockResolvedValue(
+        new Map([
+          ['t', [1, 0]],
+          ['a', [1, 0]],
+          ['b', [1, 0]],
+        ]),
+      );
+
+      const res = await newAiService(s).similar('t', 'u1');
+
+      expect(res.map((r) => r.movieId)).toEqual(['a', 'b']);
+      expect(res[0]).toMatchObject({ aiMode: 'semantic', aiFallback: false, reason: 'Cùng thể loại Drama' });
+      expect(res[1].reason).toBe('Cùng vibe với "Target"');
+    });
+
+    it('after blends the target and user vectors', async () => {
+      prisma.user.findUnique.mockResolvedValue({ dateOfBirth: new Date('1990-01-01') });
+      prisma.movie.findFirst.mockResolvedValue({
+        id: 't',
+        title: 'Phim A',
+        genres: [{ genre: { name: 'Drama' } }],
+      });
+      prisma.movie.findMany.mockResolvedValue([movie({ id: 't' }), movie({ id: 'x' })]);
+      const s = stubs();
+      s.getTasteVector.mockResolvedValue([0, 1]);
+      s.vectorsOf.mockResolvedValue(
+        new Map([
+          ['t', [1, 0]],
+          ['x', [0, 1]],
+        ]),
+      );
+
+      const res = await newAiService(s).after('t', 'u1');
+
+      expect(res.map((r) => r.movieId)).toEqual(['x']);
+      expect(res[0]).toMatchObject({ aiMode: 'semantic', aiFallback: false });
+      expect(res[0].score).toBeCloseTo(0.2);
     });
   });
 
