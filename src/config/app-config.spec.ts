@@ -129,6 +129,47 @@ describe('loadConfig', () => {
     });
   });
 
+  it('keeps the AI recommendation layer off with plan defaults until enabled', () => {
+    const config = loadConfig(base);
+    expect(config.recommendationAi).toMatchObject({
+      mode: 'off',
+      rolloutPercent: 100,
+      recallTopK: 120,
+      rerankTopK: 15,
+      timeoutMs: 3500,
+      cacheTtlSeconds: 21600,
+      profileTtlSeconds: 86400,
+      profileHalfLifeDays: 45,
+      mmrLambda: 0.75,
+      similarMinScore: 0.65,
+      dailyRerankLimit: 0,
+      logRetentionDays: 90,
+      sweepMs: 600000,
+    });
+    const tuned = loadConfig({
+      ...base,
+      RECOMMENDATION_AI_MODE: 'full',
+      RECOMMENDATION_AI_ROLLOUT_PERCENT: '10',
+      RECOMMENDATION_AI_DAILY_RERANK_LIMIT: '500',
+    });
+    expect(tuned.recommendationAi).toMatchObject({ mode: 'full', rolloutPercent: 10, dailyRerankLimit: 500 });
+  });
+
+  it('refuses out-of-range AI recommendation settings', () => {
+    expect(() => loadConfig({ ...base, RECOMMENDATION_AI_MODE: 'auto' })).toThrow(
+      'RECOMMENDATION_AI_MODE must be one of off, embeddings, full',
+    );
+    expect(() => loadConfig({ ...base, RECOMMENDATION_AI_ROLLOUT_PERCENT: '101' })).toThrow(
+      'RECOMMENDATION_AI_ROLLOUT_PERCENT must be <= 100',
+    );
+    expect(() => loadConfig({ ...base, RECOMMENDATION_AI_MMR_LAMBDA: '1.5' })).toThrow(
+      'RECOMMENDATION_AI_MMR_LAMBDA must be <= 1',
+    );
+    expect(() => loadConfig({ ...base, RECOMMENDATION_AI_SIMILAR_MIN_SCORE: '2' })).toThrow(
+      'RECOMMENDATION_AI_SIMILAR_MIN_SCORE must be <= 1',
+    );
+  });
+
   it('requires the bucket credentials only with the S3 driver', () => {
     expect(() => loadConfig({ ...base, STORAGE_DRIVER: 's3' })).toThrow(/S3_BUCKET is required/);
     const config = loadConfig({

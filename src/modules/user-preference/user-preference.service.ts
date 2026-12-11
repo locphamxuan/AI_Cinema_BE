@@ -1,5 +1,7 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from 'src/infrastructure/prisma/prisma.service';
+import { JobQueue } from 'src/infrastructure/queue/job-queue.service';
+import { enqueueTasteRefresh } from 'src/modules/recommendation/ai/taste-profile.service';
 import { ViewingHistoryService } from 'src/modules/viewing-history/viewing-history.service';
 import { buildTaste } from 'src/modules/recommendation/recommendation-taste';
 
@@ -21,9 +23,12 @@ export type DeclaredGenre = { id: string; name: string };
  */
 @Injectable()
 export class UserPreferenceService {
+  private readonly logger = new Logger(UserPreferenceService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly viewingHistory: ViewingHistoryService,
+    private readonly queue: JobQueue,
   ) {}
 
   /** The genres the member declared, without archived ones (the picker no longer offers them). */
@@ -49,6 +54,7 @@ export class UserPreferenceService {
         data: ids.map((genreId) => ({ userId, genreId, preferenceScore: 1 })),
       }),
     ]);
+    await enqueueTasteRefresh(this.queue, userId, this.logger);
     return this.declaredGenres(userId);
   }
 

@@ -1,4 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { createHash } from 'node:crypto';
 import { PrismaService } from 'src/infrastructure/prisma/prisma.service';
 import { ViewingHistoryService } from 'src/modules/viewing-history/viewing-history.service';
 import { UserPreferenceService } from 'src/modules/user-preference/user-preference.service';
@@ -15,6 +16,7 @@ import {
   type Taste,
 } from './recommendation-taste';
 import { LISTED, loadCandidates, loadPopularity, type CandidateMovie } from './recommendation-catalog';
+import { RecommendationAiOrchestrator, type RecommendationRequestOptions } from './ai/recommendation-ai.orchestrator';
 
 /** "Phim tương tự" on a movie page: overlap with that movie only. */
 const SIMILAR_WEIGHTS = { genres: 0.75, popularity: 0.25 } as const;
@@ -37,27 +39,33 @@ const MOVIE_TASTE = {
 @Injectable()
 export class RecommendationService {
   private readonly cache = new Map<string, { at: number; stamp: string; rows: RecommendationResponseDto[] }>();
-  private snapshot?: { at: number; movies: CandidateMovie[]; popularity: Map<string, number> };
+  private snapshot?: { at: number; movies: CandidateMovie[]; popularity: Map<string, number>; stamp: string };
 
   constructor(
     private readonly prisma: PrismaService,
     private readonly viewingHistory: ViewingHistoryService,
     private readonly userPreferences: UserPreferenceService,
+    private readonly aiOrchestrator: RecommendationAiOrchestrator,
   ) {}
 
   /**
    * "Dành cho bạn": genres and countries the member watches to the end score up, the ones they leave in the
    * first minutes score down; movies already opened are skipped and T18 is only for confirmed adults.
    */
-  async forYou(userId: string, query?: PaginateQuery): Promise<RecommendationResponseDto[]> {
+  async forYou(
+    userId: string,
+    query?: PaginateQuery,
+    options?: RecommendationRequestOptions,
+  ): Promise<RecommendationResponseDto[]> {
     const limit = Math.min(Math.max(query?.limit ?? 20, 1), 100);
     const page = Math.max(query?.page ?? 1, 1);
     const offset = (page - 1) * limit;
 
-    // A like, a save, a watch or a birthday change since the last scoring makes the cached list stale at once.
+    // A like, a save, a watch or a birthday change makes the cached list stale at once; the AI segment
+    // and catalog stamp keep mode flips and catalog changes from serving a stale entry (plan §8.2).
     const adult = await this.isAdultViewer(userId);
-    const stamp = `${adult ? 'adult' : 'minor'}:${await this.tasteStamp(userId)}`;
-    const { movies, popularity } = await this.catalog();
+    const { movies, popularity, stamp: catalogStamp } = await this.catalog();
+    const stamp = `${adult ? 'adult' : 'minor'}:${await this.tasteStamp(userId)}:${this.aiOrchestrator.cacheSegment(userId)}:${catalogStamp}`;
     const cached = this.cache.get(userId);
     if (cached && cached.stamp === stamp && Date.now() - cached.at < CACHE_TTL_MS) {
       // Mark as recently used for the in-memory LRU behavior.
@@ -76,13 +84,30 @@ export class RecommendationService {
     const taste = await this.tasteOf(userId);
     const preferences = await this.userPreferences.getGenrePreferences(userId);
     const preferenceMap = new Map(preferences.map((item) => [item.genre, item.score]));
-    const ranked = movies
-      .filter((m) => !taste.seen.has(m.id) && this.allowed(m, adult))
-      .map((m) => ({ movie: m, score: this.score(m, taste, preferenceMap, popularity.get(m.id) ?? 0) }))
-      .sort((a, b) => b.score - a.score);
-    const rows = ranked.map((s) =>
-      RecommendationResponseDto.from(s.movie, s.score, 'hybrid', reasonFor(s.movie, taste)),
-    );
+    const candidates = movies.filter((m) => !taste.seen.has(m.id) && this.allowed(m, adult));
+    const aiRanked = await this.aiOrchestrator.rankForYou({
+      userId,
+      adult,
+      candidates,
+      taste,
+      preferences: preferenceMap,
+      popularity,
+      allowLlm: options?.allowLlm,
+      cacheKey: stamp,
+    });
+    const rows = aiRanked
+      ? aiRanked.map((s) =>
+          RecommendationResponseDto.from(s.movie, s.score, 'hybrid', s.reason ?? reasonFor(s.movie, taste), {
+            aiMode: s.aiMode ?? (s.aiFallback ? undefined : 'semantic'),
+            aiRank: s.aiRank,
+            aiModel: s.aiModel,
+            aiFallback: s.aiFallback,
+          }),
+        )
+      : candidates
+          .map((m) => ({ movie: m, score: this.score(m, taste, preferenceMap, popularity.get(m.id) ?? 0) }))
+          .sort((a, b) => b.score - a.score)
+          .map((s) => RecommendationResponseDto.from(s.movie, s.score, 'hybrid', reasonFor(s.movie, taste)));
 
     this.cache.delete(userId);
     const [oldest] = this.cache.keys();
@@ -108,13 +133,37 @@ export class RecommendationService {
       .map((s) => RecommendationResponseDto.from(s.movie, s.score, 'trending', TRENDING_REASON));
   }
 
-  /** "Phim tương tự" on a movie page: shared genres (Jaccard) and popularity. */
+  /** "Phim tương tự" on a movie page: shared genres (Jaccard) and popularity, or — when the AI
+   * layer is on for this viewer — cosine similarity to the target's embedding (plan §5.3). */
   async similar(movieId: string, viewerId: string, query?: PaginateQuery): Promise<RecommendationResponseDto[]> {
     const target = await this.target(movieId);
     const adult = await this.isAdultViewer(viewerId);
     const { movies, popularity } = await this.catalog();
-    const ranked = movies
-      .filter((m) => m.id !== movieId && this.allowed(m, adult))
+    const limit = Math.min(Math.max(query?.limit ?? 12, 1), 100);
+    const page = Math.max(query?.page ?? 1, 1);
+    const offset = (page - 1) * limit;
+    const candidates = movies.filter((m) => m.id !== movieId && this.allowed(m, adult));
+
+    const aiRanked = await this.aiOrchestrator.rankSimilar({
+      viewerId,
+      targetId: movieId,
+      targetTitle: target.title,
+      targetGenres: target.genres.map((item) => item.genre.name),
+      candidates,
+      popularity,
+    });
+    if (aiRanked) {
+      return aiRanked.slice(offset, offset + limit).map((s) =>
+        RecommendationResponseDto.from(s.movie, s.score, 'similar', s.reason ?? null, {
+          aiMode: s.aiMode ?? (s.aiFallback ? undefined : 'semantic'),
+          aiRank: s.aiRank,
+          aiModel: s.aiModel,
+          aiFallback: s.aiFallback,
+        }),
+      );
+    }
+
+    const ranked = candidates
       .map((m) => {
         const { shared, overlap } = genreOverlap(target, m);
         const score = SIMILAR_WEIGHTS.genres * overlap + SIMILAR_WEIGHTS.popularity * (popularity.get(m.id) ?? 0);
@@ -123,9 +172,6 @@ export class RecommendationService {
       })
       .filter((s) => s.related)
       .sort((a, b) => b.score - a.score);
-    const limit = Math.min(Math.max(query?.limit ?? 12, 1), 100);
-    const page = Math.max(query?.page ?? 1, 1);
-    const offset = (page - 1) * limit;
     return ranked
       .slice(offset, offset + limit)
       .map((s) => RecommendationResponseDto.from(s.movie, s.score, 'similar', s.reason));
@@ -143,8 +189,27 @@ export class RecommendationService {
     if (!target) throw new NotFoundException('Movie not found');
     const adult = await this.isAdultViewer(userId);
     const [taste, { movies, popularity }] = await Promise.all([this.tasteOf(userId), this.catalog()]);
-    const ranked = movies
-      .filter((m) => m.id !== movieId && !taste.seen.has(m.id) && this.allowed(m, adult))
+    const limit = Math.min(Math.max(query?.limit ?? 12, 1), 100);
+    const page = Math.max(query?.page ?? 1, 1);
+    const offset = (page - 1) * limit;
+    const candidates = movies.filter((m) => m.id !== movieId && !taste.seen.has(m.id) && this.allowed(m, adult));
+
+    const cacheKey = this.aiOrchestrator.isEnabledFor(userId)
+      ? `${adult ? 'adult' : 'minor'}:${await this.tasteStamp(userId)}:after:${movieId}`
+      : undefined;
+    const aiRanked = await this.aiOrchestrator.rankAfter({ userId, target, candidates, taste, popularity, cacheKey });
+    if (aiRanked) {
+      return aiRanked.slice(offset, offset + limit).map((s) =>
+        RecommendationResponseDto.from(s.movie, s.score, 'after', s.reason ?? null, {
+          aiMode: s.aiMode ?? (s.aiFallback ? undefined : 'semantic'),
+          aiRank: s.aiRank,
+          aiModel: s.aiModel,
+          aiFallback: s.aiFallback,
+        }),
+      );
+    }
+
+    const ranked = candidates
       .map((m) => {
         const { shared, overlap } = genreOverlap(target, m);
         const personal = genreAffinity(m, taste);
@@ -158,9 +223,6 @@ export class RecommendationService {
         return { movie: m, score, reason };
       })
       .sort((a, b) => b.score - a.score);
-    const limit = Math.min(Math.max(query?.limit ?? 12, 1), 100);
-    const page = Math.max(query?.page ?? 1, 1);
-    const offset = (page - 1) * limit;
     return ranked
       .slice(offset, offset + limit)
       .map((s) => RecommendationResponseDto.from(s.movie, s.score, 'after', s.reason));
@@ -168,7 +230,10 @@ export class RecommendationService {
 
   /** Only a movie on the catalog (a published episode): an unreleased or cancelled one stays unknown. */
   private async target(movieId: string) {
-    const target = await this.prisma.movie.findFirst({ where: { id: movieId, ...LISTED }, ...MOVIE_TASTE });
+    const target = await this.prisma.movie.findFirst({
+      where: { id: movieId, ...LISTED },
+      select: { ...MOVIE_TASTE.select, title: true },
+    });
     if (!target) throw new NotFoundException('Movie not found');
     return target;
   }
@@ -182,11 +247,18 @@ export class RecommendationService {
     return adult || !AGE_GATE_LABELS.has(movie.ageRating ?? '');
   }
 
-  /** Candidate movies (R2-playable only) and their popularity, shared by every viewer for a few minutes. */
-  private async catalog(): Promise<{ movies: CandidateMovie[]; popularity: Map<string, number> }> {
+  private async catalog(): Promise<{ movies: CandidateMovie[]; popularity: Map<string, number>; stamp: string }> {
     if (this.snapshot && Date.now() - this.snapshot.at < CATALOG_TTL_MS) return this.snapshot;
     const [movies, popularity] = await Promise.all([loadCandidates(this.prisma), loadPopularity(this.prisma)]);
-    this.snapshot = { at: Date.now(), movies, popularity };
+    const stamp = createHash('sha256')
+      .update(
+        movies
+          .map((m) => m.id)
+          .sort()
+          .join(','),
+      )
+      .digest('hex');
+    this.snapshot = { at: Date.now(), movies, popularity, stamp };
     return this.snapshot;
   }
 

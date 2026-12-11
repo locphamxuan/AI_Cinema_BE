@@ -1,0 +1,28 @@
+enum TasteProfileStrategy {
+  BEHAVIOUR
+  DECLARED_GENRES
+  POPULARITY
+}
+
+/// A member's taste vector in the same embedding space as `movie_embeddings`, built from what
+/// they liked, saved and finished watching (plan §5.2). No personal data enters the vector:
+/// it is a weighted centroid of movie vectors only. Prisma cannot read or write the
+/// `Unsupported` vector column, so the embedding itself uses $executeRaw/$queryRaw; the
+/// remaining columns use Prisma normally. A null embedding with strategy POPULARITY marks a
+/// member checked but without usable taste signals yet.
+model UserTasteProfile {
+  userId         String                      @id @map("user_id") @db.Uuid
+  embedding      Unsupported("vector(768)")?
+  strategy       TasteProfileStrategy        @default(BEHAVIOUR)
+  signalStamp    String                      @map("signal_stamp") @db.VarChar(64)
+  signalCount    Int                         @default(0) @map("signal_count")
+  embeddingModel String?                     @map("embedding_model") @db.VarChar(100)
+  modelVersion   String?                     @map("model_version") @db.VarChar(50)
+  computedAt     DateTime?                   @map("computed_at") @db.Timestamptz(6)
+  updatedAt      DateTime                    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([signalStamp])
+  @@map("user_taste_profiles")
+}

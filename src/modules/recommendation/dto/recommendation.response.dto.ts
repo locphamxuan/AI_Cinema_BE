@@ -25,6 +25,21 @@ export class RecommendationResponseDto {
   @ApiPropertyOptional({ example: 'Hợp gu Hành động bạn hay xem', description: 'Why the movie is suggested' })
   reason?: string | null;
 
+  @ApiPropertyOptional({ enum: ['semantic', 'rerank'], description: 'AI mode used for this item' })
+  aiMode?: 'semantic' | 'rerank';
+
+  @ApiPropertyOptional({ example: 1, description: 'Rank after LLM rerank, 1-based' })
+  aiRank?: number;
+
+  @ApiPropertyOptional({ example: 'gemini-3.1-flash-lite', description: 'Model used for the explanation' })
+  aiModel?: string;
+
+  @ApiPropertyOptional({
+    example: false,
+    description: 'True when the AI layer fell back to rule-based ranking for this item',
+  })
+  aiFallback?: boolean;
+
   constructor(partial: Partial<RecommendationResponseDto>) {
     Object.assign(this, partial);
   }
@@ -34,6 +49,7 @@ export class RecommendationResponseDto {
     score: number,
     source: string,
     reason: string | null = null,
+    ai?: Pick<RecommendationResponseDto, 'aiMode' | 'aiRank' | 'aiModel' | 'aiFallback'>,
   ): RecommendationResponseDto {
     return new RecommendationResponseDto({
       movieId: movie.id,
@@ -44,6 +60,10 @@ export class RecommendationResponseDto {
       score: Math.round(score * 1000) / 1000,
       source,
       reason,
+      ...(ai?.aiMode ? { aiMode: ai.aiMode } : {}),
+      ...(ai?.aiRank != null ? { aiRank: ai.aiRank } : {}),
+      ...(ai?.aiModel ? { aiModel: ai.aiModel } : {}),
+      ...(ai?.aiFallback != null ? { aiFallback: ai.aiFallback } : {}),
     });
   }
 }

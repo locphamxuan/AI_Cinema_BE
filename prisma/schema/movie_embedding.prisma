@@ -1,0 +1,31 @@
+enum RecommendationIndexStatus {
+  PENDING
+  READY
+  FAILED
+}
+
+/// Semantic content vector of a movie for AI recommendations. A row is only content metadata:
+/// whether a movie may be recommended still comes from the LISTED/R2-playable rules.
+/// Prisma cannot read or write the `Unsupported` vector column, so the embedding itself is
+/// written and read with $executeRaw/$queryRaw; the remaining columns use Prisma normally.
+model MovieEmbedding {
+  movieId        String                      @id @map("movie_id") @db.Uuid
+  embedding      Unsupported("vector(768)")?
+  status         RecommendationIndexStatus   @default(PENDING)
+  contentHash    String                      @map("content_hash") @db.VarChar(64)
+  embeddingModel String                      @map("embedding_model") @db.VarChar(100)
+  modelVersion   String?                     @map("model_version") @db.VarChar(50)
+  dimensions     Int                         @default(768)
+  lastError      String?                     @map("last_error") @db.Text
+  indexedAt      DateTime?                   @map("indexed_at") @db.Timestamptz(6)
+  updatedAt      DateTime                    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  movie Movie @relation(fields: [movieId], references: [id], onDelete: Cascade)
+
+  // The HNSW cosine index (`movie_embeddings_embedding_idx`) is created by migration SQL only:
+  // Prisma cannot declare it for an Unsupported column, so `migrate dev` diffs may propose
+  // dropping it as drift — review generated migrations and keep the index.
+  @@index([status])
+  @@index([embeddingModel])
+  @@map("movie_embeddings")
+}
