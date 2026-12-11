@@ -1,5 +1,5 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
-import { ContractStatus } from '@prisma/client';
+import { ContractStatus, StudioMilestoneStatus } from '@prisma/client';
 import { CONTENT_EVENT } from 'src/modules/platform/audit-log/content-events';
 import { NOTIFICATION_TYPE } from 'src/modules/platform/notification/notification-types';
 import { ContractFeeService } from './contract-fee.service';
@@ -38,15 +38,24 @@ describe('ContractFeeService', () => {
       { id: 'c1', costVnd: 1000n, payments: [{ amountVnd: 300n }, { amountVnd: 200n }] },
       { id: 'c2', costVnd: 500n, payments: [{ amountVnd: 500n }] },
       { id: 'c3', costVnd: null, payments: [] },
+      {
+        id: 'c4',
+        costVnd: 2000n,
+        handoff: { milestoneStatus: StudioMilestoneStatus.SUPERSEDED, forfeitedVnd: 300n },
+        payments: [{ amountVnd: 100n }],
+      },
     ]);
 
     const fees = await service.fees('s1');
 
-    expect(fees.map((f) => [f.costVnd, f.paidVnd, f.outstandingVnd])).toEqual([
-      [1000n, 500n, 500n],
-      [500n, 500n, 0n],
-      [0n, 0n, 0n],
+    expect(fees.map((f) => [f.costVnd, f.payableVnd, f.paidVnd, f.outstandingVnd, f.replaced])).toEqual([
+      [1000n, 1000n, 500n, 500n, false],
+      [500n, 500n, 500n, 0n, false],
+      [0n, 0n, 0n, 0n, false],
+      // A replaced studio is owed only what was forfeited to it (BR-59, owner 12/12/2026).
+      [2000n, 300n, 100n, 200n, true],
     ]);
+    expect(fees[3]).not.toHaveProperty('handoff');
     expect(prisma.contract.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: { status: ContractStatus.SIGNED, studioId: 's1' } }),
     );
@@ -59,6 +68,19 @@ describe('ContractFeeService', () => {
     expect(prisma.contract.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: { status: ContractStatus.SIGNED } }),
     );
+  });
+
+  it('refuses more than the forfeited part on the contract of a replaced studio', async () => {
+    const { service, tx } = setup();
+    tx.contract.findUnique.mockResolvedValue({
+      ...SIGNED,
+      handoff: { milestoneStatus: StudioMilestoneStatus.SUPERSEDED, forfeitedVnd: 700n },
+    });
+
+    await expect(service.recordPayment('c1', { ...INPUT, amountVnd: 101 }, 'admin')).rejects.toMatchObject({
+      response: { details: { reason: 'MORE_THAN_OWED', owedVnd: 100 } },
+    });
+    expect(tx.studioPayment.create).not.toHaveBeenCalled();
   });
 
   it('records a transfer against the fee, tells the studio and audits it', async () => {

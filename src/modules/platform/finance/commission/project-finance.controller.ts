@@ -15,7 +15,7 @@ export class ProjectFinanceController {
 
   @Get(':projectId/finance')
   @RequirePermission(PERMISSION.FINANCE_PROJECT_READ)
-  @ApiOperation({ summary: "A project's revenue, cost, profit and its studio's share month by month" })
+  @ApiOperation({ summary: "A project's revenue, cost, profit and the commission of its studios" })
   forProject(
     @Param('projectId', new ParseUUIDPipe({ version: '4' })) projectId: string,
     @CurrentUser() user: AuthenticatedUser,

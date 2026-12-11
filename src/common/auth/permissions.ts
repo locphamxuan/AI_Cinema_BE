@@ -40,7 +40,7 @@ export const PERMISSION = {
   ANALYTICS_REVENUE_READ: 'analytics.revenue.read',
   // MF-5 — Admin only: profit, BR-48 revenue sharing
   FINANCE_REPORT_READ: 'finance:report.read',
-  // Studio revenue sharing (11/12/2026)
+  // Studio commissions and fixed fees (11/12/2026)
   FINANCE_SETTLEMENT_MANAGE: 'finance:settlement.manage',
   FINANCE_PROJECT_READ: 'finance:project.read',
 
@@ -144,12 +144,11 @@ export const PERMISSION_CATALOG: Record<PermissionKey, { area: string; descripti
   },
   'finance:settlement.manage': {
     area: 'finance',
-    description:
-      'Recalculate and finalize the monthly studio statements, adjust them, answer disputes, record payments',
+    description: 'Read what the studios are owed (commissions per film, fixed fees) and record the payments made',
   },
   'finance:project.read': {
     area: 'finance',
-    description: "Read the revenue and studio share of one's own movie projects",
+    description: "Read the revenue, cost, profit and studio commission of one's own movie projects",
   },
   // AI Customer Support
   'support:chat': { area: 'support', description: 'Thành viên mở chat hỗ trợ' },
