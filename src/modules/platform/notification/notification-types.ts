@@ -26,6 +26,9 @@ export const NOTIFICATION_TYPE = {
   EPISODE_REMOVED: 'EPISODE_REMOVED',
   /** Every member: the whole film is gone from the platform. */
   MOVIE_REMOVED: 'MOVIE_REMOVED',
+  // MF-4 - an Admin removed one of the member's devices or ended one of its streams
+  DEVICE_REMOVED_BY_ADMIN: 'DEVICE_REMOVED_BY_ADMIN',
+  STREAM_ENDED_BY_ADMIN: 'STREAM_ENDED_BY_ADMIN',
   // MF-3/MF-4 - Watch Party (BR-69)
   ROOM_INVITE: 'ROOM_INVITE',
   // MF-2 - Coin, daily reward and monthly plan

@@ -37,10 +37,13 @@ export class NotificationRealtimeGateway implements OnGatewayInit, OnGatewayConn
     return true;
   }
 
-  /** Tells the member's apps one install was removed; the app holding `deviceKey` signs out at once. */
-  publishDeviceSignedOut(userId: string, deviceKey: string): boolean {
+  /**
+   * Tells the member's apps one install was removed; the app holding `deviceKey` signs out at once. `byAdmin` lets it
+   * say who removed it.
+   */
+  publishDeviceSignedOut(userId: string, deviceKey: string, byAdmin = false): boolean {
     if (!this.server) return false;
-    this.server.to(NOTIFICATION_USER_CHANNEL(userId)).emit(DEVICE_SIGNED_OUT_EVENT, { deviceKey });
+    this.server.to(NOTIFICATION_USER_CHANNEL(userId)).emit(DEVICE_SIGNED_OUT_EVENT, { deviceKey, byAdmin });
     return true;
   }
 

@@ -13,9 +13,16 @@ export function playingStreamsWhere(
   heartbeatTimeoutSeconds: number,
   now: Date = new Date(),
 ): Prisma.StreamingSessionWhereInput {
+  return { userId, ...liveStreamsWhere(heartbeatTimeoutSeconds, now) };
+}
+
+/** Where-clause of every stream on the platform that holds a slot right now, whoever plays it. */
+export function liveStreamsWhere(
+  heartbeatTimeoutSeconds: number,
+  now: Date = new Date(),
+): Prisma.StreamingSessionWhereInput {
   const playedSince = new Date(now.getTime() - PAUSED_RELEASE_SECONDS * 1000);
   return {
-    userId,
     status: StreamingSessionStatus.ACTIVE,
     lastHeartbeatAt: { gt: new Date(now.getTime() - heartbeatTimeoutSeconds * 1000) },
     // A row opened before last_played_at existed counts from its start.

@@ -62,11 +62,17 @@ export async function giveMonthlyPlan(app: INestApplication<App>, userId: string
       createdById: admin.id,
     },
   });
+  await subscribeTo(app, userId, plan.id);
+}
+
+/** A running 30-day subscription of the member to `planId`, written straight to the database. */
+export async function subscribeTo(app: INestApplication<App>, userId: string, planId: string): Promise<void> {
+  const now = new Date();
   const end = new Date(now.getTime() + 30 * 86_400_000);
-  await prisma.subscription.create({
+  await app.get(PrismaService).subscription.create({
     data: {
       userId,
-      planId: plan.id,
+      planId,
       status: 'ACTIVE',
       priceCoins: 300,
       autoRenew: false,

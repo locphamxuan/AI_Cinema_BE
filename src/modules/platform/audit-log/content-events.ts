@@ -108,6 +108,10 @@ export const CONTENT_EVENT = {
   GENRE_RESTORED: 'GENRE_RESTORED',
   GENRE_MERGED: 'GENRE_MERGED',
   GENRE_DELETED: 'GENRE_DELETED',
+  // MF-4 devices: filed under the member account, so its device activity is one indexed query.
+  DEVICE_REGISTERED: 'DEVICE_REGISTERED',
+  DEVICE_REMOVED: 'DEVICE_REMOVED',
+  DEVICE_LIMIT_REFUSED: 'DEVICE_LIMIT_REFUSED',
 } as const;
 
 export type ContentEvent = (typeof CONTENT_EVENT)[keyof typeof CONTENT_EVENT];
@@ -149,3 +153,7 @@ export type AuditEntity =
   // MF-5 finance: platform-wide, no movie_id on the audit row.
   | 'StudioPayment'
   | 'Genre';
+  | 'RevenueAllocation'
+  | 'Genre'
+  // MF-4: a member account, for its device events.
+  | 'User';

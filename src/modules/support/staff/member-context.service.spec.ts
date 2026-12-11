@@ -3,6 +3,7 @@ import { UserRole } from '@prisma/client';
 import { PERMISSION, type PermissionKey } from 'src/common/auth/permissions';
 import type { PrismaService } from 'src/infrastructure/prisma/prisma.service';
 import type { AccessControlService } from 'src/modules/identity/access-control/access-control.service';
+import type { DeviceMonitorService } from 'src/modules/playback/device/device-monitor.service';
 import { MemberContextService } from './member-context.service';
 
 const CONVERSATION_ID = 'conversation-1';
@@ -19,16 +20,16 @@ function buildService(held: Set<PermissionKey>) {
     coinWallet: { findUnique: jest.fn().mockResolvedValue({ mainBalance: 100, bonusBalance: 20, lots: [] }) },
     coinTransaction: { findMany: jest.fn().mockResolvedValue([{ entryType: 'TOPUP' }]) },
     episodeAccess: { findMany: jest.fn().mockResolvedValue([{ source: 'COIN_UNLOCK' }]) },
-    userDevice: { findMany: jest.fn().mockResolvedValue([{ name: 'iPhone 15' }]) },
-    streamingSession: { findMany: jest.fn().mockResolvedValue([{ status: 'ENDED' }]) },
     watchProgress: { findMany: jest.fn().mockResolvedValue([{ positionSeconds: 754, completed: false }]) },
   };
   const accessControl = { permissionsOf: jest.fn().mockResolvedValue(held) };
+  const deviceMonitor = { memberDevices: jest.fn().mockResolvedValue({ devices: [{ name: 'Pixel 8' }] }) };
   const service = new MemberContextService(
     prisma as unknown as PrismaService,
     accessControl as unknown as AccessControlService,
+    deviceMonitor as unknown as DeviceMonitorService,
   );
-  return { service, prisma, accessControl };
+  return { service, prisma, accessControl, deviceMonitor };
 }
 
 const ALL_PERMISSIONS = new Set<PermissionKey>([
@@ -50,7 +51,7 @@ describe('MemberContextService.getContext', () => {
   });
 
   it('grants every section when the caller holds all required permissions', async () => {
-    const { service, prisma, accessControl } = buildService(ALL_PERMISSIONS);
+    const { service, prisma, accessControl, deviceMonitor } = buildService(ALL_PERMISSIONS);
 
     const result = await service.getContext(CONVERSATION_ID, STAFF);
 
@@ -75,19 +76,13 @@ describe('MemberContextService.getContext', () => {
     expect(prisma.episodeAccess.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: { userId: MEMBER_ID } }),
     );
-    expect(prisma.userDevice.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { userId: MEMBER_ID } }));
-    expect(prisma.streamingSession.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { userId: MEMBER_ID } }),
-    );
-    // Devices is a bundle: registered devices plus recent playback sessions.
-    expect(result.sections.Devices.data).toMatchObject({
-      devices: [{ name: 'iPhone 15' }],
-      sessions: [{ status: 'ENDED' }],
-    });
+    // Devices is the Admin's device view of the member: devices, live streams, limits and activity.
+    expect(deviceMonitor.memberDevices).toHaveBeenCalledWith(MEMBER_ID);
+    expect(result.sections.Devices.data).toEqual({ devices: [{ name: 'Pixel 8' }] });
   });
 
   it('restricts every section without failing the whole context when no permission is held', async () => {
-    const { service, prisma } = buildService(new Set());
+    const { service, prisma, deviceMonitor } = buildService(new Set());
 
     const result = await service.getContext(CONVERSATION_ID, STAFF);
 
@@ -113,8 +108,7 @@ describe('MemberContextService.getContext', () => {
     expect(prisma.coinWallet.findUnique).not.toHaveBeenCalled();
     expect(prisma.coinTransaction.findMany).not.toHaveBeenCalled();
     expect(prisma.episodeAccess.findMany).not.toHaveBeenCalled();
-    expect(prisma.userDevice.findMany).not.toHaveBeenCalled();
-    expect(prisma.streamingSession.findMany).not.toHaveBeenCalled();
+    expect(deviceMonitor.memberDevices).not.toHaveBeenCalled();
     expect(prisma.watchProgress.findMany).not.toHaveBeenCalled();
   });
 
@@ -177,7 +171,7 @@ describe('MemberContextService.getContext', () => {
     expect(restricted.sections.Transactions.permission).toBe('coin.transaction.read');
   });
 
-  it('never selects token, password or device keys for staff screens', async () => {
+  it('never selects the password hash for staff screens', async () => {
     const { service, prisma } = buildService(ALL_PERMISSIONS);
 
     await service.getContext(CONVERSATION_ID, STAFF);
@@ -190,25 +184,5 @@ describe('MemberContextService.getContext', () => {
 
     const accountSelect = accountCall[0].select;
     expect(accountSelect).not.toHaveProperty('passwordHash');
-
-    const deviceCall = prisma.userDevice.findMany.mock.calls[0] as [{ select: Record<string, unknown> }] | undefined;
-
-    if (!deviceCall) {
-      throw new Error('Expected userDevice.findMany to be called');
-    }
-
-    const deviceSelect = deviceCall[0].select;
-    expect(deviceSelect).not.toHaveProperty('deviceKey');
-
-    const sessionCall = prisma.streamingSession.findMany.mock.calls[0] as
-      [{ select: Record<string, unknown> }] | undefined;
-
-    if (!sessionCall) {
-      throw new Error('Expected streamingSession.findMany to be called');
-    }
-
-    const sessionSelect = sessionCall[0].select;
-    expect(sessionSelect).not.toHaveProperty('ipAddress');
-    expect(sessionSelect).not.toHaveProperty('guestKey');
   });
 });
