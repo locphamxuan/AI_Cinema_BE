@@ -29,14 +29,14 @@ export async function ensureSignature(
 }
 
 /**
- * AI Cinema's signature image is uploaded by the Admin (06/12/2026); the Content Manager keeps none and signs with it.
- * Uploaded once per suite, through the Admin's own account.
+ * AI Cinema's signature image is kept in the platform settings by the Admin (11/12/2026); the Content Manager keeps
+ * none and signs with it. Uploaded once per suite, through the Admin's account.
  */
 let platformSignature: Promise<void> | undefined;
 export function ensurePlatformSignature(anyone: Actor): Promise<void> {
   platformSignature ??= anyone
     .signInAs('admin@aicinema.com')
-    .then((admin) => admin.upload('/me/signature', file(), {}, 200))
+    .then((admin) => admin.upload('/admin/platform-settings/contract-signature', file(), {}, 200))
     .then(() => undefined);
   return platformSignature;
 }
@@ -47,7 +47,7 @@ export async function proposeCost(studio: Actor, contractId: string, costVnd: nu
   return studio.post(`/studio-portal/contracts/${contractId}/propose`, { costVnd }, status);
 }
 
-/** Content Manager: signs the round the studio signed with the Admin's signature image, completing it. */
+/** Content Manager: signs the round the studio signed with AI Cinema's signature image, completing it. */
 export async function adminSign(admin: Actor, contractId: string, status = 200): Promise<Row> {
   await ensurePlatformSignature(admin);
   return admin.post(`/contracts/${contractId}/sign`, {}, status);

@@ -72,9 +72,22 @@ describe('Contract signing by signature image (e2e)', () => {
     expect(template).toMatchObject({ status: 'SENT', costVnd: null, documents: [] });
   });
 
-  it("keeps no signature image for the Content Manager: AI Cinema's is the Admin's (06/12/2026)", async () => {
-    await manager.upload('/me/signature', { field: 'file', name: 'chu-ky.png', content: SIGNATURE_PNG }, {}, 403);
+  it("keeps AI Cinema's signature image in the platform settings, not in any staff profile (11/12/2026)", async () => {
+    const png = { field: 'file', name: 'chu-ky.png', content: SIGNATURE_PNG };
+    const admin = await manager.signInAs('admin@aicinema.com');
+    await manager.upload('/me/signature', png, {}, 403);
     await manager.get('/me/signature', 403);
+    await admin.upload('/me/signature', png, {}, 403);
+    await manager.upload('/admin/platform-settings/contract-signature', png, {}, 403);
+
+    await admin.upload('/admin/platform-settings/contract-signature', png, {}, 200);
+
+    await expect(admin.get('/admin/platform-settings/contract-signature')).resolves.toMatchObject({
+      hasSignature: true,
+    });
+    const settings = await manager.get<Record<string, unknown>>('/platform-settings');
+    expect(settings).not.toHaveProperty('contractSignatureStorageKey');
+    expect(settings).toHaveProperty('contractSignatureUpdatedAt');
   });
 
   it('never lets the Content Manager price the template the studio has not answered (05/12/2026)', async () => {
