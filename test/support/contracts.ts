@@ -53,19 +53,19 @@ export async function adminSign(admin: Actor, contractId: string, status = 200):
   return admin.post(`/contracts/${contractId}/sign`, {}, status);
 }
 
-/** The revenue shares a counter offers when a test does not name them: the platform defaults (RS-03). */
-export const DEFAULT_SHARES = { svodSharePercent: 20, tvodSharePercent: 20 };
+/** The commission a counter offers when a test does not name one: the platform default (RS-03). */
+export const DEFAULT_COMMISSION = 20;
 
-/** Content Manager: signs the contract for another cost and revenue shares, opening a new round. */
+/** Content Manager: signs the contract for another cost and commission, opening a new round. */
 export async function adminCounter(
   admin: Actor,
   contractId: string,
   costVnd: number,
   status = 200,
-  shares = DEFAULT_SHARES,
+  commissionPercent = DEFAULT_COMMISSION,
 ): Promise<Row> {
   await ensurePlatformSignature(admin);
-  return admin.post(`/contracts/${contractId}/counter`, { costVnd, ...shares }, status);
+  return admin.post(`/contracts/${contractId}/counter`, { costVnd, commissionPercent }, status);
 }
 
 /** Studio: signs the Content Manager's counter, completing the round. */
@@ -74,14 +74,14 @@ export async function studioSign(studio: Actor, contractId: string, status = 200
   return studio.post(`/studio-portal/contracts/${contractId}/sign`, {}, status);
 }
 
-/** Studio: answers the Content Manager's counter with another cost and revenue shares, and its signature. */
+/** Studio: answers the Content Manager's counter with another cost and commission, and its signature. */
 export async function studioCounter(
   studio: Actor,
   contractId: string,
   costVnd: number,
   status = 200,
-  shares = DEFAULT_SHARES,
+  commissionPercent = DEFAULT_COMMISSION,
 ): Promise<Row> {
   await ensureSignature(studio);
-  return studio.post(`/studio-portal/contracts/${contractId}/counter`, { costVnd, ...shares }, status);
+  return studio.post(`/studio-portal/contracts/${contractId}/counter`, { costVnd, commissionPercent }, status);
 }

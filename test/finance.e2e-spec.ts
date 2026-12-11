@@ -17,15 +17,22 @@ describe('Finance (e2e)', () => {
 
   afterAll(() => app.close());
 
-  it('reads the profit of every movie', async () => {
+  it('reads the profit of every movie and the Monthly plan as the platform revenue, with no BR-48 split', async () => {
     const body = await admin.get<{
-      currentPeriod: string;
-      totals: { productionCostVnd: number; episodeSalesVnd: number; planShareVnd: number };
+      totals: {
+        productionCostVnd: number;
+        revenueVnd: number;
+        planRevenueVnd: number;
+        platformProfitVnd: number;
+        profitVnd: number;
+      };
+      planMonths: { period: string; revenueVnd: number }[];
       films: { profitVnd: number }[];
     }>('/admin/finance/films');
-    expect(body.currentPeriod).toMatch(/^\d{4}-\d{2}$/);
     expect(body.totals.productionCostVnd).toEqual(expect.any(Number));
-    expect(body.totals.episodeSalesVnd).toEqual(expect.any(Number));
+    expect(body.totals.revenueVnd).toEqual(expect.any(Number));
+    expect(body.totals.platformProfitVnd).toBe(body.totals.planRevenueVnd + body.totals.profitVnd);
+    expect(body.planMonths.every((m) => /^\d{4}-\d{2}$/.test(m.period))).toBe(true);
     expect(Array.isArray(body.films)).toBe(true);
     await admin.post('/admin/finance/revenue-allocations/2026-01/run', {}, 404);
   });
