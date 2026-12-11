@@ -35,6 +35,11 @@ model Contract {
   /// FINAL copy prints the same ceiling as the copy signed first even if the budget moved meanwhile.
   ceilingVnd      BigInt?             @map("ceiling_vnd")
   proposedBy      ContractProposedBy? @map("proposed_by")
+  /// Studio revenue share (11/12/2026), negotiated with the cost on every round, whole percent within the Admin's
+  /// ceilings: of the film's Monthly-plan share (SVOD) and of its episode unlocks (TVOD). Null until the studio signs
+  /// round 1; a contract signed before revenue sharing existed has none and shares nothing.
+  svodSharePercent Int?               @map("svod_share_percent") @db.SmallInt
+  tvodSharePercent Int?               @map("tvod_share_percent") @db.SmallInt
   status          ContractStatus      @default(SENT)
   terms           String              @db.Text
   /// When the Admin uploaded its signature for this round (no click-to-sign since 10/11/2026).
@@ -55,6 +60,8 @@ model Contract {
   createdBy     User                @relation("ContractCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
   documents     ContractDocument[]
   signatures    ContractSignature[]
+  statementLines StatementLine[]
+  payments       StudioPayment[]
 
   @@index([projectId, createdAt])
   @@index([handoffId, round])

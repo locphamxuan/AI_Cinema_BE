@@ -8,8 +8,8 @@ enum ProductionCostEntryType {
 }
 
 /// Production cost of a movie in VND, append-only (BR-45, BR-46): the budget is the sum of the entries.
-/// A mistake is fixed with a CORRECTION entry, never by editing a row. The studio is paid a fixed agreed fee
-/// outside the platform (no revenue share); the platform only records it to work out profit and loss.
+/// A mistake is fixed with a CORRECTION entry, never by editing a row. The studio is paid its fixed agreed fee
+/// outside the platform; since 11/12/2026 it also earns the revenue share of its contract (settlement.prisma).
 model ProductionCostEntry {
   id          String                  @id @default(uuid()) @db.Uuid
   projectId   String                  @map("project_id") @db.Uuid

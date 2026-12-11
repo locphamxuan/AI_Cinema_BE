@@ -61,6 +61,7 @@ model Episode {
     views              EpisodeView[]
     watchStats         EpisodeWatchStat[]
     watchRooms         WatchRoom[]
+    statementLines     StatementLine[]
 
     @@unique([movieId, episodeNumber])
     @@index([movieId, status])
