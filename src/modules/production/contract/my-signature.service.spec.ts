@@ -22,7 +22,6 @@ describe('MySignatureService', () => {
     user: {
       findUnique: jest.fn(() => Promise.resolve(row)),
       findUniqueOrThrow: jest.fn(() => Promise.resolve(row)),
-      findFirst: jest.fn(() => Promise.resolve(row.signatureStorageKey ? row : null)),
       update: jest.fn(({ data }: { data: typeof row }) => {
         row = { ...row, ...data };
         return Promise.resolve(row);
@@ -68,20 +67,6 @@ describe('MySignatureService', () => {
     await service.upload('u1', file(pngImage()));
 
     await expect(service.forSigning('u1')).resolves.toMatchObject({ mimeType: 'image/png', width: 300 });
-  });
-
-  it("gives AI Cinema's image from the latest active Admin upload, and names the Admin when there is none", async () => {
-    await expect(service.forPlatformSigning()).rejects.toMatchObject({
-      response: { details: { reason: 'PLATFORM_SIGNATURE_MISSING' } },
-    });
-    await service.upload('admin-1', file(pngImage()));
-
-    await expect(service.forPlatformSigning()).resolves.toMatchObject({ mimeType: 'image/png', width: 300 });
-    expect(prisma.user.findFirst).toHaveBeenLastCalledWith({
-      where: { role: 'ADMIN', isActive: true, signatureStorageKey: { not: null } },
-      orderBy: { signatureUpdatedAt: 'desc' },
-      select: { signatureStorageKey: true },
-    });
   });
 
   it('removes the image from the profile and from storage', async () => {

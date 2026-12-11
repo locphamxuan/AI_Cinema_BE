@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { PrismaService } from 'src/infrastructure/prisma/prisma.service';
-import { PlatformSettingService, SETTINGS_CACHE_TTL_MS } from './platform-setting.service';
+import type { PlatformSetting } from '@prisma/client';
+import { PlatformSettingService, publicSettings, SETTINGS_CACHE_TTL_MS } from './platform-setting.service';
 
 describe('PlatformSettingService', () => {
   const stored = {
@@ -85,5 +86,12 @@ describe('PlatformSettingService', () => {
     await service.update({ episodeCoinPriceMax: 80 }, 'admin-id');
     await expect(service.get()).resolves.toBe(updated);
     expect(prisma.platformSetting.upsert).toHaveBeenCalledTimes(1);
+  });
+
+  it("never hands out the storage key of AI Cinema's signature image (11/12/2026)", () => {
+    const row = { ...stored, contractSignatureStorageKey: 'signatures/platform/x.png' } as unknown as PlatformSetting;
+
+    expect(publicSettings(row)).not.toHaveProperty('contractSignatureStorageKey');
+    expect(publicSettings(row)).toMatchObject({ episodeCoinPriceMax: 50 });
   });
 });

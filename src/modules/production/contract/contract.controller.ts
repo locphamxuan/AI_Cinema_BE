@@ -56,7 +56,7 @@ export class ContractController {
   @RequirePermission(PERMISSION.CONTRACT_MANAGE)
   @ApiOperation({
     summary:
-      "Content Manager: agree with the studio's cost; the Admin's AI Cinema signature image is drawn in, both signatures complete the contract and the FINAL copy is rendered",
+      "Content Manager: agree with the studio's cost; AI Cinema's signature image from the platform settings is drawn in, both signatures complete the contract and the FINAL copy is rendered",
   })
   sign(@Param('contractId', ID) contractId: string, @CurrentUser() user: AuthenticatedUser) {
     return this.contracts.sign(contractId, user);
@@ -67,7 +67,7 @@ export class ContractController {
   @RequirePermission(PERMISSION.CONTRACT_MANAGE)
   @ApiOperation({
     summary:
-      "Content Manager: answer the studio's own offer with a new cost and revenue shares, signed with the AI Cinema signature image the Admin uploaded; the studio then signs it",
+      "Content Manager: answer the studio's own offer with a new cost and revenue shares, signed with AI Cinema's signature image from the platform settings; the studio then signs it",
   })
   counter(
     @Param('contractId', ID) contractId: string,

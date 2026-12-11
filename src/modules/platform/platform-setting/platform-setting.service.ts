@@ -64,6 +64,15 @@ export class PlatformSettingService {
   }
 }
 
+/**
+ * The settings as clients read them: AI Cinema's signature image is shown only through its own Admin route
+ * (`admin/platform-settings/contract-signature`), so its private storage key never leaves the server.
+ */
+export function publicSettings(row: PlatformSetting): Omit<PlatformSetting, 'contractSignatureStorageKey'> {
+  const { contractSignatureStorageKey: _key, ...settings } = row;
+  return settings;
+}
+
 /** The share printed on a new contract must be one the sides may propose. */
 function assertDefaultWithinMax(source: string, defaultPercent: number, maxPercent: number): void {
   if (defaultPercent <= maxPercent) return;
