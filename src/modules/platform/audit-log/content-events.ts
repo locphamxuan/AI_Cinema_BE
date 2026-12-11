@@ -101,6 +101,14 @@ export const CONTENT_EVENT = {
   SUPPORT_KNOWLEDGE_DELETED: 'SUPPORT_KNOWLEDGE_DELETED',
   // MF-5 finance (Admin only)
   REVENUE_ALLOCATED: 'REVENUE_ALLOCATED',
+  // Studio revenue sharing (11/12/2026): platform-wide, no project_id on the audit row.
+  SETTLEMENT_CALCULATED: 'SETTLEMENT_CALCULATED',
+  SETTLEMENT_FINALIZED: 'SETTLEMENT_FINALIZED',
+  STATEMENT_ADJUSTED: 'STATEMENT_ADJUSTED',
+  STATEMENT_ACKNOWLEDGED: 'STATEMENT_ACKNOWLEDGED',
+  STATEMENT_DISPUTED: 'STATEMENT_DISPUTED',
+  STATEMENT_DISPUTE_RESOLVED: 'STATEMENT_DISPUTE_RESOLVED',
+  STUDIO_PAYMENT_RECORDED: 'STUDIO_PAYMENT_RECORDED',
   // Genre catalog (07/12/2026): platform-wide, no project_id on the audit row.
   GENRE_CREATED: 'GENRE_CREATED',
   GENRE_UPDATED: 'GENRE_UPDATED',
@@ -148,4 +156,7 @@ export type AuditEntity =
   | 'SupportMessage'
   // MF-5 finance: platform-wide, no movie_id on the audit row.
   | 'RevenueAllocation'
+  | 'SettlementPeriod'
+  | 'StudioStatement'
+  | 'StudioPayment'
   | 'Genre';

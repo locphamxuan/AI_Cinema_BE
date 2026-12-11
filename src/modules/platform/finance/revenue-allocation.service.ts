@@ -11,21 +11,21 @@ interface MovieWatch {
   seconds: bigint;
 }
 
-export interface AllocationShare extends MovieWatch {
-  allocatedVnd: bigint;
-}
-
 /**
- * Splits `poolVnd` by watch seconds, rounding down, then hands the VND lost to rounding to the movies with the
- * largest remainders one by one, so the shares always add up to the pool.
+ * Splits `poolVnd` by watch seconds, rounding down, then hands the VND lost to rounding to the entries with the
+ * largest remainders one by one, so the shares always add up to the pool. Used for the movies of a month (BR-48) and
+ * for the contracts of one movie (studio revenue sharing).
  */
-export function splitPool(poolVnd: bigint, watches: MovieWatch[]): AllocationShare[] {
+export function splitPool<T extends { seconds: bigint }>(
+  poolVnd: bigint,
+  watches: T[],
+): (T & { allocatedVnd: bigint })[] {
   const total = watches.reduce((sum, w) => sum + w.seconds, 0n);
   if (total === 0n || poolVnd <= 0n) return watches.map((w) => ({ ...w, allocatedVnd: 0n }));
-  const shares = watches.map((w) => ({
-    ...w,
-    allocatedVnd: (poolVnd * w.seconds) / total,
-    remainder: (poolVnd * w.seconds) % total,
+  const shares = watches.map((watch) => ({
+    watch,
+    allocatedVnd: (poolVnd * watch.seconds) / total,
+    remainder: (poolVnd * watch.seconds) % total,
   }));
   let left = poolVnd - shares.reduce((sum, s) => sum + s.allocatedVnd, 0n);
   const byRemainder = [...shares].sort((a, b) => (b.remainder > a.remainder ? 1 : b.remainder < a.remainder ? -1 : 0));
@@ -34,7 +34,7 @@ export function splitPool(poolVnd: bigint, watches: MovieWatch[]): AllocationSha
     share.allocatedVnd += 1n;
     left -= 1n;
   }
-  return shares.map((s) => ({ movieId: s.movieId, seconds: s.seconds, allocatedVnd: s.allocatedVnd }));
+  return shares.map((s) => ({ ...s.watch, allocatedVnd: s.allocatedVnd }));
 }
 
 /**
