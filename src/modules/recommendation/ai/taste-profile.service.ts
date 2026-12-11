@@ -2,7 +2,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { Prisma, TasteProfileStrategy } from '@prisma/client';
 import { APP_CONFIG, type AppConfig } from 'src/config/app-config';
 import { PrismaService } from 'src/infrastructure/prisma/prisma.service';
-import type { JobQueue } from 'src/infrastructure/queue/job-queue.service';
+import { JobQueue } from 'src/infrastructure/queue/job-queue.service';
 import { LISTED, loadPopularity } from '../recommendation-catalog';
 import type { ProgressRow } from '../recommendation-taste';
 import {
