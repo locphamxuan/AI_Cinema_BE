@@ -1,5 +1,5 @@
 import type { AppConfig } from 'src/config/app-config';
-import type { ChatClient } from 'src/infrastructure/ai/llm-client';
+import type { ChatClient, ChatResult } from 'src/infrastructure/ai/llm-client';
 import type { PrismaService } from 'src/infrastructure/prisma/prisma.service';
 import { AiRerankerService, parseRerankItems, sanitizeReason, type RerankInput } from './ai-reranker.service';
 import type { RecommendationAiLogService } from './recommendation-ai.log.service';
@@ -234,9 +234,12 @@ describe('AiRerankerService.rerankRanked', () => {
   it('serves the hybrid order unchanged when the provider is too slow (soft budget)', async () => {
     jest.useFakeTimers();
     try {
-      const chat = { model: 'gemini-test', chat: jest.fn(() => new Promise(() => {})) };
-      const { service } = buildService(chat);
+      const chat: ChatClient = {
+        model: 'gemini-test',
+        chat: jest.fn(() => new Promise<ChatResult>(() => {})),
+      };
 
+      const { service } = buildService(chat);
       const pending = service.rerankRanked(ranked(), opts);
       await jest.advanceTimersByTimeAsync(1500);
 
