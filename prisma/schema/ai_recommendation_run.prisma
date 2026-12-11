@@ -1,0 +1,30 @@
+enum RecommendationRunStatus {
+  OK
+  FALLBACK
+  ERROR
+}
+
+/// Observability log of AI recommendation runs: one row per LLM re-rank attempt. Stores only
+/// operational metadata (surface, model, token counts, latency, status) — never prompts,
+/// responses or personal data. `user_id` deliberately has no foreign key so rows survive a
+/// member deletion; retention is handled by the cleanup job.
+model AiRecommendationRun {
+  id               String                  @id @default(uuid()) @db.Uuid
+  userId           String?                 @map("user_id") @db.Uuid
+  surface          String                  @db.VarChar(30)
+  mode             String                  @db.VarChar(20)
+  model            String?                 @db.VarChar(100)
+  candidateCount   Int                     @map("candidate_count")
+  resultCount      Int                     @map("result_count")
+  latencyMs        Int                     @map("latency_ms")
+  promptTokens     Int?                    @map("prompt_tokens")
+  completionTokens Int?                    @map("completion_tokens")
+  status           RecommendationRunStatus @default(OK)
+  fallbackReason   String?                 @map("fallback_reason") @db.VarChar(200)
+  createdAt        DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([createdAt])
+  @@index([userId, createdAt])
+  @@index([surface, createdAt])
+  @@map("ai_recommendation_runs")
+}

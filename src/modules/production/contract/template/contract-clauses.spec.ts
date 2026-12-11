@@ -29,6 +29,18 @@ describe('contract clauses', () => {
     expect(lines[0]).not.toContain('bằng giá trị Bên A đề nghị');
   });
 
+  it('prints the commission of the round on episode unlocks, from the publish date, paid against what is owed', () => {
+    const text = article3({ ...DRAFT, commissionPercent: 35 }).join('\n');
+    expect(text).toContain(
+      '3.6. Ngoài giá trị Hợp đồng, Bên B được hưởng hoa hồng 35% doanh thu mở khóa từng tập phim',
+    );
+    expect(text).toContain('kể từ ngày tập phim được phát hành');
+    expect(text).toContain('Doanh thu gói Tháng thuộc về Bên A, không tính hoa hồng');
+    expect(text).toContain('không trừ phí cổng thanh toán');
+    expect(text).toContain('3.7. Hoa hồng phát sinh, số đã thanh toán và số còn lại');
+    expect(text).not.toContain('bảng kê');
+  });
+
   it('counts seasons too when the film has them (annex grouped by season)', () => {
     expect(episodeCount(DRAFT.episodes)).toBe('2 tập');
     const seasons = [

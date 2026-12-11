@@ -26,6 +26,7 @@ model Studio {
   handoffs  StudioHandoff[]
   accounts  User[]          @relation("StudioAccounts")
   contracts Contract[]
+  payments  StudioPayment[]
 
   @@map("studios")
 }

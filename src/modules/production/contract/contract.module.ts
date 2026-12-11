@@ -11,11 +11,13 @@ import { ContractController } from './contract.controller';
 import { ContractService } from './contract.service';
 import { MySignatureController } from './my-signature.controller';
 import { MySignatureService } from './my-signature.service';
+import { PlatformSignatureController } from './platform-signature.controller';
+import { PlatformSignatureService } from './platform-signature.service';
 import { ContractTemplateService } from './template/contract-template.service';
 
 @Module({
   imports: [ProductionCostModule, StudioModule, PlatformSettingModule],
-  controllers: [ContractController, MySignatureController],
+  controllers: [ContractController, MySignatureController, PlatformSignatureController],
   providers: [
     ContractService,
     StudioContractService,
@@ -25,6 +27,7 @@ import { ContractTemplateService } from './template/contract-template.service';
     ContractDocumentService,
     ContractTemplateService,
     MySignatureService,
+    PlatformSignatureService,
   ],
   exports: [ContractService, StudioContractService, ContractDocumentService, ContractTemplateService],
 })

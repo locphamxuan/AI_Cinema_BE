@@ -39,6 +39,7 @@ export const DRAFT: ContractDraft = {
   ],
   costVnd: 200_000_000,
   budgetVnd: 200_000_000,
+  commissionPercent: 25,
   partyA: platformParty(PLATFORM),
   partyB: studioParty(STUDIO),
 };

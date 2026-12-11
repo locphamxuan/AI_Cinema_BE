@@ -1,5 +1,6 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { IsBoolean, IsInt, IsOptional, Max, Min } from 'class-validator';
+import { IsCommissionPercent } from 'src/common/validation/commission-percent';
 import { ContractPartySettingsDto } from './contract-party-settings.dto';
 
 /** Only the fields sent are changed; the contract party of the platform (Bên A) is part of the settings. */
@@ -83,4 +84,12 @@ export class UpdatePlatformSettingRequestDto extends ContractPartySettingsDto {
   @IsBoolean()
   @IsOptional()
   refundOnRemoval?: boolean;
+
+  @ApiPropertyOptional({
+    example: 20,
+    description: 'Studio commission on episode unlocks printed on a new contract (%); either side may propose another.',
+  })
+  @IsCommissionPercent()
+  @IsOptional()
+  defaultCommissionPercent?: number;
 }

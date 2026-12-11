@@ -35,6 +35,10 @@ model Contract {
   /// FINAL copy prints the same ceiling as the copy signed first even if the budget moved meanwhile.
   ceilingVnd      BigInt?             @map("ceiling_vnd")
   proposedBy      ContractProposedBy? @map("proposed_by")
+  /// Studio commission (11/12/2026): whole percent of the main Coins members spend unlocking the episodes this contract
+  /// delivered, negotiated with the cost on every round (0-100, no ceiling). Null until the studio signs round 1; a
+  /// contract signed before commissions existed has none and earns nothing.
+  commissionPercent Int?              @map("commission_percent") @db.SmallInt
   status          ContractStatus      @default(SENT)
   terms           String              @db.Text
   /// When the Admin uploaded its signature for this round (no click-to-sign since 10/11/2026).
@@ -55,6 +59,7 @@ model Contract {
   createdBy     User                @relation("ContractCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
   documents     ContractDocument[]
   signatures    ContractSignature[]
+  payments      StudioPayment[]
 
   @@index([projectId, createdAt])
   @@index([handoffId, round])

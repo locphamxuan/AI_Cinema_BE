@@ -2,6 +2,7 @@ import {
   DEFAULT_MAX_CONCURRENT_STREAMS,
   DEFAULT_MAX_REGISTERED_DEVICES,
   deviceLimitsOf,
+  maxNewDevicesPer30DaysOf,
   maxConcurrentStreamsOf,
   maxRegisteredDevicesOf,
 } from './device-eligibility.port';
@@ -58,11 +59,13 @@ describe('maxRegisteredDevicesOf and deviceLimitsOf (BR-34)', () => {
       {
         maxRegisteredDevices: 4,
         maxConcurrentStreams: 3,
+        maxNewDevicesPer30Days: null,
       },
     );
     expect(deviceLimitsOf(null)).toEqual({
       maxRegisteredDevices: DEFAULT_MAX_REGISTERED_DEVICES,
       maxConcurrentStreams: DEFAULT_MAX_CONCURRENT_STREAMS,
+      maxNewDevicesPer30Days: null,
     });
     expect(DEFAULT_MAX_REGISTERED_DEVICES).toBe(1);
   });
@@ -71,10 +74,23 @@ describe('maxRegisteredDevicesOf and deviceLimitsOf (BR-34)', () => {
     expect(deviceLimitsOf({ code: 'free', features: { maxDevices: 1, maxQuality: '720p' } })).toEqual({
       maxRegisteredDevices: 1,
       maxConcurrentStreams: 1,
+      maxNewDevicesPer30Days: null,
     });
     expect(deviceLimitsOf({ code: 'monthly', features: { maxDevices: 3 } })).toEqual({
       maxRegisteredDevices: 3,
       maxConcurrentStreams: 3,
+      maxNewDevicesPer30Days: null,
     });
+  });
+
+  it('reads the new-device limit only from the plan, never a default (10/12/2026)', () => {
+    expect(maxNewDevicesPer30DaysOf({ maxNewDevicesPer30Days: 6 })).toBe(6);
+    expect(maxNewDevicesPer30DaysOf({ maxNewDevicesPer30Days: 0 })).toBeNull();
+    expect(maxNewDevicesPer30DaysOf({ maxNewDevicesPer30Days: '6' })).toBeNull();
+    expect(maxNewDevicesPer30DaysOf(null)).toBeNull();
+    expect(
+      deviceLimitsOf({ code: 'MONTHLY', features: { maxRegisteredDevices: 4, maxNewDevicesPer30Days: 6 } })
+        .maxNewDevicesPer30Days,
+    ).toBe(6);
   });
 });

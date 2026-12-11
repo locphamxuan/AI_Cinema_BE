@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 import { ContractProposedBy, ContractStatus, ProjectStatus, type Prisma } from '@prisma/client';
 import type { PrismaTx } from 'src/infrastructure/prisma/prisma.service';
 import { PROJECT_REF } from 'src/modules/production/project-access/project-relations';
@@ -56,24 +56,26 @@ export function assertContractStatus(
  * signature racing them waits instead of deadlocking, and the budget it reads cannot move until it commits.
  */
 /**
- * Owner, 05/12/2026: the template is AI Cinema's offer at the production budget, so the Content Manager proposes
- * another price only once the studio named a price of its own on a signed round, never on the template itself nor
- * when the studio simply signed the budget printed on it.
+ * Owner, 05/12/2026: the template is AI Cinema's offer at the production budget (and, since 11/12/2026, at the default
+ * commission), so the Content Manager proposes another offer only once the studio named one of its own on a
+ * signed round, never on the template itself nor when the studio simply signed the terms printed on it.
  */
 export function studioNamedPrice(
-  contract: Pick<Detailed, 'status' | 'proposedBy' | 'round' | 'costVnd' | 'ceilingVnd'>,
+  contract: Pick<Detailed, 'status' | 'proposedBy' | 'round' | 'costVnd' | 'ceilingVnd' | 'commissionPercent'>,
 ): boolean {
   if (contract.status !== ContractStatus.STUDIO_SIGNED || contract.proposedBy !== ContractProposedBy.STUDIO) {
     return false;
   }
-  // Rounds signed before 05/12/2026 marked an accepted template as the studio's: the same price is no offer.
-  return !(contract.round === 1 && contract.costVnd !== null && contract.costVnd === contract.ceilingVnd);
+  // Rounds signed before 05/12/2026 marked an accepted template as the studio's: the same price is no offer. Those
+  // rounds predate commissions; a later round at the budget may still be the studio's offer of another commission.
+  const legacy = contract.commissionPercent === null;
+  return !(legacy && contract.round === 1 && contract.costVnd !== null && contract.costVnd === contract.ceilingVnd);
 }
 
 export function assertStudioNamedPrice(contract: Detailed): void {
   if (studioNamedPrice(contract)) return;
   throw new ConflictException({
-    message: 'Another price is proposed only after the studio proposed one of its own',
+    message: 'Another offer is proposed only after the studio proposed one of its own',
     details: { reason: 'NO_STUDIO_OFFER' },
   });
 }
@@ -93,13 +95,6 @@ export async function lockedContract(tx: PrismaTx, contractId: string, studioId?
   return tx.contract.findUniqueOrThrow({ where: { id: contractId }, include: CONTRACT_DETAIL });
 }
 
-/** A counter-offer must change the price: the same cost is answered by signing the round instead. */
-export function assertNewCost(contract: Pick<Detailed, 'costVnd'>, costVnd: number): void {
-  if (contract.costVnd !== null && BigInt(costVnd) === contract.costVnd) {
-    throw new BadRequestException('The new cost is the same as the cost of this round; sign the round instead');
-  }
-}
-
 export function reloadContract(tx: PrismaTx, contractId: string): Promise<Detailed> {
   return tx.contract.findUniqueOrThrow({ where: { id: contractId }, include: CONTRACT_DETAIL });
 }
@@ -114,6 +109,7 @@ export async function openNextRound(
     | 'createdAt'
     | 'costVnd'
     | 'ceilingVnd'
+    | 'commissionPercent'
     | 'proposedBy'
     | 'status'
     | 'adminSignedAt'

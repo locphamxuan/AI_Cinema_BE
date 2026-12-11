@@ -13,7 +13,9 @@ export class FinanceController {
 
   @Get('films')
   @RequirePermission(PERMISSION.FINANCE_REPORT_READ)
-  @ApiOperation({ summary: 'Per movie: cost, episode sales less refunds, Monthly-plan share, profit' })
+  @ApiOperation({
+    summary: 'Per movie: cost, episode unlocks less refunds, studio commission, profit; Monthly-plan revenue per month',
+  })
   filmFinance() {
     return this.films.films();
   }

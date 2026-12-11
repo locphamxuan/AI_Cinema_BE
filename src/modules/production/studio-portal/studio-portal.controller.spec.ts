@@ -46,12 +46,13 @@ describe('StudioPortalController', () => {
   it('records every signature against both the studio and the account that signed', async () => {
     const { controller, contracts } = portalController();
     const actor = { studioId: 'st1', userId: 'u-studio' };
-    await controller.propose('k1', { costVnd: 150_000_000 }, user);
-    expect(contracts.propose).toHaveBeenCalledWith('k1', 150_000_000, actor);
+    await controller.propose('k1', { costVnd: 150_000_000, commissionPercent: 30 }, user);
+    expect(contracts.propose).toHaveBeenCalledWith('k1', { costVnd: 150_000_000, commissionPercent: 30 }, actor);
     await controller.sign('k1', user);
     expect(contracts.studioSign).toHaveBeenCalledWith('k1', actor);
-    await controller.counter('k1', { costVnd: 160_000_000 }, user);
-    expect(contracts.studioCounter).toHaveBeenCalledWith('k1', 160_000_000, actor);
+    const offer = { costVnd: 160_000_000, commissionPercent: 25 };
+    await controller.counter('k1', offer, user);
+    expect(contracts.studioCounter).toHaveBeenCalledWith('k1', offer, actor);
   });
 
   it('starts and completes a direct upload of a film for the episode', async () => {

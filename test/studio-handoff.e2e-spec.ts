@@ -113,9 +113,12 @@ describe('Studio contract and hand-off (e2e)', () => {
     await adminSign(manager, template.id, 409);
     await proposeCost(studio, template.id, 45_000_500, 400);
     await proposeCost(studio, template.id, 45_000_000);
+    // The commission is negotiated with the cost, any whole percent from 0 to 100 (RS-03, no ceiling since 11/12/2026).
+    await adminCounter(manager, template.id, PROJECT_BUDGET_VND, 400, 101);
     // Since 2026-12-01 a counter above the budget is allowed: signing it raises the budget.
     const countered = (await adminCounter(manager, template.id, PROJECT_BUDGET_VND + 5_000_000)) as Contract;
     expect(countered).toMatchObject({ round: 2, status: 'ADMIN_COUNTERED', costVnd: PROJECT_BUDGET_VND + 5_000_000 });
+    expect(countered).toMatchObject({ commissionPercent: 20 });
     const again = (await studioCounter(studio, countered.id, HANDOFF_FEE_VND)) as Contract;
     expect(again).toMatchObject({ round: 3, status: 'STUDIO_SIGNED' });
     const signed = (await adminSign(manager, again.id)) as Contract;

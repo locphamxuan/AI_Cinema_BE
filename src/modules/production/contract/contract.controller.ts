@@ -7,7 +7,7 @@ import { CurrentUser } from 'src/common/decorators/current-user.decorator';
 import { RequirePermission } from 'src/common/decorators/require-permission.decorator';
 import { ContractDocumentService } from './contract-document.service';
 import { ContractService } from './contract.service';
-import { ContractCostRequestDto, CreateContractRequestDto } from './dto/contract.request.dto';
+import { ContractOfferRequestDto, CreateContractRequestDto } from './dto/contract.request.dto';
 import { ContractTemplateService } from './template/contract-template.service';
 
 const ID = new ParseUUIDPipe({ version: '4' });
@@ -38,6 +38,13 @@ export class ContractController {
     return this.contracts.resend(projectId, dto.terms, user);
   }
 
+  @Get('contracts/default-commission')
+  @RequirePermission(PERMISSION.CONTRACT_MANAGE)
+  @ApiOperation({ summary: 'The studio commission on episode unlocks a new contract prints (%)' })
+  defaultCommission() {
+    return this.contracts.defaultCommission();
+  }
+
   @Get('projects/:projectId/contracts')
   @ApiOperation({ summary: 'Every negotiation round of the project with its studio' })
   list(@Param('projectId', ID) projectId: string, @CurrentUser() user: AuthenticatedUser) {
@@ -49,7 +56,7 @@ export class ContractController {
   @RequirePermission(PERMISSION.CONTRACT_MANAGE)
   @ApiOperation({
     summary:
-      "Content Manager: agree with the studio's cost; the Admin's AI Cinema signature image is drawn in, both signatures complete the contract and the FINAL copy is rendered",
+      "Content Manager: agree with the studio's cost; AI Cinema's signature image from the platform settings is drawn in, both signatures complete the contract and the FINAL copy is rendered",
   })
   sign(@Param('contractId', ID) contractId: string, @CurrentUser() user: AuthenticatedUser) {
     return this.contracts.sign(contractId, user);
@@ -60,14 +67,14 @@ export class ContractController {
   @RequirePermission(PERMISSION.CONTRACT_MANAGE)
   @ApiOperation({
     summary:
-      'Content Manager: sign the contract for a new cost with the AI Cinema signature image the Admin uploaded (on the template or on the studio offer); the studio then signs it',
+      "Content Manager: answer the studio's own offer with a new cost and commission, signed with AI Cinema's signature image from the platform settings; the studio then signs it",
   })
   counter(
     @Param('contractId', ID) contractId: string,
-    @Body() dto: ContractCostRequestDto,
+    @Body() dto: ContractOfferRequestDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.contracts.counter(contractId, dto.costVnd, user);
+    return this.contracts.counter(contractId, dto, user);
   }
 
   @Get('contracts/:contractId/documents')

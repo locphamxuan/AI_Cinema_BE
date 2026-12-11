@@ -3,12 +3,14 @@ import { ContractDocumentSide, ContractProposedBy, ContractStatus } from '@prism
 import type { PrismaService } from 'src/infrastructure/prisma/prisma.service';
 import type { AuditLogService } from 'src/modules/platform/audit-log/audit-log.service';
 import type { NotificationService } from 'src/modules/platform/notification/notification.service';
+import type { PlatformSettingService } from 'src/modules/platform/platform-setting/platform-setting.service';
 import type { ContractCompletionService } from './contract-completion.service';
 import type { ContractHandoffService } from './contract-handoff.service';
 import type { ContractSignatureService, PreparedSignature } from './contract-signature.service';
 import { StudioContractService } from './contract-studio.service';
 
 const ACTOR = { studioId: 's1', userId: 'studio-user' };
+const SETTINGS = { defaultCommissionPercent: 20 };
 const SIGNED_AT = new Date('2026-11-10T06:00:00.000Z');
 const PREPARED: PreparedSignature = {
   projectId: 'p1',
@@ -43,6 +45,7 @@ const contract = (overrides: Record<string, unknown> = {}) => ({
   handoffId: null,
   round: 1,
   costVnd: null,
+  commissionPercent: null,
   status: ContractStatus.SENT,
   terms: 'Điều khoản',
   adminSignedAt: null,
@@ -83,6 +86,7 @@ describe('StudioContractService', () => {
   const notifications = { notify: jest.fn(), adminIds: jest.fn(), studioAccountIds: jest.fn() };
   const auditLog = { record: jest.fn() };
   const handoffs = { budgetOf: jest.fn(), ceiling: jest.fn() };
+  const settings = { get: jest.fn() };
   const service = new StudioContractService(
     prisma as unknown as PrismaService,
     signatures as unknown as ContractSignatureService,
@@ -90,10 +94,12 @@ describe('StudioContractService', () => {
     notifications as unknown as NotificationService,
     auditLog as unknown as AuditLogService,
     handoffs as unknown as ContractHandoffService,
+    settings as unknown as PlatformSettingService,
   );
 
   beforeEach(() => {
     jest.clearAllMocks();
+    settings.get.mockResolvedValue(SETTINGS);
     notifications.adminIds.mockResolvedValue(['admin']);
     notifications.studioAccountIds.mockResolvedValue(['studio-user']);
     db.contract.findUnique.mockResolvedValue({ id: 'c1', studioId: 's1', project: { status: 'DRAFT' } });
@@ -123,7 +129,7 @@ describe('StudioContractService', () => {
       .mockResolvedValue(contract({ status: ContractStatus.STUDIO_SIGNED }));
     handoffs.ceiling.mockResolvedValue(200_000_000);
 
-    await service.propose('c1', 250_000_000, ACTOR);
+    await service.propose('c1', { costVnd: 250_000_000 }, ACTOR);
 
     expect(db.contract.update).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -143,7 +149,7 @@ describe('StudioContractService', () => {
       .mockResolvedValue(contract({ status: ContractStatus.STUDIO_SIGNED }));
     handoffs.ceiling.mockResolvedValue(200_000_000);
 
-    await service.propose('c1', undefined, ACTOR);
+    await service.propose('c1', {}, ACTOR);
 
     expect(signatures.prepare).toHaveBeenCalledWith('p1', ContractDocumentSide.STUDIO, ACTOR.userId);
     expect(handoffs.ceiling).toHaveBeenCalledWith(db, 'p1', null);
@@ -152,11 +158,47 @@ describe('StudioContractService', () => {
         data: expect.objectContaining({
           costVnd: 200_000_000n,
           ceilingVnd: 200_000_000n,
-          // The budget printed on the template stays AI Cinema's offer (owner, 05/12/2026).
+          commissionPercent: 20,
+          // The budget and commission printed on the template stay AI Cinema's offer (owner, 05/12/2026).
           proposedBy: ContractProposedBy.ADMIN,
         }),
       }),
     );
+  });
+
+  it('takes another commission at the budget as the studio offer, with no ceiling, drawn into its signed copy', async () => {
+    db.contract.findFirst.mockResolvedValue(contract());
+    db.contract.findUniqueOrThrow
+      .mockResolvedValueOnce(contract())
+      .mockResolvedValue(contract({ status: ContractStatus.STUDIO_SIGNED }));
+    handoffs.ceiling.mockResolvedValue(200_000_000);
+
+    await service.propose('c1', { commissionPercent: 85 }, ACTOR);
+
+    expect(signatures.render).toHaveBeenCalledWith(
+      'c1',
+      PREPARED,
+      ACTOR.userId,
+      false,
+      expect.objectContaining({ commissionPercent: 85 }),
+    );
+    expect(db.contract.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          costVnd: 200_000_000n,
+          commissionPercent: 85,
+          proposedBy: ContractProposedBy.STUDIO,
+        }),
+      }),
+    );
+    expect(auditLog.record).toHaveBeenCalledWith(
+      expect.objectContaining({ payload: { costVnd: 200_000_000, commissionPercent: 85 } }),
+      db,
+    );
+  });
+
+  it('serves the default commission to the signing form', async () => {
+    await expect(service.defaultCommission()).resolves.toEqual({ defaultCommissionPercent: 20 });
   });
 
   it('records the ceiling of the day next to a lower cost, so every copy of the round prints it', async () => {
@@ -166,7 +208,7 @@ describe('StudioContractService', () => {
       .mockResolvedValue(contract({ status: ContractStatus.STUDIO_SIGNED }));
     handoffs.ceiling.mockResolvedValue(200_000_000);
 
-    await service.propose('c1', 150_000_000, ACTOR);
+    await service.propose('c1', { costVnd: 150_000_000 }, ACTOR);
 
     expect(db.contract.update).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ costVnd: 150_000_000n, ceilingVnd: 200_000_000n }) }),
@@ -178,7 +220,7 @@ describe('StudioContractService', () => {
     db.contract.findUniqueOrThrow.mockResolvedValue(contract());
     handoffs.ceiling.mockResolvedValue(0);
 
-    await expect(service.propose('c1', undefined, ACTOR)).rejects.toMatchObject({
+    await expect(service.propose('c1', {}, ACTOR)).rejects.toMatchObject({
       response: { details: { reason: 'NO_BUDGET_LEFT' } },
     });
 
@@ -190,7 +232,7 @@ describe('StudioContractService', () => {
     db.contract.findFirst.mockResolvedValue(contract());
     db.studio.findUniqueOrThrow.mockResolvedValue({ ...PROFILE, address: null, representativeTitle: '' });
 
-    await expect(service.propose('c1', undefined, ACTOR)).rejects.toMatchObject({
+    await expect(service.propose('c1', {}, ACTOR)).rejects.toMatchObject({
       response: { details: { reason: 'STUDIO_PROFILE_INCOMPLETE', missing: ['address', 'representativeTitle'] } },
     });
     expect(db.studio.findUniqueOrThrow).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 's1' } }));
@@ -203,7 +245,7 @@ describe('StudioContractService', () => {
       .mockResolvedValueOnce(contract())
       .mockResolvedValue(contract({ status: ContractStatus.STUDIO_SIGNED, costVnd: 150_000_000n }));
 
-    const proposed = await service.propose('c1', 150_000_000, ACTOR);
+    const proposed = await service.propose('c1', { costVnd: 150_000_000 }, ACTOR);
 
     expect(signatures.prepare).toHaveBeenCalledWith('p1', ContractDocumentSide.STUDIO, ACTOR.userId);
     expect(db.contract.update).toHaveBeenCalledWith(
@@ -218,7 +260,7 @@ describe('StudioContractService', () => {
 
   it('never touches a round belonging to another studio', async () => {
     db.contract.findFirst.mockResolvedValue(null);
-    await expect(service.propose('c1', 1_000, { studioId: 'other', userId: 'u' })).rejects.toBeInstanceOf(
+    await expect(service.propose('c1', { costVnd: 1_000 }, { studioId: 'other', userId: 'u' })).rejects.toBeInstanceOf(
       NotFoundException,
     );
     expect(signatures.prepare).not.toHaveBeenCalled();
@@ -243,7 +285,7 @@ describe('StudioContractService', () => {
   it('refuses to sign a round the Admin has not countered, and only one side may answer a round', async () => {
     db.contract.findFirst.mockResolvedValue(contract({ status: ContractStatus.STUDIO_SIGNED }));
     await expect(service.studioSign('c1', ACTOR)).rejects.toBeInstanceOf(ConflictException);
-    await expect(service.propose('c1', 1_000, ACTOR)).rejects.toBeInstanceOf(ConflictException);
+    await expect(service.propose('c1', { costVnd: 1_000 }, ACTOR)).rejects.toBeInstanceOf(ConflictException);
     expect(signatures.prepare).not.toHaveBeenCalled();
   });
 
@@ -256,11 +298,16 @@ describe('StudioContractService', () => {
     db.contract.create.mockResolvedValue(contract({ id: 'c3', round: 2, status: ContractStatus.STUDIO_SIGNED }));
     handoffs.ceiling.mockResolvedValue(190_000_000);
 
-    const next = await service.studioCounter('c1', 180_000_000, ACTOR);
+    const next = await service.studioCounter('c1', { costVnd: 180_000_000, commissionPercent: 20 }, ACTOR);
 
     expect(db.contract.create).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: expect.objectContaining({ studioSignedAt: SIGNED_AT, round: 2, ceilingVnd: 190_000_000n }),
+        data: expect.objectContaining({
+          studioSignedAt: SIGNED_AT,
+          round: 2,
+          ceilingVnd: 190_000_000n,
+          commissionPercent: 20,
+        }),
       }),
     );
     expect(signatures.attach).toHaveBeenCalledWith(db, 'c3', PREPARED, 'studio-user', false);
@@ -278,19 +325,21 @@ describe('StudioContractService', () => {
     expect(signatures.prepare).not.toHaveBeenCalled();
   });
 
-  it("refuses a counter at the Admin's own price, storing nothing", async () => {
+  it("refuses a counter at the Admin's own offer, storing nothing", async () => {
     db.contract.findFirst.mockResolvedValue(
-      contract({ status: ContractStatus.ADMIN_COUNTERED, costVnd: 160_000_000n }),
+      contract({ status: ContractStatus.ADMIN_COUNTERED, costVnd: 160_000_000n, commissionPercent: 20 }),
     );
 
-    await expect(service.studioCounter('c1', 160_000_000, ACTOR)).rejects.toBeInstanceOf(BadRequestException);
+    await expect(
+      service.studioCounter('c1', { costVnd: 160_000_000, commissionPercent: 20 }, ACTOR),
+    ).rejects.toBeInstanceOf(BadRequestException);
     expect(signatures.prepare).not.toHaveBeenCalled();
   });
 
   it('takes the stored objects back when the transaction fails', async () => {
     db.contract.findFirst.mockResolvedValue(contract());
     db.contract.findUniqueOrThrow.mockResolvedValue(contract({ status: ContractStatus.SIGNED }));
-    await expect(service.propose('c1', 1_000, ACTOR)).rejects.toBeInstanceOf(ConflictException);
+    await expect(service.propose('c1', { costVnd: 1_000 }, ACTOR)).rejects.toBeInstanceOf(ConflictException);
     expect(signatures.discard).toHaveBeenCalledWith(PREPARED);
   });
 });

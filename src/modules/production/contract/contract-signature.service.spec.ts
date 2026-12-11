@@ -4,6 +4,7 @@ import { ContractDocumentSide } from '@prisma/client';
 import type { ObjectStorage } from 'src/infrastructure/storage/object-storage';
 import { ContractSignatureService } from './contract-signature.service';
 import type { MySignatureService } from './my-signature.service';
+import type { PlatformSignatureService } from './platform-signature.service';
 import { readSignatureImage } from './signature-image';
 import type { ContractTemplateService } from './template/contract-template.service';
 import { pngImage } from './template/template.fixtures';
@@ -16,12 +17,12 @@ const upload = (buffer: Buffer, originalname = 'chu-ky.png') => {
   profiles.set(id, { buffer, originalname, size: buffer.length } as Express.Multer.File);
   return id;
 };
-/** AI Cinema's image is the one an Admin uploaded last, whoever of the Content Managers signs. */
-const lastUploaded = () => [...profiles.values()].at(-1);
-const profileSignatures = {
-  forSigning: jest.fn((id: string) => readSignatureImage(profiles.get(id))),
-  forPlatformSigning: jest.fn(() => readSignatureImage(lastUploaded())),
-};
+const profileSignatures = { forSigning: jest.fn((id: string) => readSignatureImage(profiles.get(id))) };
+/**
+ * AI Cinema's image comes from the platform settings, whoever of the Content Managers signs (11/12/2026); here it is
+ * the image uploaded last.
+ */
+const platformSignature = { forSigning: jest.fn(() => readSignatureImage([...profiles.values()].at(-1))) };
 
 describe('ContractSignatureService', () => {
   const objects = new Map<string, Buffer>();
@@ -51,6 +52,7 @@ describe('ContractSignatureService', () => {
     storage as unknown as ObjectStorage,
     templates as unknown as ContractTemplateService,
     profileSignatures as unknown as MySignatureService,
+    platformSignature as unknown as PlatformSignatureService,
   );
   const documents = () => tx.contractDocument.create.mock.calls.map(([arg]) => (arg as { data: never }).data);
 
@@ -81,11 +83,11 @@ describe('ContractSignatureService', () => {
     expect(prepared.written).toEqual([prepared.image.storageKey]);
   });
 
-  it("draws the Admin's image on AI Cinema's side, never the signing Content Manager's own", async () => {
+  it("draws the platform's image on AI Cinema's side, never the signing Content Manager's own", async () => {
     upload(pngImage());
     const prepared = await service.prepare('p1', ContractDocumentSide.ADMIN, 'content-manager-without-image');
 
-    expect(profileSignatures.forPlatformSigning).toHaveBeenCalled();
+    expect(platformSignature.forSigning).toHaveBeenCalled();
     expect(profileSignatures.forSigning).not.toHaveBeenCalled();
     expect(prepared.image.storageKey).toMatch(/^contracts\/p1\/signature-admin-[0-9a-f-]{36}\.png$/);
   });

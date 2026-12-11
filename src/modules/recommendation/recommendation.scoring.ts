@@ -35,8 +35,13 @@ export function recommendationScore(input: {
   preferences: GenrePreferenceMap;
   taste: { genre: Map<string, number>; positiveGenre: number };
   popularity: number;
+  /** Semantic (embedding) similarity in the genre slot; absent = classic genre matching. */
+  semanticScore?: number;
 }): number {
-  const genre = genreSimilarity(input.movieGenres, input.preferences);
+  const genre =
+    input.semanticScore != null
+      ? Math.max(0, Math.min(1, input.semanticScore))
+      : genreSimilarity(input.movieGenres, input.preferences);
   const behavior = behaviorSimilarity(input.movieGenres, input.taste);
   const popularity = Math.max(0, Math.min(1, input.popularity));
   const recency = recencyScore(input.releaseYear);

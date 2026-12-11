@@ -1,0 +1,28 @@
+/// A transfer the platform made to a studio outside the system, recorded by the Admin (11/12/2026): either the fixed
+/// production fee of a signed contract (`contractId`) or the studio's commission on the episode unlocks of a film
+/// (`movieId`), exactly one of the two. What is still owed is worked out from these rows, never stored.
+model StudioPayment {
+  id           String   @id @default(uuid()) @db.Uuid
+  studioId     String   @map("studio_id") @db.Uuid
+  contractId   String?  @map("contract_id") @db.Uuid
+  movieId      String?  @map("movie_id") @db.Uuid
+  amountVnd    BigInt   @map("amount_vnd")
+  paidOn       DateTime @map("paid_on") @db.Date
+  /// The bank's transaction reference.
+  reference    String   @db.VarChar(100)
+  /// "Chuyển khoản ngân hàng" by default.
+  method       String   @db.VarChar(100)
+  note         String?  @db.Text
+  recordedById String   @map("recorded_by_id") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  studio     Studio    @relation(fields: [studioId], references: [id], onDelete: Restrict)
+  contract   Contract? @relation(fields: [contractId], references: [id], onDelete: Restrict)
+  movie      Movie?    @relation(fields: [movieId], references: [id], onDelete: Restrict)
+  recordedBy User      @relation("StudioPaymentRecordedBy", fields: [recordedById], references: [id], onDelete: Restrict)
+
+  @@index([studioId, paidOn])
+  @@index([contractId])
+  @@index([movieId, studioId])
+  @@map("studio_payments")
+}

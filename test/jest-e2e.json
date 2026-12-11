@@ -13,7 +13,7 @@
   "globalSetup": "<rootDir>/test/e2e-global-setup.ts",
   "maxWorkers": 1,
   "testTimeout": 60000,
-  "collectCoverageFrom": ["src/**/*.ts", "!src/**/*.spec.ts", "!src/**/dto/**", "!src/**/*.module.ts", "!src/main.ts"],
+  "collectCoverageFrom": ["src/**/*.ts", "!src/**/*.spec.ts", "!src/**/dto/**", "!src/**/*.module.ts", "!src/main.ts", "!src/cli/**"],
   "coverageDirectory": "<rootDir>/coverage-e2e",
   "coverageReporters": ["lcov", "text-summary"],
   "coverageThreshold": {

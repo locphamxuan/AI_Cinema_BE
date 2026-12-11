@@ -29,14 +29,14 @@ export async function ensureSignature(
 }
 
 /**
- * AI Cinema's signature image is uploaded by the Admin (06/12/2026); the Content Manager keeps none and signs with it.
- * Uploaded once per suite, through the Admin's own account.
+ * AI Cinema's signature image is kept in the platform settings by the Admin (11/12/2026); the Content Manager keeps
+ * none and signs with it. Uploaded once per suite, through the Admin's account.
  */
 let platformSignature: Promise<void> | undefined;
 export function ensurePlatformSignature(anyone: Actor): Promise<void> {
   platformSignature ??= anyone
     .signInAs('admin@aicinema.com')
-    .then((admin) => admin.upload('/me/signature', file(), {}, 200))
+    .then((admin) => admin.upload('/admin/platform-settings/contract-signature', file(), {}, 200))
     .then(() => undefined);
   return platformSignature;
 }
@@ -47,16 +47,25 @@ export async function proposeCost(studio: Actor, contractId: string, costVnd: nu
   return studio.post(`/studio-portal/contracts/${contractId}/propose`, { costVnd }, status);
 }
 
-/** Content Manager: signs the round the studio signed with the Admin's signature image, completing it. */
+/** Content Manager: signs the round the studio signed with AI Cinema's signature image, completing it. */
 export async function adminSign(admin: Actor, contractId: string, status = 200): Promise<Row> {
   await ensurePlatformSignature(admin);
   return admin.post(`/contracts/${contractId}/sign`, {}, status);
 }
 
-/** Content Manager: signs the contract for another cost, opening a new round. */
-export async function adminCounter(admin: Actor, contractId: string, costVnd: number, status = 200): Promise<Row> {
+/** The commission a counter offers when a test does not name one: the platform default (RS-03). */
+export const DEFAULT_COMMISSION = 20;
+
+/** Content Manager: signs the contract for another cost and commission, opening a new round. */
+export async function adminCounter(
+  admin: Actor,
+  contractId: string,
+  costVnd: number,
+  status = 200,
+  commissionPercent = DEFAULT_COMMISSION,
+): Promise<Row> {
   await ensurePlatformSignature(admin);
-  return admin.post(`/contracts/${contractId}/counter`, { costVnd }, status);
+  return admin.post(`/contracts/${contractId}/counter`, { costVnd, commissionPercent }, status);
 }
 
 /** Studio: signs the Content Manager's counter, completing the round. */
@@ -65,8 +74,14 @@ export async function studioSign(studio: Actor, contractId: string, status = 200
   return studio.post(`/studio-portal/contracts/${contractId}/sign`, {}, status);
 }
 
-/** Studio: answers the Content Manager's counter with another cost and its signature. */
-export async function studioCounter(studio: Actor, contractId: string, costVnd: number, status = 200): Promise<Row> {
+/** Studio: answers the Content Manager's counter with another cost and commission, and its signature. */
+export async function studioCounter(
+  studio: Actor,
+  contractId: string,
+  costVnd: number,
+  status = 200,
+  commissionPercent = DEFAULT_COMMISSION,
+): Promise<Row> {
   await ensureSignature(studio);
-  return studio.post(`/studio-portal/contracts/${contractId}/counter`, { costVnd }, status);
+  return studio.post(`/studio-portal/contracts/${contractId}/counter`, { costVnd, commissionPercent }, status);
 }

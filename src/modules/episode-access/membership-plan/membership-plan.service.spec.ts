@@ -256,6 +256,21 @@ describe('assertPlanFeatures (BR-34)', () => {
     expect(() => assertPlanFeatures({ maxRegisteredDevices: 2, maxConcurrentStreams: 2 })).not.toThrow();
     expect(() => assertPlanFeatures({ maxQuality: '720p' })).not.toThrow();
     expect(() => assertPlanFeatures(undefined)).not.toThrow();
+    expect(() => assertPlanFeatures({ maxRegisteredDevices: 4, maxNewDevicesPer30Days: 4 })).not.toThrow();
+    expect(() => assertPlanFeatures({ maxNewDevicesPer30Days: 1 })).not.toThrow();
+  });
+
+  it('refuses a new-device limit under the registered-device limit (10/12/2026)', () => {
+    let error: unknown;
+    try {
+      assertPlanFeatures({ maxRegisteredDevices: 4, maxNewDevicesPer30Days: 3 });
+    } catch (caught) {
+      error = caught;
+    }
+    expect(error).toBeInstanceOf(BadRequestException);
+    expect((error as BadRequestException).getResponse()).toMatchObject({
+      details: { reason: PLAN_REASON.NEW_DEVICES_UNDER_DEVICES, maxRegisteredDevices: 4, maxNewDevicesPer30Days: 3 },
+    });
   });
 
   it('refuses more streams than devices', () => {

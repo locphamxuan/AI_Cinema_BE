@@ -1,5 +1,7 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from 'src/infrastructure/prisma/prisma.service';
+import { JobQueue } from 'src/infrastructure/queue/job-queue.service';
+import { enqueueTasteRefresh } from 'src/modules/recommendation/ai/taste-profile.service';
 import { LISTED_MOVIE } from '../catalog.service';
 import { VISIBLE_EPISODE } from '../episode-visibility';
 
@@ -15,7 +17,12 @@ export interface MovieEngagement {
 /** Hearts on movies and plays of episodes: what viewers see under a movie and what the Admin reports on. */
 @Injectable()
 export class EngagementService {
-  constructor(private readonly prisma: PrismaService) {}
+  private readonly logger = new Logger(EngagementService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly queue: JobQueue,
+  ) {}
 
   async summary(movieId: string, userId: string): Promise<MovieEngagement> {
     await this.assertListed(movieId);
@@ -35,12 +42,14 @@ export class EngagementService {
       update: {},
       create: { userId, movieId },
     });
+    await enqueueTasteRefresh(this.queue, userId, this.logger);
     return this.summary(movieId, userId);
   }
 
   async unlike(movieId: string, userId: string): Promise<MovieEngagement> {
     await this.assertListed(movieId);
-    await this.prisma.movieLike.deleteMany({ where: { movieId, userId } });
+    const { count } = await this.prisma.movieLike.deleteMany({ where: { movieId, userId } });
+    if (count) await enqueueTasteRefresh(this.queue, userId, this.logger);
     return this.summary(movieId, userId);
   }
 

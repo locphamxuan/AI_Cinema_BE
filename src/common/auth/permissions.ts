@@ -40,6 +40,9 @@ export const PERMISSION = {
   ANALYTICS_REVENUE_READ: 'analytics.revenue.read',
   // MF-5 — Admin only: profit, BR-48 revenue sharing
   FINANCE_REPORT_READ: 'finance:report.read',
+  // Studio commissions and fixed fees (11/12/2026)
+  FINANCE_SETTLEMENT_MANAGE: 'finance:settlement.manage',
+  FINANCE_PROJECT_READ: 'finance:project.read',
 
   // AI Customer Support
   SUPPORT_CHAT: 'support:chat',
@@ -48,6 +51,8 @@ export const PERMISSION = {
   SUPPORT_CASE_MANAGE: 'support:case.manage',
   SUPPORT_CASE_ASSIGN: 'support:case.assign',
   SUPPORT_KNOWLEDGE_MANAGE: 'support:knowledge.manage',
+  // AI Recommendation
+  RECOMMENDATION_MANAGE: 'recommendation:manage',
   // Administration
   MEMBER_OPS_READ: 'member:ops.read',
   USER_READ: 'user:read',
@@ -137,6 +142,14 @@ export const PERMISSION_CATALOG: Record<PermissionKey, { area: string; descripti
     area: 'finance',
     description: 'Read profit and the Monthly-plan revenue shared per movie',
   },
+  'finance:settlement.manage': {
+    area: 'finance',
+    description: 'Read what the studios are owed (commissions per film, fixed fees) and record the payments made',
+  },
+  'finance:project.read': {
+    area: 'finance',
+    description: "Read the revenue, cost, profit and studio commission of one's own movie projects",
+  },
   // AI Customer Support
   'support:chat': { area: 'support', description: 'Thành viên mở chat hỗ trợ' },
   'watch-party:use': { area: 'playback', description: 'Thành viên xem phim nhóm và kết bạn' },
@@ -144,6 +157,10 @@ export const PERMISSION_CATALOG: Record<PermissionKey, { area: string; descripti
   'support:case.manage': { area: 'support', description: 'Staff manage case: claim, reply, resolve, close' },
   'support:case.assign': { area: 'support', description: 'ADMIN gán case cho Nhân viên hỗ trợ' },
   'support:knowledge.manage': { area: 'support', description: 'Quản trị viên quản lý Knowledge Base' },
+  'recommendation:manage': {
+    area: 'recommendation',
+    description: 'Quản trị AI recommendation: reindex embedding phim, xem trạng thái index',
+  },
   'member:ops.read': { area: 'administration', description: 'Read member accounts (read-only, BR-20)' },
   'user:read': { area: 'administration', description: 'Read every account, staff included' },
   'user:manage': { area: 'administration', description: 'Create staff accounts, change roles, lock accounts' },
@@ -185,6 +202,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<UserRole, PermissionKey[]> = {
     PERMISSION.COST_ADJUST,
     PERMISSION.EPISODE_PRICE,
     PERMISSION.EPISODE_PUBLISH,
+    PERMISSION.FINANCE_PROJECT_READ,
   ],
   // A partner studio negotiates its contracts and delivers its films, nothing else.
   STUDIO: [PERMISSION.STUDIO_PORTAL],
@@ -224,7 +242,10 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<UserRole, PermissionKey[]> = {
     PERMISSION.REWARD_RULE_MANAGE,
     PERMISSION.ANALYTICS_REVENUE_READ,
     PERMISSION.FINANCE_REPORT_READ,
+    PERMISSION.FINANCE_SETTLEMENT_MANAGE,
+    PERMISSION.FINANCE_PROJECT_READ,
     PERMISSION.SUPPORT_CASE_READ,
     PERMISSION.SUPPORT_KNOWLEDGE_MANAGE,
+    PERMISSION.RECOMMENDATION_MANAGE,
   ],
 };
