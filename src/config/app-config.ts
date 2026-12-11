@@ -1,6 +1,7 @@
 import { cdnConfig, type CdnConfig } from './cdn-config';
 import { EnvReader, type Env } from './env-reader';
 import { DEFAULT_CODE_TTL_SECONDS, type OAuthConfig } from './oauth-config';
+import { recommendationAiConfig, type RecommendationAiConfig } from './recommendation-ai-config';
 import { supportConfig, type SupportConfig } from './support-config';
 
 /**
@@ -109,6 +110,8 @@ export interface AppConfig {
   google: { clientIds: string[] };
   /** AI customer support: provider, RAG and case-handling settings (src/config/support-config.ts). */
   support: SupportConfig;
+  /** AI recommendation engine: mode/rollout/recall/cache settings (src/config/recommendation-ai-config.ts). */
+  recommendationAi: RecommendationAiConfig;
   /** AI Cinema as an OAuth 2.0 authorization server for Studio Web (src/config/oauth-config.ts). */
   oauth: OAuthConfig;
 }
@@ -237,6 +240,7 @@ export function loadConfig(env: Env = process.env): AppConfig {
       allowedDevicePlatforms: platformsOf(read.optional('DEVICE_ALLOWED_PLATFORMS')),
     },
     support: supportConfig(read),
+    recommendationAi: recommendationAiConfig(read),
     oauth: { codeTtlSeconds: read.int('OAUTH_CODE_TTL_SECONDS', DEFAULT_CODE_TTL_SECONDS, 30) },
     google: {
       clientIds: [

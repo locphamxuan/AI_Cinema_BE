@@ -13,6 +13,7 @@ model Movie {
   updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   project            MovieProject?
+  embedding          MovieEmbedding?
   genres             MovieGenre[]
   seasons            Season[]
   episodes           Episode[]

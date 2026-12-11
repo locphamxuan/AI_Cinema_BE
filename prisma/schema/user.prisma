@@ -57,6 +57,7 @@ model User {
   publicationsUnpublished Publication[]             @relation("PublicationUnpublishedBy")
   notifications           Notification[]
   coinWallet              CoinWallet?
+  tasteProfile            UserTasteProfile?
   coinEntriesWritten      CoinTransaction[]         @relation("CoinTransactionCreatedBy")
   coinTopUps              CoinTopUp[]
   dailyCheckIns           DailyCheckIn[]

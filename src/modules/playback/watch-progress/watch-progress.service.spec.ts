@@ -1,7 +1,9 @@
 import { paginate, type PaginateQuery } from '@nestarc/pagination';
 import { EpisodeStatus, Prisma, MovieProjectType } from '@prisma/client';
 import type { PrismaService } from 'src/infrastructure/prisma/prisma.service';
+import type { JobQueue } from 'src/infrastructure/queue/job-queue.service';
 import { REMOVED_NOTICE, REVISION_NOTICE } from 'src/modules/catalog/episode-visibility';
+import { TASTE_PROFILE_JOB } from 'src/modules/recommendation/ai/taste-profile.service';
 import { historyItem, WatchProgressService } from './watch-progress.service';
 
 jest.mock('@nestarc/pagination', () => ({ paginate: jest.fn() }));
@@ -11,9 +13,13 @@ describe('WatchProgressService', () => {
   const prisma = {
     watchProgress: { findUnique: jest.fn(), create: jest.fn(), update: jest.fn() },
   };
-  const service = new WatchProgressService(prisma as unknown as PrismaService);
+  const queue = { add: jest.fn().mockResolvedValue(undefined) };
+  const service = new WatchProgressService(prisma as unknown as PrismaService, queue as unknown as JobQueue);
 
-  beforeEach(() => jest.clearAllMocks());
+  beforeEach(() => {
+    jest.clearAllMocks();
+    queue.add.mockResolvedValue(undefined);
+  });
 
   it('answers blank when the episode was never opened (step 8)', async () => {
     prisma.watchProgress.findUnique.mockResolvedValue(null);
@@ -106,6 +112,51 @@ describe('WatchProgressService', () => {
       service.save('u-1', 'ep-1', { positionSeconds: 10, durationSeconds: 1200, completed: false, at: new Date() }),
     ).rejects.toThrow('database is down');
     expect(prisma.watchProgress.update).not.toHaveBeenCalled();
+  });
+
+  it('queues a taste refresh when an episode completes, not on ordinary heartbeats', async () => {
+    const at = new Date();
+    prisma.watchProgress.findUnique.mockResolvedValue({
+      id: 'wp-1',
+      completed: false,
+      completedAt: null,
+      rewatchCount: 0,
+      positionSeconds: 100,
+      durationSeconds: 1200,
+    });
+
+    await service.save('u-1', 'ep-1', { positionSeconds: 200, durationSeconds: 1200, completed: false, at });
+    expect(queue.add).not.toHaveBeenCalled();
+
+    await service.save('u-1', 'ep-1', { positionSeconds: 1200, durationSeconds: 1200, completed: true, at });
+    expect(queue.add).toHaveBeenCalledWith(TASTE_PROFILE_JOB, { userId: 'u-1' }, 'taste-u-1');
+  });
+
+  it('queues a taste refresh once when watching crosses 80%, not again above it', async () => {
+    const at = new Date();
+    prisma.watchProgress.findUnique
+      .mockResolvedValueOnce({
+        id: 'wp-1',
+        completed: false,
+        completedAt: null,
+        rewatchCount: 0,
+        positionSeconds: 900,
+        durationSeconds: 1200,
+      })
+      .mockResolvedValueOnce({
+        id: 'wp-1',
+        completed: false,
+        completedAt: null,
+        rewatchCount: 0,
+        positionSeconds: 1000,
+        durationSeconds: 1200,
+      });
+
+    await service.save('u-1', 'ep-1', { positionSeconds: 1000, durationSeconds: 1200, completed: false, at });
+    expect(queue.add).toHaveBeenCalledTimes(1);
+
+    await service.save('u-1', 'ep-1', { positionSeconds: 1100, durationSeconds: 1200, completed: false, at });
+    expect(queue.add).toHaveBeenCalledTimes(1);
   });
 
   it('saves a stop point on the caller transaction in one upsert, never touching completion', async () => {

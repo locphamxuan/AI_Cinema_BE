@@ -29,7 +29,7 @@ export class ActivityTools {
 
   /** "Tôi nên xem phim gì?" — the member's own behavior-based list, with the reason of each pick. */
   async myRecommendations(memberId: string): Promise<SupportToolResult> {
-    const rows = await this.recommendations.forYou(memberId);
+    const rows = await this.recommendations.forYou(memberId, undefined, { surface: 'support', allowLlm: false });
     return { ok: true, data: rows.slice(0, 5).map((r) => ({ movieId: r.movieId, title: r.title, reason: r.reason })) };
   }
 

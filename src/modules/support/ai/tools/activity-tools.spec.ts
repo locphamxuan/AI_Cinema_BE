@@ -35,7 +35,7 @@ describe('ActivityTools (AI Support lookups, audit 2026-11-12)', () => {
       ok: true,
       data: [{ movieId: 'm2', title: 'Phim B', reason: 'Hợp gu' }],
     });
-    expect(recommendations.forYou).toHaveBeenCalledWith('u1');
+    expect(recommendations.forYou).toHaveBeenCalledWith('u1', undefined, { surface: 'support', allowLlm: false });
   });
 
   it('reads watch history, unlocks and rewards of the session member only', async () => {
