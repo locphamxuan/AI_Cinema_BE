@@ -1,5 +1,6 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { IsBoolean, IsInt, IsOptional, Max, Min } from 'class-validator';
+import { IsSharePercent } from 'src/common/validation/share-percent';
 import { ContractPartySettingsDto } from './contract-party-settings.dto';
 
 /** Only the fields sent are changed; the contract party of the platform (Bên A) is part of the settings. */
@@ -83,4 +84,24 @@ export class UpdatePlatformSettingRequestDto extends ContractPartySettingsDto {
   @IsBoolean()
   @IsOptional()
   refundOnRemoval?: boolean;
+
+  @ApiPropertyOptional({ example: 20, description: 'Studio share of the Monthly plan printed on a new contract (%).' })
+  @IsSharePercent()
+  @IsOptional()
+  defaultSvodSharePercent?: number;
+
+  @ApiPropertyOptional({ example: 20, description: 'Studio share of episode unlocks printed on a new contract (%).' })
+  @IsSharePercent()
+  @IsOptional()
+  defaultTvodSharePercent?: number;
+
+  @ApiPropertyOptional({ example: 50, description: 'Highest Monthly-plan share either side may propose (%).' })
+  @IsSharePercent()
+  @IsOptional()
+  maxSvodSharePercent?: number;
+
+  @ApiPropertyOptional({ example: 50, description: 'Highest episode-unlock share either side may propose (%).' })
+  @IsSharePercent()
+  @IsOptional()
+  maxTvodSharePercent?: number;
 }

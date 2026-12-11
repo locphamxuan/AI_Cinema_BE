@@ -3,7 +3,15 @@ import { PrismaService } from 'src/infrastructure/prisma/prisma.service';
 import { PlatformSettingService, SETTINGS_CACHE_TTL_MS } from './platform-setting.service';
 
 describe('PlatformSettingService', () => {
-  const stored = { id: 'default', episodeCoinPriceMin: 1, episodeCoinPriceMax: 50 };
+  const stored = {
+    id: 'default',
+    episodeCoinPriceMin: 1,
+    episodeCoinPriceMax: 50,
+    defaultSvodSharePercent: 20,
+    defaultTvodSharePercent: 20,
+    maxSvodSharePercent: 50,
+    maxTvodSharePercent: 50,
+  };
   const prisma = { platformSetting: { upsert: jest.fn(), update: jest.fn() } };
   let service: PlatformSettingService;
 
@@ -33,6 +41,21 @@ describe('PlatformSettingService', () => {
   it('rejects a price range whose lowest price is above the highest one', async () => {
     await expect(service.update({ episodeCoinPriceMin: 60 }, 'admin-id')).rejects.toThrow(BadRequestException);
     expect(prisma.platformSetting.update).not.toHaveBeenCalled();
+  });
+
+  it('rejects a default studio share above its ceiling, sent or already stored', async () => {
+    await expect(service.update({ defaultSvodSharePercent: 60 }, 'admin-id')).rejects.toThrow(
+      'The default Monthly-plan studio share (60%) cannot exceed its ceiling (50%)',
+    );
+    await expect(service.update({ maxTvodSharePercent: 10 }, 'admin-id')).rejects.toThrow(
+      'The default episode-unlock studio share (20%) cannot exceed its ceiling (10%)',
+    );
+    expect(prisma.platformSetting.update).not.toHaveBeenCalled();
+  });
+
+  it('accepts a default and a ceiling moved together', async () => {
+    await service.update({ defaultTvodSharePercent: 70, maxTvodSharePercent: 80 }, 'admin-id');
+    expect(prisma.platformSetting.update).toHaveBeenCalled();
   });
 
   it('serves hot reads from cache instead of hitting the row again', async () => {

@@ -48,8 +48,26 @@ export class PlatformSettingService {
     if (topUpMin > topUpMax) {
       throw new BadRequestException(`The lowest top-up amount (${topUpMin}) cannot exceed the highest (${topUpMax})`);
     }
+    assertDefaultWithinMax(
+      'Monthly-plan',
+      dto.defaultSvodSharePercent ?? current.defaultSvodSharePercent,
+      dto.maxSvodSharePercent ?? current.maxSvodSharePercent,
+    );
+    assertDefaultWithinMax(
+      'episode-unlock',
+      dto.defaultTvodSharePercent ?? current.defaultTvodSharePercent,
+      dto.maxTvodSharePercent ?? current.maxTvodSharePercent,
+    );
     const row = await this.prisma.platformSetting.update({ where: { id: SETTING_ID }, data: { ...dto, updatedById } });
     this.cached = { at: Date.now(), row };
     return row;
   }
+}
+
+/** The share printed on a new contract must be one the sides may propose. */
+function assertDefaultWithinMax(source: string, defaultPercent: number, maxPercent: number): void {
+  if (defaultPercent <= maxPercent) return;
+  throw new BadRequestException(
+    `The default ${source} studio share (${defaultPercent}%) cannot exceed its ceiling (${maxPercent}%)`,
+  );
 }
