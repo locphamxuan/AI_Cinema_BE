@@ -80,13 +80,8 @@ model User {
   supportKnowledgeCreated SupportKnowledgeArticle[] @relation("SupportKnowledgeArticleCreatedBy")
   supportKnowledgeUpdated SupportKnowledgeArticle[] @relation("SupportKnowledgeArticleUpdatedBy")
 
-  /// Studio revenue sharing (11/12/2026).
-  settlementPeriodsFinalized SettlementPeriod[]    @relation("SettlementPeriodFinalizedBy")
-  statementsAcknowledged     StudioStatement[]     @relation("StatementAcknowledgedBy")
-  statementAdjustments       StatementAdjustment[] @relation("StatementAdjustmentCreatedBy")
+  /// Studio fixed fees and commissions paid outside the system, recorded by an Admin (11/12/2026).
   studioPaymentsRecorded     StudioPayment[]       @relation("StudioPaymentRecordedBy")
-  statementDisputesRaised    StatementDispute[]    @relation("StatementDisputeRaisedBy")
-  statementDisputesResolved  StatementDispute[]    @relation("StatementDisputeResolvedBy")
 
   /// Group Watch (planned 2026-11-11): rooms this member hosts and the friendships touching this account.
   watchRoomsHosted           WatchRoom[]                 @relation("WatchRoomHost")

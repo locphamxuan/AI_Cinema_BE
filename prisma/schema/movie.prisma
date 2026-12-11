@@ -19,8 +19,7 @@ model Movie {
   episodes           Episode[]
   likes              MovieLike[]
   savedBy            SavedMovie[]
-  revenueAllocations RevenueAllocation[]
-  statementLines     StatementLine[]
+  studioPayments     StudioPayment[]
 
   @@map("movies")
 }
