@@ -25,13 +25,7 @@ import {
   STANDARD_TERMS,
   type Detailed,
 } from './contract-rounds';
-import {
-  assertNewOffer,
-  assertSharesWithinCeiling,
-  describeOffer,
-  shareLimits,
-  type ContractOffer,
-} from './contract-share';
+import { assertNewOffer, defaultCommission, describeOffer, type ContractOffer } from './contract-share';
 import { ContractSignatureService, type PreparedSignature } from './contract-signature.service';
 
 /**
@@ -102,9 +96,9 @@ export class ContractService {
       include: CONTRACT_DETAIL,
     });
     await recordContractEvent(this.auditLog, tx, contract, CONTENT_EVENT.CONTRACT_SENT, actorId, { studioId });
-    const body = `Hợp đồng đã gửi cho hãng phim "${contract.studio.name}" với giá bằng ngân sách sản xuất và tỷ lệ chia doanh thu mặc định, chờ Hãng phim ký hoặc đề xuất khác.`;
+    const body = `Hợp đồng đã gửi cho hãng phim "${contract.studio.name}" với giá bằng ngân sách sản xuất và tỷ lệ hoa hồng mặc định, chờ Hãng phim ký hoặc đề xuất khác.`;
     const studioBody =
-      'AI Cinema đã gửi hợp đồng với giá bằng ngân sách sản xuất và tỷ lệ chia doanh thu mặc định; vui lòng ký hoặc đề xuất khác trên Cổng hãng phim.';
+      'AI Cinema đã gửi hợp đồng với giá bằng ngân sách sản xuất và tỷ lệ hoa hồng mặc định; vui lòng ký hoặc đề xuất khác trên Cổng hãng phim.';
     await tellContractUpdate(this.notifications, tx, contract, body, studioBody);
     return contract;
   }
@@ -152,18 +146,17 @@ export class ContractService {
   }
 
   /**
-   * The Content Manager signs the contract for a new offer (cost and revenue shares) with AI Cinema's signature image
+   * The Content Manager signs the contract for a new offer (cost and commission) with AI Cinema's signature image
    * from the platform settings, which opens a new round the studio answers with its own signature. Only an answer to an offer
-   * the studio named itself: the template already is AI Cinema's offer at the budget and the default shares, and a
+   * the studio named itself: the template already is AI Cinema's offer at the budget and the default commission, and a
    * studio that signed it as printed is simply countersigned.
    */
   async counter(contractId: string, offer: ContractOffer, manager: AuthenticatedUser): Promise<Detailed> {
-    const { costVnd, svodSharePercent, tvodSharePercent } = offer;
+    const { costVnd, commissionPercent } = offer;
     const round = await this.readable(contractId, manager);
     assertContractStatus(round, ContractStatus.STUDIO_SIGNED, 'counter');
     assertStudioNamedPrice(round);
     assertNewOffer(round, offer);
-    assertSharesWithinCeiling(offer, await this.settings.get());
     // The copy the Content Manager signs prints Bên B: it must be complete before anyone signs.
     await assertLegalProfileComplete(this.prisma, round.studioId);
     const prepared = await this.signatures.prepare(round.projectId, ContractDocumentSide.ADMIN, manager.id);
@@ -174,8 +167,7 @@ export class ContractService {
         ...next,
         costVnd: BigInt(costVnd),
         ceilingVnd: BigInt(drawnCeiling),
-        svodSharePercent,
-        tvodSharePercent,
+        commissionPercent,
       });
     return this.signing(prepared, draw, async (tx) => {
       const contract = await lockedContract(tx, contractId);
@@ -189,8 +181,7 @@ export class ContractService {
         createdAt: next.createdAt,
         costVnd: BigInt(costVnd),
         ceilingVnd: BigInt(ceiling),
-        svodSharePercent,
-        tvodSharePercent,
+        commissionPercent,
         proposedBy: ContractProposedBy.ADMIN,
         status: ContractStatus.ADMIN_COUNTERED,
         adminSignedAt: prepared.signedAt,
@@ -200,8 +191,7 @@ export class ContractService {
       const countered = await reloadContract(tx, opened.id);
       await recordContractEvent(this.auditLog, tx, countered, CONTENT_EVENT.CONTRACT_COUNTERED, manager.id, {
         costVnd,
-        svodSharePercent,
-        tvodSharePercent,
+        commissionPercent,
       });
       await tellContractUpdate(
         this.notifications,
@@ -214,9 +204,9 @@ export class ContractService {
     });
   }
 
-  /** The shares a new contract prints and the most either side may propose, for the counter-offer form. */
-  async shareLimits() {
-    return shareLimits(await this.settings.get());
+  /** The commission a new contract prints, for the counter-offer form. */
+  async defaultCommission() {
+    return defaultCommission(await this.settings.get());
   }
 
   /** Whether the hand-off has a fully signed round — the gate before it may move to IN_PROGRESS. */

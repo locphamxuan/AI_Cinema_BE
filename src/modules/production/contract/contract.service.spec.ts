@@ -14,14 +14,8 @@ import { ContractService } from './contract.service';
 const ADMIN = { id: 'admin', role: 'ADMIN' } as const;
 const PROJECT = { id: 'p1', status: 'DRAFT', managerId: 'rev', creatorId: 'cre', movie: { title: 'Phim' } };
 const SIGNED_AT = new Date('2026-11-10T03:00:00.000Z');
-const SHARES = { svodSharePercent: 20, tvodSharePercent: 20 };
-const offerOf = (costVnd: number) => ({ costVnd, ...SHARES });
-const SETTINGS = {
-  defaultSvodSharePercent: 20,
-  defaultTvodSharePercent: 20,
-  maxSvodSharePercent: 30,
-  maxTvodSharePercent: 30,
-};
+const offerOf = (costVnd: number) => ({ costVnd, commissionPercent: 20 });
+const SETTINGS = { defaultCommissionPercent: 20 };
 
 const prepared = (): PreparedSignature => ({
   projectId: 'p1',
@@ -59,8 +53,7 @@ const contract = (overrides: Record<string, unknown> = {}) => ({
   round: 1,
   previousId: null,
   costVnd: null,
-  svodSharePercent: null,
-  tvodSharePercent: null,
+  commissionPercent: null,
   proposedBy: null,
   status: ContractStatus.SENT,
   terms: 'Điều khoản',
@@ -329,7 +322,7 @@ describe('ContractService', () => {
       contract({
         status: ContractStatus.STUDIO_SIGNED,
         costVnd: 150_000_000n,
-        ...SHARES,
+        commissionPercent: 20,
         proposedBy: ContractProposedBy.STUDIO,
       }),
     );
@@ -338,12 +331,11 @@ describe('ContractService', () => {
     expect(signatures.prepare).not.toHaveBeenCalled();
   });
 
-  it('counters with other shares at the same price, within the ceilings, and words the offer', async () => {
+  it('counters with another commission at the same price, whatever the percent, and words the offer', async () => {
     const round = contract({
       status: ContractStatus.STUDIO_SIGNED,
       costVnd: 150_000_000n,
-      svodSharePercent: 30,
-      tvodSharePercent: 30,
+      commissionPercent: 90,
       proposedBy: ContractProposedBy.STUDIO,
     });
     const next = contract({ id: 'c2', round: 2, status: ContractStatus.ADMIN_COUNTERED });
@@ -352,34 +344,20 @@ describe('ContractService', () => {
     db.contract.create.mockResolvedValue(next);
     signatures.prepare.mockResolvedValue(prepared());
 
-    await service.counter('c1', offerOf(150_000_000), ADMIN);
+    await service.counter('c1', { costVnd: 150_000_000, commissionPercent: 75 }, ADMIN);
 
     expect(db.contract.create).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ costVnd: 150_000_000n, ...SHARES }) }),
+      expect.objectContaining({ data: expect.objectContaining({ costVnd: 150_000_000n, commissionPercent: 75 }) }),
     );
     expect(notifications.notify).toHaveBeenCalledWith(
       ['rev'],
-      expect.objectContaining({ body: expect.stringContaining('chia 20% gói Tháng và 20% mở khóa tập') }),
+      expect.objectContaining({ body: expect.stringContaining('hoa hồng 75% doanh thu mở khóa tập') }),
       db,
     );
   });
 
-  it('refuses a counter-offer above the share ceilings before storing a signature', async () => {
-    db.contract.findUnique.mockResolvedValue(
-      contract({ status: ContractStatus.STUDIO_SIGNED, costVnd: 150_000_000n, proposedBy: ContractProposedBy.STUDIO }),
-    );
-
-    await expect(
-      service.counter('c1', { costVnd: 140_000_000, svodSharePercent: 31, tvodSharePercent: 0 }, ADMIN),
-    ).rejects.toMatchObject({ response: { details: { reason: 'SHARE_ABOVE_CEILING' } } });
-    expect(signatures.prepare).not.toHaveBeenCalled();
-  });
-
-  it('serves the share defaults and ceilings to the counter-offer form', async () => {
-    await expect(service.shareLimits()).resolves.toEqual({
-      defaults: SHARES,
-      max: { svodSharePercent: 30, tvodSharePercent: 30 },
-    });
+  it('serves the default commission to the counter-offer form', async () => {
+    await expect(service.defaultCommission()).resolves.toEqual({ defaultCommissionPercent: 20 });
   });
 
   it('refuses to countersign while the studio legal profile is incomplete, storing nothing', async () => {

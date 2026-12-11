@@ -46,7 +46,7 @@ describe('contract-rounds', () => {
     );
   });
 
-  it('counts a studio offer of other shares at the budget, but not a legacy accepted template', () => {
+  it('counts a studio offer of another commission at the budget, but not a legacy accepted template', () => {
     const signed = {
       status: ContractStatus.STUDIO_SIGNED,
       proposedBy: ContractProposedBy.STUDIO,
@@ -54,10 +54,10 @@ describe('contract-rounds', () => {
       costVnd: 150_000_000n,
       ceilingVnd: 150_000_000n,
     };
-    expect(studioNamedPrice({ ...signed, svodSharePercent: 30 })).toBe(true);
-    expect(studioNamedPrice({ ...signed, svodSharePercent: null })).toBe(false);
-    expect(studioNamedPrice({ ...signed, svodSharePercent: null, costVnd: 140_000_000n })).toBe(true);
-    expect(studioNamedPrice({ ...signed, svodSharePercent: 20, proposedBy: ContractProposedBy.ADMIN })).toBe(false);
+    expect(studioNamedPrice({ ...signed, commissionPercent: 30 })).toBe(true);
+    expect(studioNamedPrice({ ...signed, commissionPercent: null })).toBe(false);
+    expect(studioNamedPrice({ ...signed, commissionPercent: null, costVnd: 140_000_000n })).toBe(true);
+    expect(studioNamedPrice({ ...signed, commissionPercent: 20, proposedBy: ContractProposedBy.ADMIN })).toBe(false);
   });
 
   it("answers 404 for an unknown contract and another studio's, without locking", async () => {

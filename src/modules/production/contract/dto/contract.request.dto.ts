@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional, type ApiBodyOptions } from '@nestjs/swagger';
 import { IsOptional, IsString, MaxLength } from 'class-validator';
-import { IsSharePercent } from 'src/common/validation/share-percent';
+import { IsCommissionPercent } from 'src/common/validation/commission-percent';
 import { Trim } from 'src/common/validation/trim';
 import { IsVnd } from 'src/modules/production/production-cost/dto/vnd';
 
@@ -15,26 +15,22 @@ export class CreateContractRequestDto {
 }
 
 /**
- * The offer either side counter-proposes: the cost (VND, whole thousands) and the studio's two revenue shares
- * (11/12/2026), at least one of them changed; the signer's profile signature image is drawn into the copy it signs.
+ * The offer either side counter-proposes: the cost (VND, whole thousands) and the studio's commission on episode
+ * unlocks (11/12/2026), at least one of them changed; the signer's profile signature image is drawn into the copy it signs.
  */
 export class ContractOfferRequestDto {
   @ApiProperty({ example: 170_000_000 })
   @IsVnd()
   costVnd: number;
 
-  @ApiProperty({ example: 20, description: "Studio share of the film's Monthly-plan revenue (%)" })
-  @IsSharePercent()
-  svodSharePercent: number;
-
-  @ApiProperty({ example: 25, description: "Studio share of its episodes' unlock revenue (%)" })
-  @IsSharePercent()
-  tvodSharePercent: number;
+  @ApiProperty({ example: 25, description: 'Studio commission on the main Coins spent unlocking its episodes (%)' })
+  @IsCommissionPercent()
+  commissionPercent: number;
 }
 
 /**
  * The studio signing the contract it received: what it leaves out it signs at the value printed on it, the budget
- * ceiling and the default shares; what it fills in it proposes, which the copy it signs then prints.
+ * ceiling and the default commission; what it fills in it proposes, which the copy it signs then prints.
  */
 export class ProposeContractRequestDto {
   @ApiPropertyOptional({ example: 170_000_000, description: 'Left out: sign at the budget ceiling' })
@@ -42,15 +38,10 @@ export class ProposeContractRequestDto {
   @IsOptional()
   costVnd?: number;
 
-  @ApiPropertyOptional({ example: 20, description: 'Left out: the default Monthly-plan share' })
-  @IsSharePercent()
+  @ApiPropertyOptional({ example: 25, description: 'Left out: the default commission' })
+  @IsCommissionPercent()
   @IsOptional()
-  svodSharePercent?: number;
-
-  @ApiPropertyOptional({ example: 25, description: 'Left out: the default episode-unlock share' })
-  @IsSharePercent()
-  @IsOptional()
-  tvodSharePercent?: number;
+  commissionPercent?: number;
 }
 
 const SIGNATURE_FILE = {

@@ -75,10 +75,10 @@ export class StudioPortalController {
     return this.contracts.forStudio(await this.portal.studioOf(user));
   }
 
-  @Get('contracts/share-limits')
-  @ApiOperation({ summary: 'The revenue shares a new contract prints and the most the studio may propose (%)' })
-  shareLimits() {
-    return this.contracts.shareLimits();
+  @Get('contracts/default-commission')
+  @ApiOperation({ summary: 'The studio commission on episode unlocks a new contract prints (%)' })
+  defaultCommission() {
+    return this.contracts.defaultCommission();
   }
 
   @Get('contracts/:contractId/template')
@@ -101,7 +101,7 @@ export class StudioPortalController {
   @HttpCode(200)
   @ApiOperation({
     summary:
-      'Sign the contract with the signature image of the studio profile: as it was sent, or with another cost and/or revenue shares it proposes',
+      'Sign the contract with the signature image of the studio profile: as it was sent, or with another cost and/or commission it proposes',
   })
   async propose(
     @Param('contractId', ID) contractId: string,
@@ -125,7 +125,7 @@ export class StudioPortalController {
   @HttpCode(200)
   @ApiOperation({
     summary:
-      "Disagree with the Content Manager's offer: propose another cost and/or revenue shares, signed with the studio profile's signature image",
+      "Disagree with the Content Manager's offer: propose another cost and/or commission, signed with the studio profile's signature image",
   })
   async counter(
     @Param('contractId', ID) contractId: string,

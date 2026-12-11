@@ -8,7 +8,7 @@ import { PlatformSettingService } from 'src/modules/platform/platform-setting/pl
 import { ProjectAccessService } from 'src/modules/production/project-access/project-access.service';
 import { ContractHandoffService } from '../contract-handoff.service';
 import { BLANK, type ContractDraft, type ContractEpisode } from './contract-clauses';
-import { sharesOf } from '../contract-share';
+import { commissionOf } from '../contract-share';
 import { platformParty, studioParty } from './contract-parties';
 import {
   contractKeywords,
@@ -25,8 +25,7 @@ const TEMPLATE_SOURCE = {
   handoffId: true,
   costVnd: true,
   ceilingVnd: true,
-  svodSharePercent: true,
-  tvodSharePercent: true,
+  commissionPercent: true,
   status: true,
   createdAt: true,
   studio: {
@@ -70,10 +69,10 @@ type Source = Prisma.ContractGetPayload<{ select: typeof TEMPLATE_SOURCE }>;
 
 /**
  * What a signing is about to change on the round, so its copy is drawn before the signing transaction: the cost and
- * revenue shares a side proposes, or the next round (its id, number and date) a counter-offer opens.
+ * commission a side proposes, or the next round (its id, number and date) a counter-offer opens.
  */
 export type RoundOverrides = Partial<
-  Pick<Source, 'id' | 'round' | 'createdAt' | 'costVnd' | 'ceilingVnd' | 'svodSharePercent' | 'tvodSharePercent'>
+  Pick<Source, 'id' | 'round' | 'createdAt' | 'costVnd' | 'ceilingVnd' | 'commissionPercent'>
 >;
 
 const FOOTNOTE = 'Hợp đồng do Hệ thống AI Cinema tạo; mỗi bên ký bằng cách tải ảnh chữ ký của mình lên hệ thống.';
@@ -170,7 +169,7 @@ export class ContractTemplateService {
       episodes: contractEpisodes(movie.episodes, contract.project.projectType === MovieProjectType.MULTI_SEASON),
       costVnd: contract.costVnd === null ? budgetVnd : Number(contract.costVnd),
       budgetVnd,
-      ...sharesOf(contract, settings),
+      commissionPercent: commissionOf(contract, settings),
       partyA: platformParty(settings),
       partyB: studioParty(contract.studio),
     };

@@ -38,11 +38,11 @@ export class ContractController {
     return this.contracts.resend(projectId, dto.terms, user);
   }
 
-  @Get('contracts/share-limits')
+  @Get('contracts/default-commission')
   @RequirePermission(PERMISSION.CONTRACT_MANAGE)
-  @ApiOperation({ summary: 'The revenue shares a new contract prints and the most either side may propose (%)' })
-  shareLimits() {
-    return this.contracts.shareLimits();
+  @ApiOperation({ summary: 'The studio commission on episode unlocks a new contract prints (%)' })
+  defaultCommission() {
+    return this.contracts.defaultCommission();
   }
 
   @Get('projects/:projectId/contracts')
@@ -67,7 +67,7 @@ export class ContractController {
   @RequirePermission(PERMISSION.CONTRACT_MANAGE)
   @ApiOperation({
     summary:
-      "Content Manager: answer the studio's own offer with a new cost and revenue shares, signed with AI Cinema's signature image from the platform settings; the studio then signs it",
+      "Content Manager: answer the studio's own offer with a new cost and commission, signed with AI Cinema's signature image from the platform settings; the studio then signs it",
   })
   counter(
     @Param('contractId', ID) contractId: string,

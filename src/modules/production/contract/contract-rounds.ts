@@ -57,18 +57,18 @@ export function assertContractStatus(
  */
 /**
  * Owner, 05/12/2026: the template is AI Cinema's offer at the production budget (and, since 11/12/2026, at the default
- * revenue shares), so the Content Manager proposes another offer only once the studio named one of its own on a
+ * commission), so the Content Manager proposes another offer only once the studio named one of its own on a
  * signed round, never on the template itself nor when the studio simply signed the terms printed on it.
  */
 export function studioNamedPrice(
-  contract: Pick<Detailed, 'status' | 'proposedBy' | 'round' | 'costVnd' | 'ceilingVnd' | 'svodSharePercent'>,
+  contract: Pick<Detailed, 'status' | 'proposedBy' | 'round' | 'costVnd' | 'ceilingVnd' | 'commissionPercent'>,
 ): boolean {
   if (contract.status !== ContractStatus.STUDIO_SIGNED || contract.proposedBy !== ContractProposedBy.STUDIO) {
     return false;
   }
   // Rounds signed before 05/12/2026 marked an accepted template as the studio's: the same price is no offer. Those
-  // rounds predate revenue sharing; a later round at the budget may still be the studio's offer of other shares.
-  const legacy = contract.svodSharePercent === null;
+  // rounds predate commissions; a later round at the budget may still be the studio's offer of another commission.
+  const legacy = contract.commissionPercent === null;
   return !(legacy && contract.round === 1 && contract.costVnd !== null && contract.costVnd === contract.ceilingVnd);
 }
 
@@ -109,8 +109,7 @@ export async function openNextRound(
     | 'createdAt'
     | 'costVnd'
     | 'ceilingVnd'
-    | 'svodSharePercent'
-    | 'tvodSharePercent'
+    | 'commissionPercent'
     | 'proposedBy'
     | 'status'
     | 'adminSignedAt'

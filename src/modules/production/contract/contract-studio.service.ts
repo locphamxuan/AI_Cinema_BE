@@ -19,14 +19,7 @@ import {
   reloadContract,
   type Detailed,
 } from './contract-rounds';
-import {
-  assertNewOffer,
-  assertSharesWithinCeiling,
-  describeOffer,
-  sameShares,
-  shareLimits,
-  type ContractOffer,
-} from './contract-share';
+import { assertNewOffer, defaultCommission, describeOffer, type ContractOffer } from './contract-share';
 import { ContractSignatureService, type PreparedSignature } from './contract-signature.service';
 
 /** The studio account acting: which studio it speaks for, and who is actually uploading. */
@@ -53,9 +46,9 @@ export class StudioContractService {
     private readonly settings: PlatformSettingService,
   ) {}
 
-  /** The shares a new contract prints and the most the studio may propose, for its signing form. */
-  async shareLimits() {
-    return shareLimits(await this.settings.get());
+  /** The commission a new contract prints, for the studio's signing form. */
+  async defaultCommission() {
+    return defaultCommission(await this.settings.get());
   }
 
   /**
@@ -75,32 +68,27 @@ export class StudioContractService {
 
   /**
    * Studio: signs the contract it was sent with its signature image. What it leaves out it signs as printed: the
-   * project budget and the default revenue shares, which stay AI Cinema's offer; what it fills in is its own offer, a
-   * price higher or lower (owner, 2026-12-01) and shares up to the Admin's ceilings (11/12/2026). The Content Manager
+   * project budget and the default commission, which stay AI Cinema's offer; what it fills in is its own offer, a
+   * price higher or lower (owner, 2026-12-01) and any commission from 0 to 100% (11/12/2026). The Content Manager
    * then countersigns, or counter-proposes only an offer the studio named (owner, 05/12/2026); a higher signed price
    * raises the budget.
    */
   async propose(contractId: string, proposal: Partial<ContractOffer>, actor: StudioActor): Promise<Detailed> {
     const round = await this.own(contractId, actor.studioId);
     assertContractStatus(round, ContractStatus.SENT, 'sign');
-    const settings = await this.settings.get();
-    const { defaults } = shareLimits(settings);
-    const shares = {
-      svodSharePercent: proposal.svodSharePercent ?? defaults.svodSharePercent,
-      tvodSharePercent: proposal.tvodSharePercent ?? defaults.tvodSharePercent,
-    };
-    assertSharesWithinCeiling(shares, settings);
+    const { defaultCommissionPercent } = defaultCommission(await this.settings.get());
+    const commissionPercent = proposal.commissionPercent ?? defaultCommissionPercent;
     const prepared = await this.prepare(round, actor.userId);
     const drawnCeiling = await this.handoffs.ceiling(this.prisma, round.projectId, round.handoffId);
     const costVnd = proposal.costVnd ?? drawnCeiling;
-    const offer = { costVnd, ...shares };
-    const accepted = costVnd === drawnCeiling && sameShares(shares, defaults);
+    const offer = { costVnd, commissionPercent };
+    const accepted = costVnd === drawnCeiling && commissionPercent === defaultCommissionPercent;
     const draw = () => {
       assertBudgetLeft(costVnd);
       return this.signatures.render(contractId, prepared, actor.userId, false, {
         costVnd: BigInt(costVnd),
         ceilingVnd: BigInt(drawnCeiling),
-        ...shares,
+        commissionPercent,
       });
     };
     return this.signing(prepared, draw, async (tx) => {
@@ -114,7 +102,7 @@ export class StudioContractService {
         data: {
           costVnd: BigInt(costVnd),
           ceilingVnd: BigInt(ceiling),
-          ...shares,
+          commissionPercent,
           proposedBy: accepted ? ContractProposedBy.ADMIN : ContractProposedBy.STUDIO,
           studioSignedAt: prepared.signedAt,
           status: ContractStatus.STUDIO_SIGNED,
@@ -160,11 +148,10 @@ export class StudioContractService {
 
   /** Studio: disagrees with the Content Manager's countered offer, proposes another and signs it with its signature image. */
   async studioCounter(contractId: string, offer: ContractOffer, actor: StudioActor): Promise<Detailed> {
-    const { costVnd, svodSharePercent, tvodSharePercent } = offer;
+    const { costVnd, commissionPercent } = offer;
     const round = await this.own(contractId, actor.studioId);
     assertContractStatus(round, ContractStatus.ADMIN_COUNTERED, 'answer with another offer');
     assertNewOffer(round, offer);
-    assertSharesWithinCeiling(offer, await this.settings.get());
     const prepared = await this.prepare(round, actor.userId);
     const next = nextRoundStamp(round);
     const drawnCeiling = await this.handoffs.ceiling(this.prisma, round.projectId, round.handoffId);
@@ -173,8 +160,7 @@ export class StudioContractService {
         ...next,
         costVnd: BigInt(costVnd),
         ceilingVnd: BigInt(drawnCeiling),
-        svodSharePercent,
-        tvodSharePercent,
+        commissionPercent,
       });
     return this.signing(prepared, draw, async (tx) => {
       const contract = await lockedContract(tx, contractId, actor.studioId);
@@ -187,8 +173,7 @@ export class StudioContractService {
         createdAt: next.createdAt,
         costVnd: BigInt(costVnd),
         ceilingVnd: BigInt(ceiling),
-        svodSharePercent,
-        tvodSharePercent,
+        commissionPercent,
         proposedBy: ContractProposedBy.STUDIO,
         status: ContractStatus.STUDIO_SIGNED,
         studioSignedAt: prepared.signedAt,
@@ -197,8 +182,7 @@ export class StudioContractService {
       const countered = await reloadContract(tx, opened.id);
       await recordContractEvent(this.auditLog, tx, countered, CONTENT_EVENT.CONTRACT_COUNTERED, null, {
         costVnd,
-        svodSharePercent,
-        tvodSharePercent,
+        commissionPercent,
       });
       await tellContractUpdate(
         this.notifications,

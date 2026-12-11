@@ -37,9 +37,8 @@ export interface ContractDraft {
   costInWords?: string;
   /** Most the studio may ask for: the project's budget left for this contract (VND). */
   budgetVnd: number;
-  /** Studio revenue shares (%), the defaults until a side proposed others (11/12/2026). */
-  svodSharePercent: number;
-  tvodSharePercent: number;
+  /** Studio commission on episode unlocks (%), the default until a side proposed another (11/12/2026). */
+  commissionPercent: number;
   partyA: ContractParty;
   partyB: ContractParty;
 }
@@ -87,17 +86,17 @@ function value(c: ContractDraft): string[] {
   ];
 }
 
-/** Article 3 since 11/12/2026: the studio's revenue share on top of the contract value, settled every month. */
-function revenueShare(c: ContractDraft): string[] {
+/** Article 3 since 11/12/2026: the studio's commission on episode unlocks, on top of the contract value. */
+function commission(c: ContractDraft): string[] {
   return [
-    '3.6. Ngoài giá trị Hợp đồng, Bên B được chia doanh thu của các tập phim do Bên B giao, kể từ ngày tập phim được phát hành ' +
-      'trên Hệ thống AI Cinema cho đến khi tập phim bị gỡ hẳn:',
-    `     - ${c.svodSharePercent}% phần doanh thu gói Tháng phân bổ cho Phim theo thời lượng xem, tương ứng các tập do Bên B giao;`,
-    `     - ${c.tvodSharePercent}% doanh thu mở khóa từng tập do Bên B giao.`,
-    '     Doanh thu là giá trị Xu chính thành viên đã chi, theo tỷ giá tại thời điểm chi, trừ phần đã hoàn trả; không trừ phí cổng ' +
-      'thanh toán hay chi phí nào khác. Xu thưởng không phải là doanh thu.',
-    '3.7. Doanh thu được chia quyết toán hằng tháng bằng bảng kê trên Cổng hãng phim. Bên B xác nhận hoặc khiếu nại bảng kê trong 07 ngày ' +
-      'kể từ khi nhận; quá hạn, bảng kê được coi là đã xác nhận. Bên A thanh toán phần được chia bằng chuyển khoản theo bảng kê.',
+    `3.6. Ngoài giá trị Hợp đồng, Bên B được hưởng hoa hồng ${c.commissionPercent}% doanh thu mở khóa từng tập phim do Bên B giao, ` +
+      'kể từ ngày tập phim được phát hành trên Hệ thống AI Cinema cho đến khi tập phim bị gỡ hẳn. Doanh thu gói Tháng ' +
+      'thuộc về Bên A, không tính hoa hồng.',
+    '     Doanh thu mở khóa là giá trị Xu chính thành viên đã chi để mở khóa tập, theo tỷ giá tại thời điểm chi, trừ phần đã ' +
+      'hoàn trả; không trừ phí cổng thanh toán hay chi phí nào khác. Xu thưởng không phải là doanh thu.',
+    '3.7. Hoa hồng phát sinh, số đã thanh toán và số còn lại được cập nhật liên tục trên Cổng hãng phim. Bên A thanh toán ' +
+      'hoa hồng bằng chuyển khoản, không vượt quá số còn lại; khoản hoàn trả phát sinh sau khi đã thanh toán được trừ vào ' +
+      'hoa hồng phát sinh sau đó.',
   ];
 }
 
@@ -132,7 +131,7 @@ export function articles(c: ContractDraft): [string, string[]][] {
         '3.4. Thanh toán bằng chuyển khoản vào tài khoản của Bên B nêu tại phần thông tin các bên. Bên B xuất hóa đơn giá trị gia tăng hợp lệ ' +
           'trước mỗi đợt thanh toán.',
         '3.5. Giá trị Hợp đồng không thay đổi trong suốt thời gian thực hiện, trừ khi hai bên ký phụ lục điều chỉnh.',
-        ...revenueShare(c),
+        ...commission(c),
       ],
     ],
     [

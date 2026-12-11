@@ -24,20 +24,12 @@ describe('UpdatePlatformSettingRequestDto', () => {
     };
     expect(await refused(body)).toEqual(Object.keys(body).sort());
   });
-  it('takes the default and ceiling revenue-share rates as whole percentages', async () => {
-    const shares = {
-      defaultSvodSharePercent: 20,
-      defaultTvodSharePercent: 0,
-      maxSvodSharePercent: 100,
-      maxTvodSharePercent: 50,
-    };
-    expect(await refused(shares)).toEqual([]);
-    const wrong = {
-      defaultSvodSharePercent: 101,
-      defaultTvodSharePercent: -1,
-      maxSvodSharePercent: 12.5,
-      maxTvodSharePercent: 'x',
-    };
-    expect(await refused(wrong)).toEqual(Object.keys(wrong).sort());
+  it('takes the default commission as a whole percent from 0 to 100', async () => {
+    for (const defaultCommissionPercent of [0, 20, 100]) {
+      expect(await refused({ defaultCommissionPercent })).toEqual([]);
+    }
+    for (const defaultCommissionPercent of [101, -1, 12.5, 'x']) {
+      expect(await refused({ defaultCommissionPercent })).toEqual(['defaultCommissionPercent']);
+    }
   });
 });

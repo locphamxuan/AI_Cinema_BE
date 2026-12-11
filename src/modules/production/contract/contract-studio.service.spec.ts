@@ -10,13 +10,7 @@ import type { ContractSignatureService, PreparedSignature } from './contract-sig
 import { StudioContractService } from './contract-studio.service';
 
 const ACTOR = { studioId: 's1', userId: 'studio-user' };
-const SHARES = { svodSharePercent: 20, tvodSharePercent: 20 };
-const SETTINGS = {
-  defaultSvodSharePercent: 20,
-  defaultTvodSharePercent: 20,
-  maxSvodSharePercent: 50,
-  maxTvodSharePercent: 50,
-};
+const SETTINGS = { defaultCommissionPercent: 20 };
 const SIGNED_AT = new Date('2026-11-10T06:00:00.000Z');
 const PREPARED: PreparedSignature = {
   projectId: 'p1',
@@ -51,8 +45,7 @@ const contract = (overrides: Record<string, unknown> = {}) => ({
   handoffId: null,
   round: 1,
   costVnd: null,
-  svodSharePercent: null,
-  tvodSharePercent: null,
+  commissionPercent: null,
   status: ContractStatus.SENT,
   terms: 'Điều khoản',
   adminSignedAt: null,
@@ -165,60 +158,47 @@ describe('StudioContractService', () => {
         data: expect.objectContaining({
           costVnd: 200_000_000n,
           ceilingVnd: 200_000_000n,
-          ...SHARES,
-          // The budget and shares printed on the template stay AI Cinema's offer (owner, 05/12/2026).
+          commissionPercent: 20,
+          // The budget and commission printed on the template stay AI Cinema's offer (owner, 05/12/2026).
           proposedBy: ContractProposedBy.ADMIN,
         }),
       }),
     );
   });
 
-  it('takes other revenue shares at the budget as the studio offer, drawn into its signed copy', async () => {
+  it('takes another commission at the budget as the studio offer, with no ceiling, drawn into its signed copy', async () => {
     db.contract.findFirst.mockResolvedValue(contract());
     db.contract.findUniqueOrThrow
       .mockResolvedValueOnce(contract())
       .mockResolvedValue(contract({ status: ContractStatus.STUDIO_SIGNED }));
     handoffs.ceiling.mockResolvedValue(200_000_000);
 
-    await service.propose('c1', { tvodSharePercent: 35 }, ACTOR);
+    await service.propose('c1', { commissionPercent: 85 }, ACTOR);
 
     expect(signatures.render).toHaveBeenCalledWith(
       'c1',
       PREPARED,
       ACTOR.userId,
       false,
-      expect.objectContaining({ svodSharePercent: 20, tvodSharePercent: 35 }),
+      expect.objectContaining({ commissionPercent: 85 }),
     );
     expect(db.contract.update).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
           costVnd: 200_000_000n,
-          svodSharePercent: 20,
-          tvodSharePercent: 35,
+          commissionPercent: 85,
           proposedBy: ContractProposedBy.STUDIO,
         }),
       }),
     );
     expect(auditLog.record).toHaveBeenCalledWith(
-      expect.objectContaining({ payload: { costVnd: 200_000_000, svodSharePercent: 20, tvodSharePercent: 35 } }),
+      expect.objectContaining({ payload: { costVnd: 200_000_000, commissionPercent: 85 } }),
       db,
     );
   });
 
-  it('refuses a share above the ceiling before storing the signature', async () => {
-    db.contract.findFirst.mockResolvedValue(contract());
-
-    await expect(service.propose('c1', { svodSharePercent: 51 }, ACTOR)).rejects.toMatchObject({
-      response: { details: { reason: 'SHARE_ABOVE_CEILING' } },
-    });
-    expect(signatures.prepare).not.toHaveBeenCalled();
-  });
-
-  it('serves the share defaults and ceilings to the signing form', async () => {
-    await expect(service.shareLimits()).resolves.toEqual({
-      defaults: SHARES,
-      max: { svodSharePercent: 50, tvodSharePercent: 50 },
-    });
+  it('serves the default commission to the signing form', async () => {
+    await expect(service.defaultCommission()).resolves.toEqual({ defaultCommissionPercent: 20 });
   });
 
   it('records the ceiling of the day next to a lower cost, so every copy of the round prints it', async () => {
@@ -318,11 +298,16 @@ describe('StudioContractService', () => {
     db.contract.create.mockResolvedValue(contract({ id: 'c3', round: 2, status: ContractStatus.STUDIO_SIGNED }));
     handoffs.ceiling.mockResolvedValue(190_000_000);
 
-    const next = await service.studioCounter('c1', { costVnd: 180_000_000, ...SHARES }, ACTOR);
+    const next = await service.studioCounter('c1', { costVnd: 180_000_000, commissionPercent: 20 }, ACTOR);
 
     expect(db.contract.create).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: expect.objectContaining({ studioSignedAt: SIGNED_AT, round: 2, ceilingVnd: 190_000_000n, ...SHARES }),
+        data: expect.objectContaining({
+          studioSignedAt: SIGNED_AT,
+          round: 2,
+          ceilingVnd: 190_000_000n,
+          commissionPercent: 20,
+        }),
       }),
     );
     expect(signatures.attach).toHaveBeenCalledWith(db, 'c3', PREPARED, 'studio-user', false);
@@ -342,12 +327,12 @@ describe('StudioContractService', () => {
 
   it("refuses a counter at the Admin's own offer, storing nothing", async () => {
     db.contract.findFirst.mockResolvedValue(
-      contract({ status: ContractStatus.ADMIN_COUNTERED, costVnd: 160_000_000n, ...SHARES }),
+      contract({ status: ContractStatus.ADMIN_COUNTERED, costVnd: 160_000_000n, commissionPercent: 20 }),
     );
 
-    await expect(service.studioCounter('c1', { costVnd: 160_000_000, ...SHARES }, ACTOR)).rejects.toBeInstanceOf(
-      BadRequestException,
-    );
+    await expect(
+      service.studioCounter('c1', { costVnd: 160_000_000, commissionPercent: 20 }, ACTOR),
+    ).rejects.toBeInstanceOf(BadRequestException);
     expect(signatures.prepare).not.toHaveBeenCalled();
   });
 
