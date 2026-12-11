@@ -40,6 +40,10 @@ model PlatformSetting {
   contractRepresentativeTitle     String?  @map("contract_representative_title") @db.VarChar(100)
   /// City the contracts are signed in and whose court settles disputes.
   contractPlace                   String?  @map("contract_place") @db.VarChar(255)
+  /// AI Cinema's signature image (11/12/2026): drawn into Bên A of every contract a Content Manager signs, so a
+  /// contract is signed by the platform, not by one Admin's own profile. Private storage key, never sent to clients.
+  contractSignatureStorageKey     String?  @map("contract_signature_storage_key") @db.VarChar(255)
+  contractSignatureUpdatedAt      DateTime? @map("contract_signature_updated_at") @db.Timestamptz(6)
   updatedById                     String?  @map("updated_by") @db.Uuid
   updatedAt                       DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
