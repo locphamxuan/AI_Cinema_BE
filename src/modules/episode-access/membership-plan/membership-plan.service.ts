@@ -11,19 +11,29 @@ export const PLAN_REASON = {
   NOT_PRICED: 'PLAN_NOT_PRICED',
   UNSUPPORTED_PERIOD: 'UNSUPPORTED_PLAN_PERIOD',
   STREAMS_OVER_DEVICES: 'PLAN_STREAMS_OVER_DEVICES',
+  NEW_DEVICES_UNDER_DEVICES: 'PLAN_NEW_DEVICES_UNDER_DEVICES',
   PRICE_IN_PAST: 'PLAN_PRICE_IN_PAST',
 } as const;
 
 /** How far behind the server clock a "start now" price may land (form fill time, clock skew). */
 const PRICE_START_SLACK_MS = 5 * 60 * 1000;
 
-/** A plan cannot let more devices play at once than it lets register (BR-34). */
+/**
+ * A plan cannot let more devices play at once than it lets register, nor allow fewer new devices in 30 days than it
+ * lets register, which would leave a new account unable to fill its own slots (BR-34).
+ */
 export function assertPlanFeatures(features: PlanFeaturesDto | undefined): void {
-  const { maxRegisteredDevices, maxConcurrentStreams } = features ?? {};
+  const { maxRegisteredDevices, maxConcurrentStreams, maxNewDevicesPer30Days } = features ?? {};
   if (maxRegisteredDevices && maxConcurrentStreams && maxConcurrentStreams > maxRegisteredDevices) {
     throw new BadRequestException({
       message: 'A plan cannot stream on more devices than it registers',
       details: { reason: PLAN_REASON.STREAMS_OVER_DEVICES, maxRegisteredDevices, maxConcurrentStreams },
+    });
+  }
+  if (maxRegisteredDevices && maxNewDevicesPer30Days && maxNewDevicesPer30Days < maxRegisteredDevices) {
+    throw new BadRequestException({
+      message: 'A plan must let an account add at least as many new devices in 30 days as it registers',
+      details: { reason: PLAN_REASON.NEW_DEVICES_UNDER_DEVICES, maxRegisteredDevices, maxNewDevicesPer30Days },
     });
   }
 }

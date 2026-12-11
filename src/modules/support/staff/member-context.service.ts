@@ -3,6 +3,7 @@ import type { AuthenticatedUser } from 'src/common/auth/authenticated-user';
 import { PERMISSION, type PermissionKey } from 'src/common/auth/permissions';
 import { PrismaService } from 'src/infrastructure/prisma/prisma.service';
 import { AccessControlService } from 'src/modules/identity/access-control/access-control.service';
+import { DeviceMonitorService } from 'src/modules/playback/device/device-monitor.service';
 
 export const MEMBER_CONTEXT_SECTION = {
   ACCOUNT: 'Account',
@@ -45,6 +46,7 @@ export class MemberContextService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly accessControl: AccessControlService,
+    private readonly deviceMonitor: DeviceMonitorService,
   ) {}
 
   async getContext(conversationId: string, user: AuthenticatedUser, section?: MemberContextSection) {
@@ -157,28 +159,9 @@ export class MemberContextService {
           },
         });
 
+      // The same view the Admin's device screen reads: devices, live streams, plan limits and 30-day activity.
       case MEMBER_CONTEXT_SECTION.DEVICES:
-        return Promise.all([
-          this.prisma.userDevice.findMany({
-            where: { userId: memberId },
-            orderBy: { lastSeenAt: 'desc' },
-            take: 20,
-            select: { name: true, platform: true, createdAt: true, lastSeenAt: true },
-          }),
-          this.prisma.streamingSession.findMany({
-            where: { userId: memberId },
-            orderBy: { startedAt: 'desc' },
-            take: 10,
-            select: {
-              status: true,
-              accessType: true,
-              startedAt: true,
-              endedAt: true,
-              endReason: true,
-              episode: { select: { episodeNumber: true, title: true } },
-            },
-          }),
-        ]).then(([devices, sessions]) => ({ devices, sessions }));
+        return this.deviceMonitor.memberDevices(memberId);
 
       // Where the member stopped in each episode, newest first: "it stops at 12:34" questions.
       case MEMBER_CONTEXT_SECTION.WATCH_HISTORY:

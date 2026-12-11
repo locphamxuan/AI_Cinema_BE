@@ -3,11 +3,14 @@ import { StreamingEndReason, StreamingSessionStatus, type StreamingSession } fro
 import { PrismaService, type PrismaTx } from 'src/infrastructure/prisma/prisma.service';
 import { AuditLogService } from 'src/modules/platform/audit-log/audit-log.service';
 import { NotificationRealtimeGateway } from 'src/modules/platform/notification/notification-realtime.gateway';
+import { NotificationService } from 'src/modules/platform/notification/notification.service';
+import { NOTIFICATION_TYPE } from 'src/modules/platform/notification/notification-types';
 import { PlatformSettingService } from 'src/modules/platform/platform-setting/platform-setting.service';
 import { playingStreamsWhere } from '../playback-access/playing-streams';
 import { DeviceEligibilityPort, deviceLimitsOf, type DeviceIdentity } from '../playback-access/device-eligibility.port';
 import { PlaybackAccessService } from '../playback-access/playback-access.service';
 import { sessionEnded } from '../streaming-session/playback-events';
+import { deviceRemoved } from './device-activity';
 
 const LIVE_SESSION_VIEW = {
   id: true,
@@ -34,6 +37,7 @@ export class DeviceService {
     private readonly audit: AuditLogService,
     private readonly eligibility: DeviceEligibilityPort,
     private readonly realtime: NotificationRealtimeGateway,
+    private readonly notifications: NotificationService,
   ) {}
 
   /**
@@ -91,30 +95,45 @@ export class DeviceService {
     };
   }
 
-  /** Removes the device and ends whatever it is still playing; it registers again on its next play. */
   /**
    * Removes a device: ends what it plays, signs its sessions out (the refresh tokens opened on that install) and tells
-   * the app on it to sign out now, so the removed phone cannot keep using the account (MF-4).
+   * the app on it to sign out now, so the removed phone cannot keep using the account (MF-4). `actorId` is the Admin
+   * when one removes it for the member, who is then told so by an in-app notification.
    */
-  async remove(userId: string, deviceId: string): Promise<void> {
+  async remove(userId: string, deviceId: string, actorId: string = userId): Promise<void> {
+    const byAdmin = actorId !== userId;
     const deviceKey = await this.prisma.$transaction(async (tx) => {
       const device = await tx.userDevice.findFirst({
         where: { id: deviceId, userId },
-        select: { id: true, deviceKey: true },
+        select: { id: true, deviceKey: true, name: true },
       });
       if (!device) throw new NotFoundException('Device not found');
       const live = await tx.streamingSession.findMany({
         where: { deviceId, status: StreamingSessionStatus.ACTIVE },
       });
-      await this.kick(live, tx);
+      await this.kick(live, tx, actorId);
       await tx.userDevice.delete({ where: { id: deviceId } });
       await tx.refreshToken.updateMany({
         where: { userId, deviceKey: device.deviceKey, revokedAt: null },
         data: { revokedAt: new Date() },
       });
+      await this.audit.record(deviceRemoved(userId, deviceId, actorId), tx);
+      if (byAdmin) {
+        await this.notifications.notify(
+          [userId],
+          {
+            type: NOTIFICATION_TYPE.DEVICE_REMOVED_BY_ADMIN,
+            title: 'Quản trị viên đã gỡ một thiết bị',
+            body: `Thiết bị "${device.name}" đã bị gỡ khỏi tài khoản và đăng xuất. Liên hệ hỗ trợ nếu bạn cần trợ giúp.`,
+            link: '/devices',
+            payload: { deviceId },
+          },
+          tx,
+        );
+      }
       return device.deviceKey;
     });
-    this.realtime.publishDeviceSignedOut(userId, deviceKey);
+    this.realtime.publishDeviceSignedOut(userId, deviceKey, byAdmin);
   }
 
   /** Whether every session ever opened on this install has been signed out (the device was removed or logged out). */
@@ -128,25 +147,40 @@ export class DeviceService {
     return sessions.length > 0 && sessions[0].revokedAt !== null && sessions[0].expiresAt > new Date();
   }
 
-  /** Ends one of the member's own live streams so another device can play (MF-4 §4.4.2). */
-  async endSession(userId: string, sessionId: string): Promise<void> {
+  /**
+   * Ends one of the member's live streams so another device can play (MF-4 §4.4.2): the member's own choice, or an
+   * Admin's (`actorId`), who then tells the member by an in-app notification.
+   */
+  async endSession(userId: string, sessionId: string, actorId: string = userId): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
       const session = await tx.streamingSession.findFirst({
         where: { id: sessionId, userId, status: StreamingSessionStatus.ACTIVE },
       });
       if (!session) throw new NotFoundException('Streaming session not found');
-      await this.kick([session], tx);
+      await this.kick([session], tx, actorId);
+      if (actorId === userId) return;
+      await this.notifications.notify(
+        [userId],
+        {
+          type: NOTIFICATION_TYPE.STREAM_ENDED_BY_ADMIN,
+          title: 'Quản trị viên đã dừng một phiên xem',
+          body: 'Một phiên xem phim trên tài khoản của bạn đã bị dừng. Liên hệ hỗ trợ nếu bạn cần trợ giúp.',
+          link: '/devices',
+          payload: { sessionId },
+        },
+        tx,
+      );
     });
   }
 
-  private async kick(sessions: StreamingSession[], tx: PrismaTx) {
+  private async kick(sessions: StreamingSession[], tx: PrismaTx, actorId: string) {
     if (!sessions.length) return;
     await tx.streamingSession.updateMany({
       where: { id: { in: sessions.map((s) => s.id) }, status: StreamingSessionStatus.ACTIVE },
       data: { status: StreamingSessionStatus.ENDED, endReason: StreamingEndReason.KICKED, endedAt: new Date() },
     });
     await this.audit.recordMany(
-      sessions.map((s) => sessionEnded(s, StreamingEndReason.KICKED)),
+      sessions.map((s) => ({ ...sessionEnded(s, StreamingEndReason.KICKED), actorId })),
       tx,
     );
   }
