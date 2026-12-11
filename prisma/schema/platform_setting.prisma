@@ -23,6 +23,9 @@ model PlatformSetting {
   refundOnRemoval                 Boolean  @default(true) @map("refund_on_removal")
   /// MF-3 step 18: position/duration percent that counts as completed.
   episodeCompletionPercent        Int      @default(90) @map("episode_completion_percent")
+  /// Studio commission on episode unlocks printed on a new contract (whole percent, 11/12/2026); either side may
+  /// propose another in the negotiation.
+  defaultCommissionPercent        Int      @default(20) @map("default_commission_percent") @db.SmallInt
   /// MF-1 contract, Bên A: the legal identity the platform signs production contracts under.
   /// The Admin keeps it in the settings; a field left empty prints as a blank to fill in by hand.
   contractCompanyName             String?  @map("contract_company_name") @db.VarChar(255)
@@ -35,6 +38,10 @@ model PlatformSetting {
   contractRepresentativeTitle     String?  @map("contract_representative_title") @db.VarChar(100)
   /// City the contracts are signed in and whose court settles disputes.
   contractPlace                   String?  @map("contract_place") @db.VarChar(255)
+  /// AI Cinema's signature image (11/12/2026): drawn into Bên A of every contract a Content Manager signs, so a
+  /// contract is signed by the platform, not by one Admin's own profile. Private storage key, never sent to clients.
+  contractSignatureStorageKey     String?  @map("contract_signature_storage_key") @db.VarChar(255)
+  contractSignatureUpdatedAt      DateTime? @map("contract_signature_updated_at") @db.Timestamptz(6)
   updatedById                     String?  @map("updated_by") @db.Uuid
   updatedAt                       DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 

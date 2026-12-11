@@ -7,13 +7,13 @@ import { CONTENT_EVENT } from 'src/modules/platform/audit-log/content-events';
 import { NotificationService } from 'src/modules/platform/notification/notification.service';
 import { ProjectAccessService } from 'src/modules/production/project-access/project-access.service';
 import { assertLegalProfileComplete } from 'src/modules/production/studio/studio-legal-profile';
-import { ContractCompletionService, vnd } from './contract-completion.service';
+import { ContractCompletionService } from './contract-completion.service';
 import { ContractHandoffService } from './contract-handoff.service';
 import { assertStudioCanSign } from './studio-login';
 import { recordContractEvent, tellContractUpdate } from './contract-notice';
+import { PlatformSettingService } from 'src/modules/platform/platform-setting/platform-setting.service';
 import {
   assertContractStatus,
-  assertNewCost,
   assertStudioNamedPrice,
   assertSameCeiling,
   CONTRACT_DETAIL,
@@ -25,6 +25,7 @@ import {
   STANDARD_TERMS,
   type Detailed,
 } from './contract-rounds';
+import { assertNewOffer, defaultCommission, describeOffer, type ContractOffer } from './contract-share';
 import { ContractSignatureService, type PreparedSignature } from './contract-signature.service';
 
 /**
@@ -47,6 +48,7 @@ export class ContractService {
     private readonly completion: ContractCompletionService,
     private readonly notifications: NotificationService,
     private readonly auditLog: AuditLogService,
+    private readonly settings: PlatformSettingService,
   ) {}
 
   /** The system sends the project's studio its template contract (no cost yet); also the Content Manager's resend. */
@@ -94,9 +96,9 @@ export class ContractService {
       include: CONTRACT_DETAIL,
     });
     await recordContractEvent(this.auditLog, tx, contract, CONTENT_EVENT.CONTRACT_SENT, actorId, { studioId });
-    const body = `Hợp đồng đã gửi cho hãng phim "${contract.studio.name}" với giá bằng ngân sách sản xuất, chờ Hãng phim ký hoặc đề xuất giá khác.`;
+    const body = `Hợp đồng đã gửi cho hãng phim "${contract.studio.name}" với giá bằng ngân sách sản xuất và tỷ lệ hoa hồng mặc định, chờ Hãng phim ký hoặc đề xuất khác.`;
     const studioBody =
-      'AI Cinema đã gửi hợp đồng với giá bằng ngân sách sản xuất; vui lòng ký hoặc đề xuất giá khác trên Cổng hãng phim.';
+      'AI Cinema đã gửi hợp đồng với giá bằng ngân sách sản xuất và tỷ lệ hoa hồng mặc định; vui lòng ký hoặc đề xuất khác trên Cổng hãng phim.';
     await tellContractUpdate(this.notifications, tx, contract, body, studioBody);
     return contract;
   }
@@ -119,7 +121,7 @@ export class ContractService {
   }
 
   /**
-   * The Content Manager agrees with the cost the studio proposed and signs with the AI Cinema signature image the Admin uploaded: the round now holds
+   * The Content Manager agrees with the cost the studio proposed and signs with AI Cinema's signature image from the platform settings: the round now holds
    * both signatures, the system renders the FINAL copy with them and the project is handed off.
    */
   async sign(contractId: string, manager: AuthenticatedUser): Promise<Detailed> {
@@ -144,15 +146,17 @@ export class ContractService {
   }
 
   /**
-   * The Content Manager signs the contract for a new cost with the AI Cinema signature image the Admin uploaded, which opens a new
-   * round the studio answers with its own signature. Only an answer to a price the studio named itself: the template
-   * already is AI Cinema's offer at the budget, and a studio that signed it at that price is simply countersigned.
+   * The Content Manager signs the contract for a new offer (cost and commission) with AI Cinema's signature image
+   * from the platform settings, which opens a new round the studio answers with its own signature. Only an answer to an offer
+   * the studio named itself: the template already is AI Cinema's offer at the budget and the default commission, and a
+   * studio that signed it as printed is simply countersigned.
    */
-  async counter(contractId: string, costVnd: number, manager: AuthenticatedUser): Promise<Detailed> {
+  async counter(contractId: string, offer: ContractOffer, manager: AuthenticatedUser): Promise<Detailed> {
+    const { costVnd, commissionPercent } = offer;
     const round = await this.readable(contractId, manager);
     assertContractStatus(round, ContractStatus.STUDIO_SIGNED, 'counter');
     assertStudioNamedPrice(round);
-    assertNewCost(round, costVnd);
+    assertNewOffer(round, offer);
     // The copy the Content Manager signs prints Bên B: it must be complete before anyone signs.
     await assertLegalProfileComplete(this.prisma, round.studioId);
     const prepared = await this.signatures.prepare(round.projectId, ContractDocumentSide.ADMIN, manager.id);
@@ -163,12 +167,13 @@ export class ContractService {
         ...next,
         costVnd: BigInt(costVnd),
         ceilingVnd: BigInt(drawnCeiling),
+        commissionPercent,
       });
     return this.signing(prepared, draw, async (tx) => {
       const contract = await lockedContract(tx, contractId);
       assertContractStatus(contract, ContractStatus.STUDIO_SIGNED, 'counter');
       assertStudioNamedPrice(contract);
-      assertNewCost(contract, costVnd);
+      assertNewOffer(contract, offer);
       const ceiling = await this.handoffs.ceiling(tx, contract.projectId, contract.handoffId);
       assertSameCeiling(drawnCeiling, ceiling);
       const opened = await openNextRound(tx, contract, {
@@ -176,6 +181,7 @@ export class ContractService {
         createdAt: next.createdAt,
         costVnd: BigInt(costVnd),
         ceilingVnd: BigInt(ceiling),
+        commissionPercent,
         proposedBy: ContractProposedBy.ADMIN,
         status: ContractStatus.ADMIN_COUNTERED,
         adminSignedAt: prepared.signedAt,
@@ -185,16 +191,22 @@ export class ContractService {
       const countered = await reloadContract(tx, opened.id);
       await recordContractEvent(this.auditLog, tx, countered, CONTENT_EVENT.CONTRACT_COUNTERED, manager.id, {
         costVnd,
+        commissionPercent,
       });
       await tellContractUpdate(
         this.notifications,
         tx,
         countered,
-        `Đã đề xuất giá mới ${vnd(costVnd)} và ký hợp đồng, chờ hãng phim "${countered.studio.name}".`,
-        `AI Cinema đề xuất giá mới ${vnd(costVnd)} và đã ký hợp đồng; vui lòng ký hoặc đề xuất lại trên Cổng hãng phim.`,
+        `Đã đề xuất ${describeOffer(offer)} và ký hợp đồng, chờ hãng phim "${countered.studio.name}".`,
+        `AI Cinema đề xuất ${describeOffer(offer)} và đã ký hợp đồng; vui lòng ký hoặc đề xuất lại trên Cổng hãng phim.`,
       );
       return countered;
     });
+  }
+
+  /** The commission a new contract prints, for the counter-offer form. */
+  async defaultCommission() {
+    return defaultCommission(await this.settings.get());
   }
 
   /** Whether the hand-off has a fully signed round — the gate before it may move to IN_PROGRESS. */

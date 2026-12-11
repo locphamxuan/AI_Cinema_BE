@@ -40,6 +40,9 @@ export const PERMISSION = {
   ANALYTICS_REVENUE_READ: 'analytics.revenue.read',
   // MF-5 — Admin only: profit, BR-48 revenue sharing
   FINANCE_REPORT_READ: 'finance:report.read',
+  // Studio commissions and fixed fees (11/12/2026)
+  FINANCE_SETTLEMENT_MANAGE: 'finance:settlement.manage',
+  FINANCE_PROJECT_READ: 'finance:project.read',
 
   // AI Customer Support
   SUPPORT_CHAT: 'support:chat',
@@ -139,6 +142,14 @@ export const PERMISSION_CATALOG: Record<PermissionKey, { area: string; descripti
     area: 'finance',
     description: 'Read profit and the Monthly-plan revenue shared per movie',
   },
+  'finance:settlement.manage': {
+    area: 'finance',
+    description: 'Read what the studios are owed (commissions per film, fixed fees) and record the payments made',
+  },
+  'finance:project.read': {
+    area: 'finance',
+    description: "Read the revenue, cost, profit and studio commission of one's own movie projects",
+  },
   // AI Customer Support
   'support:chat': { area: 'support', description: 'Thành viên mở chat hỗ trợ' },
   'watch-party:use': { area: 'playback', description: 'Thành viên xem phim nhóm và kết bạn' },
@@ -191,6 +202,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<UserRole, PermissionKey[]> = {
     PERMISSION.COST_ADJUST,
     PERMISSION.EPISODE_PRICE,
     PERMISSION.EPISODE_PUBLISH,
+    PERMISSION.FINANCE_PROJECT_READ,
   ],
   // A partner studio negotiates its contracts and delivers its films, nothing else.
   STUDIO: [PERMISSION.STUDIO_PORTAL],
@@ -230,6 +242,8 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<UserRole, PermissionKey[]> = {
     PERMISSION.REWARD_RULE_MANAGE,
     PERMISSION.ANALYTICS_REVENUE_READ,
     PERMISSION.FINANCE_REPORT_READ,
+    PERMISSION.FINANCE_SETTLEMENT_MANAGE,
+    PERMISSION.FINANCE_PROJECT_READ,
     PERMISSION.SUPPORT_CASE_READ,
     PERMISSION.SUPPORT_KNOWLEDGE_MANAGE,
     PERMISSION.RECOMMENDATION_MANAGE,

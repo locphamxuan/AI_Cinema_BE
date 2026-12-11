@@ -6,6 +6,7 @@ import { PrismaService, type PrismaTx } from 'src/infrastructure/prisma/prisma.s
 import { ObjectStorage } from 'src/infrastructure/storage/object-storage';
 import { removeQuietly } from 'src/infrastructure/storage/remove-quietly';
 import { MySignatureService } from './my-signature.service';
+import { PlatformSignatureService } from './platform-signature.service';
 import type { SignatureImage } from './signature-image';
 import type { ContractSide, SignatureStamp } from './template/contract-template-pdf';
 import { contractNo, ContractTemplateService, type RoundOverrides } from './template/contract-template.service';
@@ -48,7 +49,7 @@ const otherSide = (side: SigningSide): SigningSide =>
 
 /**
  * MF-1 signing by signature image (22/11/2026): each side has a picture of its signature on file (AI Cinema's is
- * uploaded by an Admin, 06/12/2026); the system draws it
+ * kept in the platform settings, 11/12/2026); the system draws it
  * into that side's block of the very contract template the unsigned copy is rendered from, so the studio-signed
  * and the FINAL copies have exactly its layout. `prepare` checks and stores the image, then `render` draws and stores
  * the signed copies, both before the signing transaction: drawing a PDF and writing to storage are slow while the
@@ -63,17 +64,18 @@ export class ContractSignatureService {
     private readonly storage: ObjectStorage,
     private readonly templates: ContractTemplateService,
     private readonly profileSignatures: MySignatureService,
+    private readonly platformSignature: PlatformSignatureService,
   ) {}
 
   /**
    * Takes the signature image (400 when there is none) and stores a copy for this round, so changing the profile
-   * image later never changes a signed contract. AI Cinema's side (ADMIN) always carries the image an Admin uploaded,
-   * whoever of the Content Managers signs (06/12/2026); the studio's side carries the signing account's own image.
+   * image later never changes a signed contract. AI Cinema's side (ADMIN) always carries the platform's image from the
+   * settings, whoever of the Content Managers signs (11/12/2026); the studio's side carries the signing account's own.
    */
   async prepare(projectId: string, side: SigningSide, signerId: string) {
     const image =
       side === ContractDocumentSide.ADMIN
-        ? await this.profileSignatures.forPlatformSigning()
+        ? await this.platformSignature.forSigning()
         : await this.profileSignatures.forSigning(signerId);
     const storageKey = `contracts/${projectId}/signature-${side.toLowerCase()}-${randomUUID()}.${image.extension}`;
     await this.storage.putBuffer(storageKey, image.buffer, image.mimeType, 'private');

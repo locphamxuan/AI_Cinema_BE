@@ -99,8 +99,8 @@ export const CONTENT_EVENT = {
   SUPPORT_KNOWLEDGE_ARCHIVED: 'SUPPORT_KNOWLEDGE_ARCHIVED',
   SUPPORT_KNOWLEDGE_INDEXED: 'SUPPORT_KNOWLEDGE_INDEXED',
   SUPPORT_KNOWLEDGE_DELETED: 'SUPPORT_KNOWLEDGE_DELETED',
-  // MF-5 finance (Admin only)
-  REVENUE_ALLOCATED: 'REVENUE_ALLOCATED',
+  // MF-5 finance (Admin only): studio commissions and fixed fees paid (11/12/2026), no project_id on the audit row.
+  STUDIO_PAYMENT_RECORDED: 'STUDIO_PAYMENT_RECORDED',
   // Genre catalog (07/12/2026): platform-wide, no project_id on the audit row.
   GENRE_CREATED: 'GENRE_CREATED',
   GENRE_UPDATED: 'GENRE_UPDATED',
@@ -151,6 +151,8 @@ export type AuditEntity =
   | 'SupportKnowledgeArticle'
   | 'SupportMessage'
   // MF-5 finance: platform-wide, no movie_id on the audit row.
+  | 'StudioPayment'
+  | 'Genre';
   | 'RevenueAllocation'
   | 'Genre'
   // MF-4: a member account, for its device events.

@@ -8,13 +8,13 @@ import { MySignatureService } from './my-signature.service';
 import { SignatureUpload } from './signature-upload';
 
 /**
- * The signature image of the signed-in Admin or Studio account, kept in its profile. The Admin's is the one drawn into
- * AI Cinema's block of every contract a Content Manager signs; Content Managers keep none (06/12/2026).
+ * The signature image of the signed-in Studio account, kept in its profile. AI Cinema's own image is kept in the
+ * platform settings (11/12/2026, `admin/platform-settings/contract-signature`), not in any staff profile.
  */
 @ApiTags('profile')
 @ApiBearerAuth()
 @Controller('me/signature')
-@RequirePermission(PERMISSION.PLATFORM_SETTINGS_MANAGE, PERMISSION.STUDIO_PORTAL)
+@RequirePermission(PERMISSION.STUDIO_PORTAL)
 export class MySignatureController {
   constructor(private readonly signatures: MySignatureService) {}
 
@@ -35,7 +35,7 @@ export class MySignatureController {
   @SignatureUpload()
   @ApiOperation({
     summary:
-      "Upload or replace the signature image (PNG/JPEG): the Admin's is drawn into AI Cinema's block of every contract, the studio's into its own",
+      "Upload or replace the studio signer's signature image (PNG/JPEG), drawn into the studio's block of the contracts it signs",
   })
   upload(@UploadedFile() file: Express.Multer.File | undefined, @CurrentUser() user: AuthenticatedUser) {
     return this.signatures.upload(user.id, file);

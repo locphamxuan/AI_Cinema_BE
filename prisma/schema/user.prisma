@@ -24,8 +24,8 @@ model User {
   isActive        Boolean   @default(true) @map("is_active")
   /// Set on STUDIO accounts only: the studio the account speaks for.
   studioId        String?   @map("studio_id") @db.Uuid
-  /// 04/12/2026: the signature image (PNG/JPEG) an Admin or Studio account keeps in its profile. Since 06/12/2026
-  /// AI Cinema's block of a contract carries the Admin's image, whoever of the Content Managers signs.
+  /// 04/12/2026: the signature image (PNG/JPEG) a Studio account keeps in its profile. AI Cinema's own image lives
+  /// in the platform settings since 11/12/2026 (`PlatformSetting.contractSignatureStorageKey`).
   signatureStorageKey String?   @map("signature_storage_key") @db.VarChar(255)
   signatureUpdatedAt  DateTime? @map("signature_updated_at") @db.Timestamptz(6)
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
@@ -79,6 +79,9 @@ model User {
   assignedSupportCases    SupportConversation[]     @relation("SupportConversationAgent")
   supportKnowledgeCreated SupportKnowledgeArticle[] @relation("SupportKnowledgeArticleCreatedBy")
   supportKnowledgeUpdated SupportKnowledgeArticle[] @relation("SupportKnowledgeArticleUpdatedBy")
+
+  /// Studio fixed fees and commissions paid outside the system, recorded by an Admin (11/12/2026).
+  studioPaymentsRecorded     StudioPayment[]       @relation("StudioPaymentRecordedBy")
 
   /// Group Watch (planned 2026-11-11): rooms this member hosts and the friendships touching this account.
   watchRoomsHosted           WatchRoom[]                 @relation("WatchRoomHost")

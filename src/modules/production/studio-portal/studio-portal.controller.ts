@@ -21,7 +21,7 @@ import { RemoveTempUploadInterceptor } from 'src/common/http/remove-temp-upload.
 import { ContractDocumentService } from 'src/modules/production/contract/contract-document.service';
 import { StudioContractService, type StudioActor } from 'src/modules/production/contract/contract-studio.service';
 import {
-  ContractCostRequestDto,
+  ContractOfferRequestDto,
   ProposeContractRequestDto,
 } from 'src/modules/production/contract/dto/contract.request.dto';
 import { ContractTemplateService } from 'src/modules/production/contract/template/contract-template.service';
@@ -75,6 +75,12 @@ export class StudioPortalController {
     return this.contracts.forStudio(await this.portal.studioOf(user));
   }
 
+  @Get('contracts/default-commission')
+  @ApiOperation({ summary: 'The studio commission on episode unlocks a new contract prints (%)' })
+  defaultCommission() {
+    return this.contracts.defaultCommission();
+  }
+
   @Get('contracts/:contractId/template')
   @ApiOperation({ summary: 'Download the unsigned contract template with the budget ceiling, to check before quoting' })
   async downloadTemplate(@Param('contractId', ID) contractId: string, @CurrentUser() user: AuthenticatedUser) {
@@ -95,21 +101,21 @@ export class StudioPortalController {
   @HttpCode(200)
   @ApiOperation({
     summary:
-      'Sign the contract with the signature image of the studio profile: at the value it was sent with, or at another cost it proposes',
+      'Sign the contract with the signature image of the studio profile: as it was sent, or with another cost and/or commission it proposes',
   })
   async propose(
     @Param('contractId', ID) contractId: string,
     @Body() dto: ProposeContractRequestDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.contracts.propose(contractId, dto.costVnd, await this.actor(user));
+    return this.contracts.propose(contractId, dto, await this.actor(user));
   }
 
   @Post('contracts/:contractId/sign')
   @HttpCode(200)
   @ApiOperation({
     summary:
-      "Agree with the Content Manager's cost, signed with the studio profile's signature image: both signatures complete the contract and production starts",
+      "Agree with the Content Manager's offer, signed with the studio profile's signature image: both signatures complete the contract and production starts",
   })
   async sign(@Param('contractId', ID) contractId: string, @CurrentUser() user: AuthenticatedUser) {
     return this.contracts.studioSign(contractId, await this.actor(user));
@@ -119,14 +125,14 @@ export class StudioPortalController {
   @HttpCode(200)
   @ApiOperation({
     summary:
-      "Disagree with the Content Manager's cost: propose another one, signed with the studio profile's signature image",
+      "Disagree with the Content Manager's offer: propose another cost and/or commission, signed with the studio profile's signature image",
   })
   async counter(
     @Param('contractId', ID) contractId: string,
-    @Body() dto: ContractCostRequestDto,
+    @Body() dto: ContractOfferRequestDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.contracts.studioCounter(contractId, dto.costVnd, await this.actor(user));
+    return this.contracts.studioCounter(contractId, dto, await this.actor(user));
   }
 
   @Get('projects')

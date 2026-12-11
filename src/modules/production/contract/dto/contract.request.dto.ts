@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional, type ApiBodyOptions } from '@nestjs/swagger';
 import { IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsCommissionPercent } from 'src/common/validation/commission-percent';
 import { Trim } from 'src/common/validation/trim';
 import { IsVnd } from 'src/modules/production/production-cost/dto/vnd';
 
@@ -14,24 +15,33 @@ export class CreateContractRequestDto {
 }
 
 /**
- * The cost (VND) either side fills in or counter-proposes, in whole thousands; the signer's profile signature
- * image is drawn into the copy it signs for that cost.
+ * The offer either side counter-proposes: the cost (VND, whole thousands) and the studio's commission on episode
+ * unlocks (11/12/2026), at least one of them changed; the signer's profile signature image is drawn into the copy it signs.
  */
-export class ContractCostRequestDto {
+export class ContractOfferRequestDto {
   @ApiProperty({ example: 170_000_000 })
   @IsVnd()
   costVnd: number;
+
+  @ApiProperty({ example: 25, description: 'Studio commission on the main Coins spent unlocking its episodes (%)' })
+  @IsCommissionPercent()
+  commissionPercent: number;
 }
 
 /**
- * The studio signing the contract it received: without a cost it signs at the value printed on it, the budget
- * ceiling; with one it proposes a lower cost, which the copy it signs then prints.
+ * The studio signing the contract it received: what it leaves out it signs at the value printed on it, the budget
+ * ceiling and the default commission; what it fills in it proposes, which the copy it signs then prints.
  */
 export class ProposeContractRequestDto {
   @ApiPropertyOptional({ example: 170_000_000, description: 'Left out: sign at the budget ceiling' })
   @IsVnd()
   @IsOptional()
   costVnd?: number;
+
+  @ApiPropertyOptional({ example: 25, description: 'Left out: the default commission' })
+  @IsCommissionPercent()
+  @IsOptional()
+  commissionPercent?: number;
 }
 
 const SIGNATURE_FILE = {
