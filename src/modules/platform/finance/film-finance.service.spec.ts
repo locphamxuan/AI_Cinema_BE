@@ -9,6 +9,7 @@ const row = (over: Partial<Parameters<typeof financeOf>[0]> = {}) => ({
   sales_vnd: 0n,
   refund_vnd: 0n,
   plan_vnd: 0n,
+  share_vnd: 0n,
   ...over,
 });
 
@@ -25,6 +26,11 @@ describe('financeOf', () => {
       profitVnd: -30_000_000,
       studioName: 'Studio A',
     });
+  });
+
+  it("takes the studios' finalized revenue share off the profit", () => {
+    const film = financeOf(row({ cost_vnd: 10_000_000n, sales_vnd: 20_000_000n, share_vnd: 4_000_000n }));
+    expect(film).toMatchObject({ revenueVnd: 20_000_000, studioShareVnd: 4_000_000, profitVnd: 6_000_000 });
   });
 
   it('has no profit to speak of without cost or revenue', () => {
@@ -44,6 +50,7 @@ describe('totalsOf', () => {
       episodeSalesVnd: 105_000_000,
       planShareVnd: 30_000_000,
       revenueVnd: 135_000_000,
+      studioShareVnd: 0,
       profitVnd: -25_000_000,
       costedMovies: 2,
     });
@@ -77,6 +84,22 @@ describe('FilmFinanceService', () => {
     await new FilmFinanceService(prisma as never).films();
     const [query] = prisma.$queryRaw.mock.calls[0] as [{ sql: string }];
     expect(query.sql).toContain("mp.status NOT IN ('REMOVED', 'DELETED')");
+    expect(query.sql).toContain("st.status <> 'DRAFT'");
+  });
+
+  it('reads one film, or null once it left the finance tab', async () => {
+    const prisma = {
+      $queryRaw: jest
+        .fn()
+        .mockResolvedValueOnce([row({ sales_vnd: 5_000n })])
+        .mockResolvedValueOnce([]),
+    };
+    const service = new FilmFinanceService(prisma as never);
+    await expect(service.film('m1')).resolves.toMatchObject({ movieId: 'm1', revenueVnd: 5_000 });
+    const [query] = prisma.$queryRaw.mock.calls[0] as [{ sql: string; values: unknown[] }];
+    expect(query.sql).toContain('AND m.id = ?::uuid');
+    expect(query.values).toEqual(['m1']);
+    await expect(service.film('gone')).resolves.toBeNull();
   });
 
   it('has no shared month before the first allocation', async () => {
