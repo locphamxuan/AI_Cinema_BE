@@ -7,7 +7,7 @@ import { CurrentUser } from 'src/common/decorators/current-user.decorator';
 import { RequirePermission } from 'src/common/decorators/require-permission.decorator';
 import { ContractDocumentService } from './contract-document.service';
 import { ContractService } from './contract.service';
-import { ContractCostRequestDto, CreateContractRequestDto } from './dto/contract.request.dto';
+import { ContractOfferRequestDto, CreateContractRequestDto } from './dto/contract.request.dto';
 import { ContractTemplateService } from './template/contract-template.service';
 
 const ID = new ParseUUIDPipe({ version: '4' });
@@ -38,6 +38,13 @@ export class ContractController {
     return this.contracts.resend(projectId, dto.terms, user);
   }
 
+  @Get('contracts/share-limits')
+  @RequirePermission(PERMISSION.CONTRACT_MANAGE)
+  @ApiOperation({ summary: 'The revenue shares a new contract prints and the most either side may propose (%)' })
+  shareLimits() {
+    return this.contracts.shareLimits();
+  }
+
   @Get('projects/:projectId/contracts')
   @ApiOperation({ summary: 'Every negotiation round of the project with its studio' })
   list(@Param('projectId', ID) projectId: string, @CurrentUser() user: AuthenticatedUser) {
@@ -60,14 +67,14 @@ export class ContractController {
   @RequirePermission(PERMISSION.CONTRACT_MANAGE)
   @ApiOperation({
     summary:
-      'Content Manager: sign the contract for a new cost with the AI Cinema signature image the Admin uploaded (on the template or on the studio offer); the studio then signs it',
+      "Content Manager: answer the studio's own offer with a new cost and revenue shares, signed with the AI Cinema signature image the Admin uploaded; the studio then signs it",
   })
   counter(
     @Param('contractId', ID) contractId: string,
-    @Body() dto: ContractCostRequestDto,
+    @Body() dto: ContractOfferRequestDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.contracts.counter(contractId, dto.costVnd, user);
+    return this.contracts.counter(contractId, dto, user);
   }
 
   @Get('contracts/:contractId/documents')

@@ -37,6 +37,9 @@ export interface ContractDraft {
   costInWords?: string;
   /** Most the studio may ask for: the project's budget left for this contract (VND). */
   budgetVnd: number;
+  /** Studio revenue shares (%), the defaults until a side proposed others (11/12/2026). */
+  svodSharePercent: number;
+  tvodSharePercent: number;
   partyA: ContractParty;
   partyB: ContractParty;
 }
@@ -84,6 +87,20 @@ function value(c: ContractDraft): string[] {
   ];
 }
 
+/** Article 3 since 11/12/2026: the studio's revenue share on top of the contract value, settled every month. */
+function revenueShare(c: ContractDraft): string[] {
+  return [
+    '3.6. Ngoài giá trị Hợp đồng, Bên B được chia doanh thu của các tập phim do Bên B giao, kể từ ngày tập phim được phát hành ' +
+      'trên Hệ thống AI Cinema cho đến khi tập phim bị gỡ hẳn:',
+    `     - ${c.svodSharePercent}% phần doanh thu gói Tháng phân bổ cho Phim theo thời lượng xem, tương ứng các tập do Bên B giao;`,
+    `     - ${c.tvodSharePercent}% doanh thu mở khóa từng tập do Bên B giao.`,
+    '     Doanh thu là giá trị Xu chính thành viên đã chi, theo tỷ giá tại thời điểm chi, trừ phần đã hoàn trả; không trừ phí cổng ' +
+      'thanh toán hay chi phí nào khác. Xu thưởng không phải là doanh thu.',
+    '3.7. Doanh thu được chia quyết toán hằng tháng bằng bảng kê trên Cổng hãng phim. Bên B xác nhận hoặc khiếu nại bảng kê trong 07 ngày ' +
+      'kể từ khi nhận; quá hạn, bảng kê được coi là đã xác nhận. Bên A thanh toán phần được chia bằng chuyển khoản theo bảng kê.',
+  ];
+}
+
 /** Articles of the contract: heading and its numbered paragraphs. */
 export function articles(c: ContractDraft): [string, string[]][] {
   return [
@@ -115,6 +132,7 @@ export function articles(c: ContractDraft): [string, string[]][] {
         '3.4. Thanh toán bằng chuyển khoản vào tài khoản của Bên B nêu tại phần thông tin các bên. Bên B xuất hóa đơn giá trị gia tăng hợp lệ ' +
           'trước mỗi đợt thanh toán.',
         '3.5. Giá trị Hợp đồng không thay đổi trong suốt thời gian thực hiện, trừ khi hai bên ký phụ lục điều chỉnh.',
+        ...revenueShare(c),
       ],
     ],
     [

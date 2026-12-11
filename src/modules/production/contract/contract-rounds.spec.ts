@@ -1,7 +1,13 @@
-import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 import { ContractProposedBy, ContractStatus } from '@prisma/client';
 import type { PrismaTx } from 'src/infrastructure/prisma/prisma.service';
-import { assertContractStatus, assertNewCost, lockedContract, openNextRound, type Detailed } from './contract-rounds';
+import {
+  assertContractStatus,
+  lockedContract,
+  openNextRound,
+  studioNamedPrice,
+  type Detailed,
+} from './contract-rounds';
 
 const CONTRACT = {
   id: 'c1',
@@ -40,10 +46,18 @@ describe('contract-rounds', () => {
     );
   });
 
-  it('refuses a counter-offer at the cost already on the table', () => {
-    expect(() => assertNewCost({ costVnd: 150_000_000n }, 150_000_000)).toThrow(BadRequestException);
-    expect(() => assertNewCost({ costVnd: 150_000_000n }, 140_000_000)).not.toThrow();
-    expect(() => assertNewCost({ costVnd: null }, 150_000_000)).not.toThrow();
+  it('counts a studio offer of other shares at the budget, but not a legacy accepted template', () => {
+    const signed = {
+      status: ContractStatus.STUDIO_SIGNED,
+      proposedBy: ContractProposedBy.STUDIO,
+      round: 1,
+      costVnd: 150_000_000n,
+      ceilingVnd: 150_000_000n,
+    };
+    expect(studioNamedPrice({ ...signed, svodSharePercent: 30 })).toBe(true);
+    expect(studioNamedPrice({ ...signed, svodSharePercent: null })).toBe(false);
+    expect(studioNamedPrice({ ...signed, svodSharePercent: null, costVnd: 140_000_000n })).toBe(true);
+    expect(studioNamedPrice({ ...signed, svodSharePercent: 20, proposedBy: ContractProposedBy.ADMIN })).toBe(false);
   });
 
   it("answers 404 for an unknown contract and another studio's, without locking", async () => {

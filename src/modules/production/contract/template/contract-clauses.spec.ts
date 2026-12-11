@@ -29,6 +29,18 @@ describe('contract clauses', () => {
     expect(lines[0]).not.toContain('bằng giá trị Bên A đề nghị');
   });
 
+  it('prints the revenue shares of the round, from the publish date, settled monthly with 7 days to answer', () => {
+    const lines = article3({ ...DRAFT, svodSharePercent: 15, tvodSharePercent: 0 });
+    const share = lines.join('\n');
+    expect(share).toContain('3.6. Ngoài giá trị Hợp đồng, Bên B được chia doanh thu');
+    expect(share).toContain('kể từ ngày tập phim được phát hành');
+    expect(share).toContain('15% phần doanh thu gói Tháng');
+    expect(share).toContain('0% doanh thu mở khóa từng tập');
+    expect(share).toContain('không trừ phí cổng thanh toán');
+    expect(share).toContain('3.7. Doanh thu được chia quyết toán hằng tháng');
+    expect(share).toContain('trong 07 ngày');
+  });
+
   it('counts seasons too when the film has them (annex grouped by season)', () => {
     expect(episodeCount(DRAFT.episodes)).toBe('2 tập');
     const seasons = [
