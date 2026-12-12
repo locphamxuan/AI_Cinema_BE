@@ -152,8 +152,6 @@ export type AuditEntity =
   | 'SupportMessage'
   // MF-5 finance: platform-wide, no movie_id on the audit row.
   | 'StudioPayment'
-  | 'Genre';
-  | 'RevenueAllocation'
   | 'Genre'
   // MF-4: a member account, for its device events.
   | 'User';
