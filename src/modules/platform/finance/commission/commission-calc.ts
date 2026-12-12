@@ -19,21 +19,7 @@ export interface EpisodeCommission extends EpisodeSales {
   commissionVnd: bigint;
 }
 
-/** A commission payment the Admin recorded, as the ledgers add them up. */
-export interface CommissionPayment {
-  id: string;
-  movieId: string;
-  studioId: string;
-  amountVnd: bigint;
-  paidOn: Date;
-  reference: string;
-  method: string;
-  note: string | null;
-  movie: { title: string };
-  studio: { name: string };
-}
-
-/** What one studio earned on one film, what it was paid, and what is still owed. */
+/** What one studio earned on one film; whether it was paid is tracked outside the system (owner, 12/12/2026). */
 export interface FilmCommission {
   movieId: string;
   movieTitle: string;
@@ -46,12 +32,7 @@ export interface FilmCommission {
   refundVnd: bigint;
   netVnd: bigint;
   commissionVnd: bigint;
-  paidVnd: bigint;
-  /** Commission less payments; negative when refunds came after a payment, and the next commissions make up for it. */
-  balanceVnd: bigint;
-  outstandingVnd: bigint;
   episodes: EpisodeCommission[];
-  payments: Omit<CommissionPayment, 'movie' | 'studio'>[];
 }
 
 /**
@@ -70,11 +51,10 @@ export function episodeCommission(sales: EpisodeSales): EpisodeCommission {
 const keyOf = (movieId: string, studioId: string) => `${movieId}:${studioId}`;
 
 /**
- * One payable per film and studio, in the order of the episodes (film title, then studio): the commission of each
- * episode adds up, and the payments recorded for the film and studio are taken off. A payment without any unlock left
- * (every one refunded) still shows, with the balance it leaves.
+ * One commission per film and studio, in the order of the episodes (film title, then studio): the commission of each
+ * episode adds up; refunds take it back.
  */
-export function filmCommissions(sales: EpisodeSales[], payments: CommissionPayment[]): FilmCommission[] {
+export function filmCommissions(sales: EpisodeSales[]): FilmCommission[] {
   const ledgers = new Map<string, FilmCommission>();
   const ledger = (movieId: string, movieTitle: string, studioId: string, studioName: string) => {
     const key = keyOf(movieId, studioId);
@@ -91,11 +71,7 @@ export function filmCommissions(sales: EpisodeSales[], payments: CommissionPayme
         refundVnd: 0n,
         netVnd: 0n,
         commissionVnd: 0n,
-        paidVnd: 0n,
-        balanceVnd: 0n,
-        outstandingVnd: 0n,
         episodes: [],
-        payments: [],
       };
       ledgers.set(key, found);
     }
@@ -112,25 +88,17 @@ export function filmCommissions(sales: EpisodeSales[], payments: CommissionPayme
     film.netVnd += episode.netVnd;
     film.commissionVnd += episode.commissionVnd;
   }
-  for (const { movie, studio, ...payment } of payments) {
-    const film = ledger(payment.movieId, movie.title, payment.studioId, studio.name);
-    film.payments.push(payment);
-    film.paidVnd += payment.amountVnd;
-  }
   return [...ledgers.values()].map((film) => {
-    const balanceVnd = film.commissionVnd - film.paidVnd;
     film.commissionPercents.sort((a, b) => a - b);
-    return { ...film, balanceVnd, outstandingVnd: balanceVnd > 0n ? balanceVnd : 0n };
+    return film;
   });
 }
 
-/** The sums of several payables, for an overview. */
+/** The sums of several films' commissions, for an overview. */
 export function commissionTotals(films: FilmCommission[]) {
   const sum = (pick: (f: FilmCommission) => bigint) => films.reduce((total, f) => total + pick(f), 0n);
   return {
     netVnd: sum((f) => f.netVnd),
     commissionVnd: sum((f) => f.commissionVnd),
-    paidVnd: sum((f) => f.paidVnd),
-    outstandingVnd: sum((f) => f.outstandingVnd),
   };
 }

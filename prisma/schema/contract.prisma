@@ -59,7 +59,6 @@ model Contract {
   createdBy     User                @relation("ContractCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
   documents     ContractDocument[]
   signatures    ContractSignature[]
-  payments      StudioPayment[]
 
   @@index([projectId, createdAt])
   @@index([handoffId, round])

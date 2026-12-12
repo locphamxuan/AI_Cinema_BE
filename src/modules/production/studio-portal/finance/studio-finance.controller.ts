@@ -5,12 +5,13 @@ import { PERMISSION } from 'src/common/auth/permissions';
 import { CurrentUser } from 'src/common/decorators/current-user.decorator';
 import { RequirePermission } from 'src/common/decorators/require-permission.decorator';
 import { CommissionService } from 'src/modules/platform/finance/commission/commission.service';
+import { ContractValueService } from 'src/modules/platform/finance/commission/contract-value.service';
 import { StudioAccountService } from 'src/modules/production/studio/studio-account.service';
 
 /**
- * What AI Cinema owes the studio, its own side (RS-13), read-only: the commission on the unlocks of the episodes it
- * delivered, film by film, the fixed fees of its contracts and every payment recorded. The studio always comes from
- * the logged-in account, never the request; no member data is ever shown.
+ * What the studio earns, its own side (RS-13), read-only: the commission on the unlocks of the episodes it delivered,
+ * film by film, and the value of each signed contract, earned once the Content Manager approved the film. Payments are
+ * reconciled outside the system. The studio always comes from the logged-in account; no member data is ever shown.
  */
 @ApiTags('studio-portal')
 @ApiBearerAuth()
@@ -19,24 +20,25 @@ import { StudioAccountService } from 'src/modules/production/studio/studio-accou
 export class StudioFinanceController {
   constructor(
     private readonly commissions: CommissionService,
+    private readonly contracts: ContractValueService,
     private readonly accounts: StudioAccountService,
   ) {}
 
   @Get('summary')
-  @ApiOperation({ summary: 'Commission earned, paid and owed, and the fixed fees of its signed contracts' })
+  @ApiOperation({ summary: 'Commission earned, and contract values earned or awaiting approval' })
   async summary(@CurrentUser() user: AuthenticatedUser) {
     return this.commissions.summary(await this.accounts.studioOf(user));
   }
 
   @Get('commissions')
-  @ApiOperation({ summary: 'Per film: the unlocks of its episodes, the commission, the payments and what is owed' })
+  @ApiOperation({ summary: 'Per film: the unlocks of its episodes and the commission' })
   async commissionsOf(@CurrentUser() user: AuthenticatedUser) {
     return this.commissions.ledgers({ studioId: await this.accounts.studioOf(user) });
   }
 
-  @Get('payments')
-  @ApiOperation({ summary: 'The fixed fees of its signed contracts and every payment recorded for this studio' })
-  async payments(@CurrentUser() user: AuthenticatedUser) {
-    return this.commissions.payments(await this.accounts.studioOf(user));
+  @Get('contracts')
+  @ApiOperation({ summary: 'The value of each signed contract and whether the film was approved' })
+  async contractValues(@CurrentUser() user: AuthenticatedUser) {
+    return this.contracts.values(await this.accounts.studioOf(user));
   }
 }
