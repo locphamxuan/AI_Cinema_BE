@@ -149,7 +149,7 @@ export class AuthService {
     return this.withPermissions(user);
   }
 
-  async changePassword(userId: string, dto: ChangeMyPasswordRequestDto): Promise<AuthSessionDto> {
+  async changePassword(userId: string, dto: ChangeMyPasswordRequestDto, deviceKey?: string): Promise<AuthSessionDto> {
     const found = await this.prisma.user.findUnique({
       where: { id: userId },
       select: { ...USER_PROFILE_SELECT, passwordHash: true },
@@ -169,14 +169,15 @@ export class AuthService {
       data: { passwordHash: await hashPassword(dto.newPassword) },
     });
     await this.tokens.revokeAll(userId);
-    return this.session(user);
+    // Bound to the same install: without its key the device would read as signed out (MF-4).
+    return this.session(user, deviceKey);
   }
 
   /** Forgot password: the e-mailed code sets the new password, then only the new session stays signed in. */
-  async resetPassword(dto: ResetPasswordRequestDto): Promise<AuthSessionDto> {
+  async resetPassword(dto: ResetPasswordRequestDto, deviceKey?: string): Promise<AuthSessionDto> {
     const user = await this.passwordReset.reset(dto);
     await this.tokens.revokeAll(user.id);
-    return this.session(user);
+    return this.session(user, deviceKey);
   }
 
   /** Resolve the Google identity to an existing Member or create a new Member after terms are accepted. */

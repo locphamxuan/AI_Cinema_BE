@@ -19,7 +19,7 @@ export class ProjectDeletionController {
   @RequirePermission(PERMISSION.PROJECT_OVERSEE, PERMISSION.MOVIE_DELETE)
   @ApiOperation({
     summary:
-      'Admin: delete a never-released or fully taken-down movie; hidden everywhere, bought episodes refunded, ledger and audit kept',
+      'Admin: delete a never-released or fully taken-down movie from the database; bought episodes refunded, Coin ledger and audit kept',
   })
   remove(@Param('projectId', ID) projectId: string, @CurrentUser() user: AuthenticatedUser) {
     return this.deletions.remove(projectId, user);

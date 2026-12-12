@@ -5,6 +5,7 @@ import { DeviceEligibilityPort } from '../playback-access/device-eligibility.por
 import { PlaybackAccessModule } from '../playback-access/playback-access.module';
 import { WatchProgressModule } from '../watch-progress/watch-progress.module';
 import { DeviceAdminController } from './device-admin.controller';
+import { DeviceAdminService } from './device-admin.service';
 import { DeviceController } from './device.controller';
 import { DeviceEligibilityService } from './device-eligibility.service';
 import { DeviceMonitorService } from './device-monitor.service';
@@ -16,6 +17,7 @@ import { DeviceService } from './device.service';
   controllers: [DeviceController, DeviceAdminController],
   providers: [
     DeviceService,
+    DeviceAdminService,
     DeviceMonitorService,
     { provide: DeviceEligibilityPort, useClass: DeviceEligibilityService },
   ],

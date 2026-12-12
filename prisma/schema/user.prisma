@@ -81,7 +81,6 @@ model User {
   supportKnowledgeUpdated SupportKnowledgeArticle[] @relation("SupportKnowledgeArticleUpdatedBy")
 
   /// Studio fixed fees and commissions paid outside the system, recorded by an Admin (11/12/2026).
-  studioPaymentsRecorded     StudioPayment[]       @relation("StudioPaymentRecordedBy")
 
   /// Group Watch (planned 2026-11-11): rooms this member hosts and the friendships touching this account.
   watchRoomsHosted           WatchRoom[]                 @relation("WatchRoomHost")

@@ -16,6 +16,7 @@ describe('AccessControlService', () => {
   const prisma = {
     rolePermission: { findMany: jest.fn(), deleteMany: jest.fn(), createMany: jest.fn() },
     user: { findUnique: jest.fn() },
+    refreshToken: { findFirst: jest.fn() },
     $transaction: jest.fn((ops: unknown[]) => Promise.all(ops)),
   };
   let service: AccessControlService;
@@ -48,6 +49,21 @@ describe('AccessControlService', () => {
     await expect(service.setRolePermissions(UserRole.STAFF, ['films:delete'])).rejects.toThrow(BadRequestException);
     await expect(service.setRolePermissions(UserRole.ADMIN, [PERMISSION.USER_MANAGE])).rejects.toThrow('role:manage');
     expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('sees a device as signed out only when its latest session was revoked and has not expired', async () => {
+    const later = new Date(Date.now() + 60_000);
+    prisma.refreshToken.findFirst.mockResolvedValueOnce({ revokedAt: new Date(), expiresAt: later });
+    await expect(service.deviceSignedOut('u1', 'k1')).resolves.toBe(true);
+    prisma.refreshToken.findFirst.mockResolvedValueOnce({ revokedAt: null, expiresAt: later });
+    await expect(service.deviceSignedOut('u1', 'k1')).resolves.toBe(false);
+    prisma.refreshToken.findFirst.mockResolvedValueOnce({ revokedAt: new Date(), expiresAt: new Date(0) });
+    await expect(service.deviceSignedOut('u1', 'k1')).resolves.toBe(false);
+    prisma.refreshToken.findFirst.mockResolvedValueOnce(null);
+    await expect(service.deviceSignedOut('u1', 'k1')).resolves.toBe(false);
+    expect(prisma.refreshToken.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { userId: 'u1', deviceKey: 'k1' }, orderBy: { createdAt: 'desc' } }),
+    );
   });
 
   it('caches the account state until the account is forgotten', async () => {

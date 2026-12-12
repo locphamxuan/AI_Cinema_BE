@@ -15,17 +15,13 @@ interface Ledger extends Row {
   unlockCount: number;
   netVnd: number;
   commissionVnd: number;
-  paidVnd: number;
-  balanceVnd: number;
-  outstandingVnd: number;
   episodes: (Row & { episodeId: string; commissionVnd: number })[];
-  payments: Row[];
 }
 
 /**
- * Studio commissions (11/12/2026): a contract signed at the default commission, an episode it delivered unlocked by a
- * member, then the running payable per film and studio the Admin, the studio and the Content Manager read, the Admin's
- * payments (never more than owed), and a refund after a payment that leaves the studio overpaid.
+ * Studio commissions (12/12/2026): a contract signed at the default commission, an episode it delivered unlocked by a
+ * member, then the commission per film and studio the Admin, the studio and the Content Manager read, a refund that
+ * takes it back, and the contract value the studio earns once the film is approved. Payments are tracked outside.
  */
 describe('Studio commissions (e2e)', () => {
   let app: INestApplication<App>;
@@ -63,7 +59,6 @@ describe('Studio commissions (e2e)', () => {
   }, 240000);
 
   afterAll(async () => {
-    await prisma.studioPayment.deleteMany({ where: { OR: [{ movieId: project?.id }, { contractId }] } });
     await app.close();
   });
 
@@ -87,62 +82,47 @@ describe('Studio commissions (e2e)', () => {
 
   it('adds the commission up from the unlock as soon as it is made, for the Admin and the studio alike', async () => {
     const ledger = await adminLedger();
-    expect(ledger).toMatchObject({ commissionPercents: [20], unlockCount: 1, paidVnd: 0 });
+    expect(ledger).toMatchObject({ commissionPercents: [20], unlockCount: 1 });
     expect(ledger.netVnd).toBeGreaterThan(0);
     expect(ledger.commissionVnd).toBe(Math.floor((ledger.netVnd * 20) / 100));
-    expect(ledger.outstandingVnd).toBe(ledger.commissionVnd);
+    expect(ledger).not.toHaveProperty('outstandingVnd');
     expect(ledger.episodes).toHaveLength(1);
 
     await expect(ledgerOf(studio, '/studio-portal/finance/commissions')).resolves.toMatchObject({
       commissionVnd: ledger.commissionVnd,
     });
-    const summary = await studio.get<{ commission: Row; fixedFees: Row }>('/studio-portal/finance/summary');
+    const summary = await studio.get<{ commission: Row; contractValue: Row }>('/studio-portal/finance/summary');
     expect(summary.commission.commissionVnd).toBeGreaterThanOrEqual(ledger.commissionVnd);
-    expect(summary.fixedFees.payableVnd).toBeGreaterThanOrEqual(HANDOFF_FEE_VND);
+    expect(summary.contractValue.contracts).toBeGreaterThanOrEqual(1);
     await studio.get('/admin/finance/commissions', 403);
     await manager.get('/admin/finance/commissions', 403);
   });
 
-  it('records commission transfers for a film, never more than owed nor for a studio owed nothing', async () => {
-    const { commissionVnd } = await adminLedger();
-    const path = `/admin/finance/commissions/${project.id}/payments`;
-    const studioId = project.studio!.id;
-    await admin.post(path, { ...payment(commissionVnd + 1), studioId }, 400);
-    await admin.post(path, payment(1), 400);
-    await admin.post(path, { ...payment(1), studioId: '7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f' }, 400);
-    await admin.post(
-      '/admin/finance/commissions/7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f/payments',
-      { ...payment(1), studioId },
-      404,
-    );
-    await admin.post(path, { ...payment(commissionVnd), studioId }, 201);
-
-    expect(await adminLedger()).toMatchObject({ paidVnd: commissionVnd, balanceVnd: 0, outstandingVnd: 0 });
-    await admin.post(path, { ...payment(1), studioId }, 400);
+  it('has no payment to record any more', async () => {
+    await admin.post(`/admin/finance/commissions/${project.id}/payments`, { amountVnd: 1 }, 404);
+    await admin.get('/admin/finance/contract-fees', 404);
+    await studio.get('/studio-portal/finance/payments', 404);
   });
 
-  it('takes a refund after the payment off what the studio is owed next', async () => {
-    const before = await adminLedger();
+  it('takes the commission back when the unlock is refunded', async () => {
     await admin.post(`/admin/coin-transactions/${purchaseId}/refund`, {}, 201);
 
     const after = await adminLedger();
     expect(after.netVnd).toBe(0);
     expect(after.commissionVnd).toBe(0);
-    expect(after.balanceVnd).toBe(-before.paidVnd);
-    expect(after.outstandingVnd).toBe(0);
   });
 
-  it('records the fixed fee as one payable, and shows the studio every payment', async () => {
-    const fees =
-      await admin.get<(Row & { costVnd: number; commissionPercent: number })[]>('/admin/finance/contract-fees');
-    expect(fees.find((f) => f.id === contractId)).toMatchObject({ costVnd: HANDOFF_FEE_VND, commissionPercent: 20 });
-    await admin.post(`/admin/finance/contract-fees/${contractId}/payments`, payment(HANDOFF_FEE_VND + 1), 400);
-    await admin.post(`/admin/finance/contract-fees/${contractId}/payments`, payment(HANDOFF_FEE_VND / 2), 201);
-
-    const { payments } = await studio.get<{ payments: (Row & { movie: Row | null })[] }>(
-      '/studio-portal/finance/payments',
+  it('shows the studio its contract value, earned once every episode of the film is approved', async () => {
+    const values = await studio.get<(Row & { valueVnd: number; earned: boolean; totalEpisodes: number })[]>(
+      '/studio-portal/finance/contracts',
     );
-    expect(payments.some((p) => p.movie?.id === project.id)).toBe(true);
+    expect(values.find((v) => v.id === contractId)).toMatchObject({
+      valueVnd: HANDOFF_FEE_VND,
+      commissionPercent: 20,
+      approvedEpisodes: 1,
+      totalEpisodes: 1,
+      earned: true,
+    });
   });
 
   it('gives the project finance to its Content Manager only, cost at the signed value', async () => {
@@ -162,5 +142,3 @@ describe('Studio commissions (e2e)', () => {
     );
   });
 });
-
-const payment = (amountVnd: number) => ({ amountVnd, paidOn: '2026-12-15', reference: 'FT26349123456' });
