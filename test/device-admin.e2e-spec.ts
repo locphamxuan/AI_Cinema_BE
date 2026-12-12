@@ -1,5 +1,6 @@
 import { INestApplication } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
+import request from 'supertest';
 import type { App } from 'supertest/types';
 import { type Actor, bootApp, signIn } from './support/api';
 import { registerMember, subscribeTo } from './support/members';
@@ -136,5 +137,56 @@ describe('Member devices in the back office (e2e)', () => {
 
     const bell = await member.get<Bell>('/notifications?limit=100');
     expect(bell.data).toContainEqual(expect.objectContaining({ type: 'DEVICE_REMOVED_BY_ADMIN', link: '/devices' }));
+  });
+
+  it('refuses the removed phone at once, while its access token is still valid, until it signs in again', async () => {
+    const owner = await registerMember(app);
+    const { member: account } = await devicesOf(admin, owner.id);
+    const deviceKey = randomUUID();
+    const http = () => request(app.getHttpServer());
+    const login = async () => {
+      const res = await http()
+        .post('/api/auth/login')
+        .set('X-Device-Id', deviceKey)
+        .send({ email: account.email, password: 'Member@123' })
+        .expect(200);
+      return (res.body as { accessToken: string }).accessToken;
+    };
+    const bell = (token: string) =>
+      http().get('/api/notifications').set('Authorization', `Bearer ${token}`).set('X-Device-Id', deviceKey);
+
+    const token = await login();
+    await http()
+      .post('/api/devices')
+      .set('Authorization', `Bearer ${token}`)
+      .set('X-Device-Id', deviceKey)
+      .send({ deviceName: 'SM-N975F', devicePlatform: 'ANDROID' })
+      .expect(200);
+    await bell(token).expect(200);
+
+    const { devices } = await devicesOf(admin, owner.id);
+    await admin.call('delete', `/admin/members/${owner.id}/devices/${devices[0].id}`, undefined, 204);
+
+    const refused = await bell(token).expect(401);
+    expect(refused.body).toMatchObject({ error: { details: { reason: 'DEVICE_SIGNED_OUT' } } });
+    await bell(await login()).expect(200);
+  });
+
+  it('lists, adds and renames member devices in one table, for the Admin only', async () => {
+    const owner = await registerMember(app);
+    const { member: account } = await devicesOf(admin, owner.id);
+    type Row = { id: string; name: string; user: { id: string } };
+    const added = await admin.post<Row>('/admin/devices', {
+      userId: owner.id,
+      name: 'Galaxy Tab',
+      platform: 'ANDROID',
+    });
+    await admin.patch(`/admin/members/${owner.id}/devices/${added.id}`, { name: 'Galaxy Tab S9' });
+
+    const page = await admin.get<{ items: Row[]; total: number }>(
+      `/admin/devices?search=${encodeURIComponent(account.email)}&pageSize=10`,
+    );
+    expect(page).toMatchObject({ total: 1, items: [{ id: added.id, name: 'Galaxy Tab S9', user: { id: owner.id } }] });
+    await staff.post('/admin/devices', { userId: owner.id, name: 'X', platform: 'ANDROID' }, 403);
   });
 });

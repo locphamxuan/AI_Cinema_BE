@@ -46,6 +46,19 @@ export class AccessControlService {
     return user;
   }
 
+  /**
+   * Whether every session opened on this install was signed out (the device was removed, by the member on another
+   * phone or by an Admin, or logged out): its access token, still unexpired, must not keep working (MF-4).
+   */
+  async deviceSignedOut(userId: string, deviceKey: string): Promise<boolean> {
+    const latest = await this.prisma.refreshToken.findFirst({
+      where: { userId, deviceKey },
+      orderBy: { createdAt: 'desc' },
+      select: { revokedAt: true, expiresAt: true },
+    });
+    return latest !== null && latest.revokedAt !== null && latest.expiresAt > new Date();
+  }
+
   forgetAccount(userId: string) {
     this.accounts.delete(userId);
   }

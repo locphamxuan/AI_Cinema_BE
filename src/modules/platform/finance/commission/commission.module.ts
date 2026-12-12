@@ -4,15 +4,15 @@ import { FilmFinanceService } from '../film-finance.service';
 import { CommissionSource } from './commission-source';
 import { CommissionController } from './commission.controller';
 import { CommissionService } from './commission.service';
-import { ContractFeeService } from './contract-fee.service';
+import { ContractValueService } from './contract-value.service';
 import { ProjectFinanceController } from './project-finance.controller';
 import { ProjectFinanceService } from './project-finance.service';
 
-/** What the platform owes the studios (11/12/2026): commissions per film and fixed fees, for every side that reads it. */
+/** What the studios earn (12/12/2026): commissions per film and contract values, for every side that reads it. */
 @Module({
   imports: [ProjectAccessModule],
   controllers: [CommissionController, ProjectFinanceController],
-  providers: [CommissionSource, CommissionService, ContractFeeService, ProjectFinanceService, FilmFinanceService],
-  exports: [CommissionService, FilmFinanceService],
+  providers: [CommissionSource, CommissionService, ContractValueService, ProjectFinanceService, FilmFinanceService],
+  exports: [CommissionService, ContractValueService, FilmFinanceService],
 })
 export class CommissionModule {}

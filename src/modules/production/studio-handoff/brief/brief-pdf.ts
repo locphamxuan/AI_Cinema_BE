@@ -19,7 +19,7 @@ export interface BriefContent {
   contactEmail: string;
   ideaDescription: string;
   genres: string[];
-  /** Production fee offered, in VND: a fixed fee, no revenue share. */
+  /** Contract value offered, in VND; the commission on episode unlocks comes on top. */
   offeredFeeVnd: number;
   episodes: BriefEpisode[];
   issuedAt: Date;
@@ -52,7 +52,11 @@ export function renderBriefPdf(brief: BriefContent, fontPath: string | null): Pr
   doc.text(text(`Phạm vi bàn giao: ${brief.scope}`));
   doc.text(text(`Đầu mối AI Cinema: ${brief.contactName} - ${brief.contactEmail}`));
   doc.text(text(`Thể loại: ${brief.genres.join(', ')}`));
-  doc.text(text(`Phí sản xuất đề xuất: ${formatVnd(brief.offeredFeeVnd)} (trọn gói, không chia doanh thu)`));
+  doc.text(
+    text(
+      `Giá trị hợp đồng đề xuất: ${formatVnd(brief.offeredFeeVnd)} (trọn gói, cộng hoa hồng mở khóa tập theo hợp đồng)`,
+    ),
+  );
   doc.moveDown().fontSize(13).text(text('Ý tưởng phim'));
   doc.fontSize(11).text(text(brief.ideaDescription), { align: 'justify' });
 

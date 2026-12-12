@@ -157,9 +157,13 @@ describe('AuthService', () => {
         service.changePassword(profile.id, { currentPassword: 'wrong', newPassword: 'Newpass123' }),
       ).rejects.toThrow(UnauthorizedException);
 
-      await service.changePassword(profile.id, { currentPassword: 'Aicinema@123', newPassword: 'Newpass123' });
+      await service.changePassword(
+        profile.id,
+        { currentPassword: 'Aicinema@123', newPassword: 'Newpass123' },
+        'device-1',
+      );
       expect(sessions.revokeAll).toHaveBeenCalledWith(profile.id);
-      expect(sessions.issue).toHaveBeenCalled();
+      expect(sessions.issue).toHaveBeenCalledWith(expect.objectContaining({ id: profile.id }), 'device-1');
     });
   });
 
@@ -175,7 +179,10 @@ describe('AuthService', () => {
     const dto = { email: profile.email, otp: '123456', newPassword: 'Newpass123' };
     passwordReset.reset.mockResolvedValue(profile);
 
-    await expect(service.resetPassword(dto)).resolves.toMatchObject({ ...tokens, user: { id: profile.id } });
+    await expect(service.resetPassword(dto, 'device-1')).resolves.toMatchObject({
+      ...tokens,
+      user: { id: profile.id },
+    });
     expect(passwordReset.reset).toHaveBeenCalledWith(dto);
     expect(sessions.revokeAll).toHaveBeenCalledWith(profile.id);
     expect(sessions.revokeAll.mock.invocationCallOrder[0]).toBeLessThan(sessions.issue.mock.invocationCallOrder[0]);

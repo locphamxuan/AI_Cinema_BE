@@ -84,7 +84,7 @@ export function longVnDay(date: Date): string {
 }
 
 /**
- * The contract of a round as a PDF (MF-1 §3): the 14 articles filled with the project, Bên A from the platform
+ * The contract of a round as a PDF (MF-1 §3): the 15 articles filled with the project, Bên A from the platform
  * settings, Bên B from the studio catalogue, and priced at the budget ceiling until a side proposed another cost.
  * The unsigned contract is generated on every download from the data as it is now; the signed copies are the same
  * rendering with the uploaded signature images drawn in (signedCopy), stored when a side signs.
