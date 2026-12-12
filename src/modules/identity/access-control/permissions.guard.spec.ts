@@ -11,15 +11,16 @@ describe('PermissionsGuard', () => {
   const accessControl = {
     accountState: jest.fn(),
     permissionsOf: jest.fn(),
+    deviceSignedOut: jest.fn(),
   };
   const metadata: Record<string, unknown> = {};
   const reflector = { getAllAndOverride: (key: string) => metadata[key] } as unknown as Reflector;
   const guard = new PermissionsGuard(reflector, accessControl as unknown as AccessControlService);
-  const contextFor = (user?: { id: string; role: UserRole }) =>
+  const contextFor = (user?: { id: string; role: UserRole }, headers?: Record<string, string>) =>
     ({
       getHandler: () => null,
       getClass: () => null,
-      switchToHttp: () => ({ getRequest: () => ({ user }) }),
+      switchToHttp: () => ({ getRequest: () => ({ user, headers }) }),
     }) as unknown as ExecutionContext;
 
   beforeEach(() => {
@@ -28,6 +29,37 @@ describe('PermissionsGuard', () => {
     metadata[PERMISSIONS_KEY] = [PERMISSION.CONTENT_REVIEW, PERMISSION.PROJECT_MANAGE];
     accessControl.accountState.mockResolvedValue({ role: UserRole.CONTENT_MANAGER, isActive: true });
     accessControl.permissionsOf.mockResolvedValue(new Set([PERMISSION.PROJECT_MANAGE]));
+  });
+
+  describe('a member on a removed device', () => {
+    const KEY = '0b9a8d34-6c1e-4f2a-9d3b-5e7f1a2c4d6e';
+    const member = () => ({ id: 'm1', role: UserRole.MEMBER });
+
+    beforeEach(() => {
+      delete metadata[PERMISSIONS_KEY];
+      accessControl.accountState.mockResolvedValue({ role: UserRole.MEMBER, isActive: true });
+    });
+
+    it('is refused with DEVICE_SIGNED_OUT at once, before the token expires', async () => {
+      accessControl.deviceSignedOut.mockResolvedValue(true);
+      await expect(guard.canActivate(contextFor(member(), { 'x-device-id': KEY }))).rejects.toMatchObject({
+        response: { details: { reason: 'DEVICE_SIGNED_OUT' } },
+      });
+      expect(accessControl.deviceSignedOut).toHaveBeenCalledWith('m1', KEY);
+    });
+
+    it('goes on from a device still signed in', async () => {
+      accessControl.deviceSignedOut.mockResolvedValue(false);
+      await expect(guard.canActivate(contextFor(member(), { 'x-device-id': KEY }))).resolves.toBe(true);
+    });
+
+    it('is not checked without a valid device id, nor for staff accounts', async () => {
+      await expect(guard.canActivate(contextFor(member(), { 'x-device-id': 'nope' }))).resolves.toBe(true);
+      await expect(guard.canActivate(contextFor(member()))).resolves.toBe(true);
+      accessControl.accountState.mockResolvedValue({ role: UserRole.ADMIN, isActive: true });
+      await expect(guard.canActivate(contextFor(member(), { 'x-device-id': KEY }))).resolves.toBe(true);
+      expect(accessControl.deviceSignedOut).not.toHaveBeenCalled();
+    });
   });
 
   it('lets through a role holding any one of the listed permissions', async () => {

@@ -92,8 +92,8 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   @ApiOkResponse({ type: AuthSessionDto })
   @ApiOperation({ summary: 'Reset the password using the OTP emailed to the account' })
-  resetPassword(@Body() dto: ResetPasswordRequestDto) {
-    return this.authService.resetPassword(dto);
+  resetPassword(@Body() dto: ResetPasswordRequestDto, @Headers('x-device-id') device?: string) {
+    return this.authService.resetPassword(dto, deviceKeyOf(device));
   }
 
   @Get('me')
@@ -118,8 +118,12 @@ export class AuthController {
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Change your password; every other session is signed out and a new one is returned' })
   @ApiOkResponse({ type: AuthSessionDto })
-  changePassword(@CurrentUser() user: AuthenticatedUser, @Body() dto: ChangeMyPasswordRequestDto) {
-    return this.authService.changePassword(user.id, dto);
+  changePassword(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: ChangeMyPasswordRequestDto,
+    @Headers('x-device-id') device?: string,
+  ) {
+    return this.authService.changePassword(user.id, dto, deviceKeyOf(device));
   }
 }
 
