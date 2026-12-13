@@ -1,4 +1,4 @@
-import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
 
@@ -32,7 +32,7 @@ export class DeviceListQueryDto {
   pageSize?: number;
 }
 
-/** A device the Admin adds to or corrects on a member's account. */
+/** A device the Admin adds to a member's account. */
 export class DeviceRequestDto {
   @ApiProperty({ example: 'Samsung Galaxy A54' })
   @IsString()
@@ -52,5 +52,3 @@ export class CreateDeviceRequestDto extends DeviceRequestDto {
   @IsUUID('4')
   userId!: string;
 }
-
-export class UpdateDeviceRequestDto extends PartialType(DeviceRequestDto) {}
