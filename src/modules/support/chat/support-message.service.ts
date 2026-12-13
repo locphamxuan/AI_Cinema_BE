@@ -13,6 +13,18 @@ export interface CreateSupportMessage {
   aiMetadata?: Prisma.InputJsonValue;
 }
 
+/**
+ * The hand-off lines written into the chat until 13/12/2026; the owner had them taken out, so the ones already
+ * stored are left out of every read too.
+ */
+const HAND_OFF_LINE: Prisma.SupportMessageWhereInput = {
+  senderType: SupportSenderType.SYSTEM,
+  OR: [
+    { content: { startsWith: '[ESCALATED ' } },
+    { content: { startsWith: 'Yêu cầu của bạn đã được chuyển đến nhân viên hỗ trợ.' } },
+  ],
+};
+
 @Injectable()
 export class SupportMessageService {
   constructor(private readonly prisma: PrismaService) {}
@@ -56,6 +68,7 @@ export class SupportMessageService {
     return this.prisma.supportMessage.findMany({
       where: {
         conversationId,
+        NOT: HAND_OFF_LINE,
         ...(options.includeInternal ? {} : { isInternal: false }),
         ...(options.before ? { createdAt: { lt: options.before } } : {}),
       },
@@ -67,7 +80,7 @@ export class SupportMessageService {
   /** The tail of the transcript handed to the LLM, oldest first. */
   async recentForAi(conversationId: string, take: number): Promise<SupportMessage[]> {
     const rows = await this.prisma.supportMessage.findMany({
-      where: { conversationId, isInternal: false },
+      where: { conversationId, isInternal: false, NOT: HAND_OFF_LINE },
       orderBy: { createdAt: 'desc' },
       take,
     });

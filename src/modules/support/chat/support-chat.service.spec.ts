@@ -85,7 +85,6 @@ describe('SupportChatService.send — idempotency', () => {
     expect(turnLock.claim).not.toHaveBeenCalled();
     expect(result.memberMessage.id).toBe('member-message');
     expect(result.aiMessage?.id).toBe('ai-message');
-    expect(result.systemMessage).toBeNull();
     expect(conversations.findById).toHaveBeenCalledWith(CONVERSATION_ID);
   });
 
@@ -310,7 +309,7 @@ describe('SupportChatService.send — escalate rules', () => {
     expect(escalation.escalate).toHaveBeenCalledWith(
       expect.objectContaining({ reason: 'MEMBER_REQUEST', actorId: MEMBER_ID, note: 'Tôi muốn gặp nhân viên' }),
     );
-    expect(result.systemMessage).toBeNull();
+    expect(result.conversation.status).toBe('WAITING_FOR_STAFF');
   });
 
   it('hands Staff the summary the AI wrote when the member asks for a human (audit 2026-11-12)', async () => {

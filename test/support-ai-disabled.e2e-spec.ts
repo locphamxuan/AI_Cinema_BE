@@ -25,7 +25,6 @@ type SendResult = Row & {
   conversation: ConversationRow;
   memberMessage: Row;
   aiMessage: Row | null;
-  systemMessage: Row | null;
 };
 
 beforeAll(async () => {
@@ -63,7 +62,6 @@ describe('AI Customer Support E2E (AI_MODE=disabled)', () => {
     expect(turn.aiMessage).toBeNull();
     expect(turn.conversation.status).toBe('WAITING_FOR_STAFF');
     expect(turn.conversation.escalationReason).toBe('AI_UNAVAILABLE');
-    expect(turn.systemMessage).not.toBeNull();
 
     const detail = await member.get<{ conversation: ConversationRow }>(`/support/conversations/${started.id}`);
     expect(detail.conversation.aiSummary).toContain('AI không thể trả lời (DISABLED)');

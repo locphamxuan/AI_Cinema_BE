@@ -124,10 +124,7 @@ export function buildChatService() {
 
   const agent = { reply: jest.fn().mockResolvedValue(ANSWERED_REPLY) };
   const escalation = {
-    escalate: jest.fn().mockResolvedValue({
-      conversation: conversationRow({ status: SupportStatus.WAITING_FOR_STAFF }),
-      systemMessage: null,
-    }),
+    escalate: jest.fn().mockResolvedValue(conversationRow({ status: SupportStatus.WAITING_FOR_STAFF })),
   };
   const turnLock = {
     claim: jest.fn().mockResolvedValue(true),

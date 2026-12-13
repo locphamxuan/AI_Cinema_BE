@@ -161,7 +161,6 @@ export class SupportChatService {
         conversation: conversationView(current),
         memberMessage: messageView(memberMessage),
         aiMessage: null,
-        systemMessage: null,
         quickReplies: [],
       };
     }
@@ -173,7 +172,6 @@ export class SupportChatService {
         conversation: conversationView(current),
         memberMessage: messageView(memberMessage),
         aiMessage: null,
-        systemMessage: null,
         quickReplies: quickRepliesFor(current),
       };
     }
@@ -217,7 +215,7 @@ export class SupportChatService {
       conversation.status === SupportStatus.WAITING_FOR_STAFF ||
       conversation.status === SupportStatus.STAFF_HANDLING
     ) {
-      return { conversation: conversationView(conversation), systemMessage: null };
+      return { conversation: conversationView(conversation) };
     }
     const history = await this.messages.recentForAi(conversationId, this.config.support.aiHistoryMessages);
     const reason = note ?? 'Thành viên yêu cầu được nhân viên hỗ trợ.';
@@ -236,16 +234,13 @@ export class SupportChatService {
       summary,
       actorId: memberId,
     });
-    return {
-      conversation: conversationView(escalated.conversation),
-      systemMessage: escalated.systemMessage ? messageView(escalated.systemMessage) : null,
-    };
+    return { conversation: conversationView(escalated) };
   }
 
   private async reopen(conversation: SupportConversation, memberId: string) {
     const { conversation: reopened, changed } = await this.resolution.reopen(conversation.id, memberId);
     if (changed) await this.recipients.notifyMemberReply(reopened, REOPENED_PREVIEW);
-    return { conversation: conversationView(reopened), systemMessage: null };
+    return { conversation: conversationView(reopened) };
   }
 
   async close(memberId: string, conversationId: string, note?: string) {
@@ -267,7 +262,6 @@ export class SupportChatService {
       conversation: conversationView(current),
       memberMessage: messageView(memberMessage),
       aiMessage: aiMessage ? messageView(aiMessage) : null,
-      systemMessage: null,
       quickReplies: quickRepliesFor(current),
     };
   }

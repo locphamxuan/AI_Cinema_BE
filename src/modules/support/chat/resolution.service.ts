@@ -8,6 +8,10 @@ import { NOTIFICATION_TYPE } from 'src/modules/platform/notification/notificatio
 import { SupportConversationService } from './support-conversation.service';
 import { SupportMessageService } from './support-message.service';
 
+/** "Nhân viên đã xử lý yêu cầu của bạn: <note>.", closed by one full stop whatever the note ends with. */
+const resolvedLine = (note?: string) =>
+  `Nhân viên đã xử lý yêu cầu của bạn${note?.trim() ? `: ${note.trim().replace(/[.\s]+$/, '')}` : ''}.`;
+
 /** What the member is told once Staff marks the case resolved: how it ends from there. */
 export const RESOLVED_HINT =
   'Chọn "Đã giải quyết" để đóng, hoặc "Vẫn cần hỗ trợ" để nhân viên xử lý tiếp; yêu cầu tự đóng nếu bạn không phản hồi.';
@@ -114,7 +118,7 @@ export class ResolutionService {
         {
           conversationId,
           senderType: SupportSenderType.SYSTEM,
-          content: `${note ? `Nhân viên đã xử lý yêu cầu của bạn: ${note}` : 'Nhân viên đã xử lý yêu cầu của bạn.'} ${RESOLVED_HINT}`,
+          content: `${resolvedLine(note)}\n${RESOLVED_HINT}`,
           isInternal: false,
         },
         tx,

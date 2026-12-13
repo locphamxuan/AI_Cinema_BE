@@ -40,7 +40,6 @@ type SendResult = Row & {
   conversation: ConversationRow;
   memberMessage: Row & { id: string };
   aiMessage: (Row & { id: string }) | null;
-  systemMessage: (Row & { id: string }) | null;
   quickReplies: string[];
 };
 
