@@ -1,11 +1,12 @@
 import { ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { FriendshipStatus } from '@prisma/client';
 import type { PrismaService } from 'src/infrastructure/prisma/prisma.service';
+import type { NotificationService } from 'src/modules/platform/notification/notification.service';
 import { FriendshipService } from './friendship.service';
 import { FriendshipResponseDto } from './dto/friendship-response.dto';
 
 describe('FriendshipService', () => {
-  const prisma = {
+  const db = {
     user: { findUnique: jest.fn() },
     friendship: {
       findUnique: jest.fn(),
@@ -16,7 +17,12 @@ describe('FriendshipService', () => {
       delete: jest.fn(),
     },
   };
-  const service = new FriendshipService(prisma as unknown as PrismaService);
+  const prisma = { ...db, $transaction: jest.fn((run: (tx: typeof db) => unknown) => run(db)) };
+  const notifications = { notify: jest.fn() };
+  const service = new FriendshipService(
+    prisma as unknown as PrismaService,
+    notifications as unknown as NotificationService,
+  );
 
   const member = (overrides: Record<string, unknown> = {}) => ({
     id: 'u2',
@@ -60,6 +66,17 @@ describe('FriendshipService', () => {
     );
     expect(res).toBeInstanceOf(FriendshipResponseDto);
     expect(res.status).toBe('PENDING');
+    // 13/12/2026: the receiver is told who asked, with the friends screen to answer on.
+    expect(notifications.notify).toHaveBeenCalledWith(
+      ['u2'],
+      expect.objectContaining({
+        type: 'FRIEND_REQUEST',
+        title: 'B muốn kết bạn với bạn',
+        link: '/friends',
+        payload: { friendshipId: 'f1', senderId: 'u1' },
+      }),
+      db,
+    );
   });
 
   it('refuses a second request while one is pending', async () => {
@@ -90,7 +107,12 @@ describe('FriendshipService', () => {
   });
 
   it('accepts and marks the friendship ACCEPTED', async () => {
-    prisma.friendship.findUnique.mockResolvedValue({ id: 'f1', receiverId: 'u2', status: FriendshipStatus.PENDING });
+    prisma.friendship.findUnique.mockResolvedValue({
+      id: 'f1',
+      senderId: 'u1',
+      receiverId: 'u2',
+      status: FriendshipStatus.PENDING,
+    });
     prisma.friendship.update.mockResolvedValue({
       id: 'f1',
       senderId: 'u1',
@@ -106,10 +128,25 @@ describe('FriendshipService', () => {
       expect.objectContaining({ data: expect.objectContaining({ status: FriendshipStatus.ACCEPTED }) }),
     );
     expect(res.status).toBe('ACCEPTED');
+    // 13/12/2026: the sender hears that the request was accepted.
+    expect(notifications.notify).toHaveBeenCalledWith(
+      ['u1'],
+      expect.objectContaining({
+        type: 'FRIEND_ACCEPTED',
+        link: '/friends',
+        payload: { friendshipId: 'f1', friendId: 'u2' },
+      }),
+      db,
+    );
   });
 
-  it('blocks when answered with false', async () => {
-    prisma.friendship.findUnique.mockResolvedValue({ id: 'f1', receiverId: 'u2', status: FriendshipStatus.PENDING });
+  it('blocks when answered with false, without telling the sender', async () => {
+    prisma.friendship.findUnique.mockResolvedValue({
+      id: 'f1',
+      senderId: 'u1',
+      receiverId: 'u2',
+      status: FriendshipStatus.PENDING,
+    });
     prisma.friendship.update.mockResolvedValue({
       id: 'f1',
       senderId: 'u1',
@@ -122,6 +159,7 @@ describe('FriendshipService', () => {
     });
     const res = await service.respond('u2', 'f1', false);
     expect(res.status).toBe('BLOCKED');
+    expect(notifications.notify).not.toHaveBeenCalled();
   });
 
   it('returns 404 for a missing friendship', async () => {

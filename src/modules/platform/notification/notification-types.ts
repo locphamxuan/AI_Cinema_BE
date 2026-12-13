@@ -16,6 +16,10 @@ export const NOTIFICATION_TYPE = {
   CONTENT_APPROVED: 'CONTENT_APPROVED',
   CONTENT_CHANGES_REQUESTED: 'CONTENT_CHANGES_REQUESTED',
   EPISODE_OVERDUE: 'EPISODE_OVERDUE',
+  /** BR-38 (13/12/2026): an episode due within the next days and not delivered yet, once, to its studio and manager. */
+  EPISODE_DUE_SOON: 'EPISODE_DUE_SOON',
+  /** 13/12/2026: every episode approved, the studio earns the contract value (contract article 3.3); Admins pay it. */
+  CONTRACT_VALUE_EARNED: 'CONTRACT_VALUE_EARNED',
   HLS_LINK_DEAD: 'HLS_LINK_DEAD',
   EPISODE_PUBLISHED: 'EPISODE_PUBLISHED',
   EPISODE_RELEASE_FAILED: 'EPISODE_RELEASE_FAILED',
@@ -31,6 +35,9 @@ export const NOTIFICATION_TYPE = {
   STREAM_ENDED_BY_ADMIN: 'STREAM_ENDED_BY_ADMIN',
   // MF-3/MF-4 - Watch Party (BR-69)
   ROOM_INVITE: 'ROOM_INVITE',
+  /** 13/12/2026: a member asked to be friends, and the answer when they were accepted. */
+  FRIEND_REQUEST: 'FRIEND_REQUEST',
+  FRIEND_ACCEPTED: 'FRIEND_ACCEPTED',
   // MF-2 - Coin, daily reward and monthly plan
   COIN_TOPUP_SUCCESS: 'COIN_TOPUP_SUCCESS',
   COIN_TOPUP_FAILED: 'COIN_TOPUP_FAILED',
@@ -39,6 +46,8 @@ export const NOTIFICATION_TYPE = {
   COIN_LOW_BALANCE: 'COIN_LOW_BALANCE',
   SUB_RENEWED: 'SUB_RENEWED',
   SUB_RENEWAL_FAILED: 'SUB_RENEWAL_FAILED',
+  /** 13/12/2026: the plan renews soon; sent once per period, while it can still be cancelled (BR-05). */
+  SUB_RENEWAL_REMINDER: 'SUB_RENEWAL_REMINDER',
   SUBSCRIPTION_CANCELLED: 'SUBSCRIPTION_CANCELLED',
   EPISODE_ACCESS_REFUNDED: 'EPISODE_ACCESS_REFUNDED',
   REWARD_SPIN_WON: 'REWARD_SPIN_WON',

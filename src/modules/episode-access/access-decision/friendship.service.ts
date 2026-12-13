@@ -1,6 +1,8 @@
 import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { FriendshipStatus } from '@prisma/client';
 import { PrismaService } from 'src/infrastructure/prisma/prisma.service';
+import { NotificationService } from 'src/modules/platform/notification/notification.service';
+import { NOTIFICATION_TYPE } from 'src/modules/platform/notification/notification-types';
 import { CreateFriendshipDto } from './dto/create-friendship.dto';
 import { FriendshipResponseDto } from './dto/friendship-response.dto';
 
@@ -9,7 +11,10 @@ const INVITE_COOLDOWN_MS = 60_000;
 
 @Injectable()
 export class FriendshipService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notifications: NotificationService,
+  ) {}
 
   async create(userId: string, dto: CreateFriendshipDto): Promise<FriendshipResponseDto> {
     // A member adds a friend by id (from a list) or by the email the friend gave them.
@@ -65,8 +70,24 @@ export class FriendshipService {
       throw new ConflictException({ message: 'Invite cooldown not elapsed', details: { reason: 'COOLDOWN' } });
     }
 
-    const row = await this.prisma.friendship.create({
-      data: { senderId: userId, receiverId, lastInviteAt: dto.inviteContext ? now : null },
+    const sender = await this.prisma.user.findUnique({ where: { id: userId }, select: { fullName: true } });
+    const row = await this.prisma.$transaction(async (tx) => {
+      const created = await tx.friendship.create({
+        data: { senderId: userId, receiverId, lastInviteAt: dto.inviteContext ? now : null },
+      });
+      // 13/12/2026: the receiver hears about the request in the app, not only when opening the friends screen.
+      await this.notifications.notify(
+        [receiverId],
+        {
+          type: NOTIFICATION_TYPE.FRIEND_REQUEST,
+          title: `${sender?.fullName ?? 'Một thành viên'} muốn kết bạn với bạn`,
+          body: 'Mở danh sách bạn bè để chấp nhận hoặc từ chối.',
+          link: '/friends',
+          payload: { friendshipId: created.id, senderId: userId },
+        },
+        tx,
+      );
+      return created;
     });
     return FriendshipResponseDto.from(row);
   }
@@ -80,9 +101,27 @@ export class FriendshipService {
     if (row.status !== FriendshipStatus.PENDING) {
       throw new ConflictException({ message: 'Friend request already answered', details: { reason: 'NOT_PENDING' } });
     }
-    const updated = await this.prisma.friendship.update({
-      where: { id: friendshipId },
-      data: { status: accept ? FriendshipStatus.ACCEPTED : FriendshipStatus.BLOCKED, respondedAt: new Date() },
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const answered = await tx.friendship.update({
+        where: { id: friendshipId },
+        data: { status: accept ? FriendshipStatus.ACCEPTED : FriendshipStatus.BLOCKED, respondedAt: new Date() },
+      });
+      // Only an acceptance is told to the sender: a refusal stays silent, as a block must.
+      if (accept) {
+        const receiver = await tx.user.findUnique({ where: { id: userId }, select: { fullName: true } });
+        await this.notifications.notify(
+          [row.senderId],
+          {
+            type: NOTIFICATION_TYPE.FRIEND_ACCEPTED,
+            title: `${receiver?.fullName ?? 'Một thành viên'} đã chấp nhận lời mời kết bạn`,
+            body: 'Giờ hai bạn có thể mời nhau xem phim cùng nhóm.',
+            link: '/friends',
+            payload: { friendshipId, friendId: userId },
+          },
+          tx,
+        );
+      }
+      return answered;
     });
     return FriendshipResponseDto.from(updated);
   }
