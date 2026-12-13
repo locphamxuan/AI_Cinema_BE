@@ -164,3 +164,6 @@ vite.config.ts.timestamp-*
 
 # Files of the local storage driver (STORAGE_DRIVER=local)
 /storage/
+
+# k6 load test output
+loadtest/results/
