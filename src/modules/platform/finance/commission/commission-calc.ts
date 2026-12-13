@@ -8,6 +8,11 @@ export interface EpisodeSales {
   movieTitle: string;
   episodeId: string;
   episodeNumber: number;
+  /** Its season, and its place in that season (13/12/2026). */
+  seasonNumber: number;
+  seasonEpisodeNumber: number;
+  /** A multi-season film: its episodes read "Mùa S · Tập N". */
+  multiSeason: boolean;
   episodeTitle: string;
   unlockCount: number;
   grossVnd: bigint;

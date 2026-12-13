@@ -9,6 +9,9 @@ const ROW = {
   movie_title: 'Mưa Sài Gòn',
   episode_id: 'e1',
   episode_number: 3,
+  season_number: 2,
+  season_episode_number: 1,
+  multi_season: true,
   episode_title: 'Tập 3',
   unlocks: 7,
   gross_vnd: 70_000n,
@@ -31,6 +34,9 @@ describe('CommissionSource', () => {
         movieTitle: 'Mưa Sài Gòn',
         episodeId: 'e1',
         episodeNumber: 3,
+        seasonNumber: 2,
+        seasonEpisodeNumber: 1,
+        multiSeason: true,
         episodeTitle: 'Tập 3',
         unlockCount: 7,
         grossVnd: 70_000n,
@@ -42,6 +48,7 @@ describe('CommissionSource', () => {
     expect(query.sql).toContain("mp.status NOT IN ('REMOVED', 'DELETED')");
     expect(query.sql).toContain("p.entry_type = 'EPISODE_PURCHASE'");
     expect(query.sql).toContain('ABS(r.main_amount)::bigint * p.rate_vnd');
+    expect(query.sql).toContain('o.season_id = e.season_id AND o.episode_number <= e.episode_number');
     expect(query.values).toEqual([]);
   });
 
