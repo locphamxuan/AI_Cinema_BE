@@ -1,4 +1,3 @@
-import { NotFoundException } from '@nestjs/common';
 import { DeviceAdminService } from './device-admin.service';
 
 interface GroupArgs {
@@ -12,17 +11,10 @@ function setup() {
     userDevice: {
       groupBy: jest.fn().mockResolvedValue([]),
       findMany: jest.fn().mockResolvedValue([]),
-      findUniqueOrThrow: jest.fn().mockResolvedValue({ id: 'd-new' }),
     },
-    user: { findFirst: jest.fn().mockResolvedValue({ id: 'u-1' }), findMany: jest.fn().mockResolvedValue([]) },
+    user: { findMany: jest.fn().mockResolvedValue([]) },
   };
-  const access = {
-    runningPlanOf: jest.fn().mockResolvedValue(null),
-    freePlanOf: jest.fn().mockResolvedValue({ id: 'free' }),
-  };
-  const eligibility = { register: jest.fn().mockResolvedValue('d-new') };
-  const service = new DeviceAdminService(prisma as never, access as never, eligibility as never);
-  return { service, prisma, access, eligibility };
+  return { service: new DeviceAdminService(prisma as never), prisma };
 }
 
 describe('DeviceAdminService', () => {
@@ -69,26 +61,5 @@ describe('DeviceAdminService', () => {
   it('caps the page size', async () => {
     const { service } = setup();
     await expect(service.list({ page: 2, pageSize: 500 })).resolves.toMatchObject({ page: 2, pageSize: 100 });
-  });
-
-  it('adds a device through the plan limit check, on the Free plan when none runs', async () => {
-    const { service, eligibility } = setup();
-    await expect(service.create('u-1', { name: 'Galaxy', platform: 'ANDROID' })).resolves.toEqual({ id: 'd-new' });
-    const [userId, device, plan] = (eligibility.register.mock.calls as unknown[][])[0] as [
-      string,
-      { key: string },
-      unknown,
-    ];
-    expect(userId).toBe('u-1');
-    expect(device).toMatchObject({ name: 'Galaxy', platform: 'ANDROID' });
-    expect(device.key).toMatch(/^[0-9a-f-]{36}$/);
-    expect(plan).toEqual({ id: 'free' });
-  });
-
-  it('refuses to add a device to an account that is not a member', async () => {
-    const { service, prisma, eligibility } = setup();
-    prisma.user.findFirst.mockResolvedValue(null);
-    await expect(service.create('u-x', { name: 'A', platform: 'ANDROID' })).rejects.toBeInstanceOf(NotFoundException);
-    expect(eligibility.register).not.toHaveBeenCalled();
   });
 });

@@ -1,6 +1,6 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
+import { IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
 
 /** The Admin's device table: search, platform filter and page. */
 export class DeviceListQueryDto {
@@ -30,25 +30,4 @@ export class DeviceListQueryDto {
   @Min(1)
   @Max(100)
   pageSize?: number;
-}
-
-/** A device the Admin adds to a member's account. */
-export class DeviceRequestDto {
-  @ApiProperty({ example: 'Samsung Galaxy A54' })
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(120)
-  name!: string;
-
-  @ApiProperty({ example: 'ANDROID' })
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(20)
-  platform!: string;
-}
-
-export class CreateDeviceRequestDto extends DeviceRequestDto {
-  @ApiProperty({ description: 'The member the device belongs to' })
-  @IsUUID('4')
-  userId!: string;
 }

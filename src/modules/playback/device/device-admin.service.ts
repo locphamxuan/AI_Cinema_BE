@@ -1,9 +1,6 @@
-import { randomUUID } from 'node:crypto';
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { Prisma, UserRole } from '@prisma/client';
 import { PrismaService } from 'src/infrastructure/prisma/prisma.service';
-import { DeviceEligibilityPort } from '../playback-access/device-eligibility.port';
-import { PlaybackAccessService } from '../playback-access/playback-access.service';
 
 /** At most this many devices a page of the Admin's device table shows. */
 export const DEVICE_PAGE_SIZE_MAX = 100;
@@ -15,27 +12,17 @@ export interface DeviceListQuery {
   pageSize?: number;
 }
 
-export interface DeviceInput {
-  name: string;
-  platform: string;
-}
-
 const MEMBER_ROW = { id: true, fullName: true, email: true } as const;
 const DEVICE_FIELDS = { id: true, name: true, platform: true, createdAt: true, lastSeenAt: true } as const;
-const DEVICE_ROW = { ...DEVICE_FIELDS, user: { select: MEMBER_ROW } } as const;
 
 /**
- * The Admin's device table (owner, 12/12/2026): members with their devices, to search, add a device for a member (it
- * takes a slot of the plan's device limit like any other) and remove one (removing stays on DeviceService, which also
- * signs the device out). The Admin cannot rename a member's device (owner 13/12/2026): the name is the member's.
+ * The Admin's device table (owner, 12/12/2026): members with their devices, to search. Removing one stays on
+ * DeviceService, which also signs it out. The Admin neither renames nor adds a device (owner 13/12/2026): a phone joins
+ * the account only when its member signs in on it.
  */
 @Injectable()
 export class DeviceAdminService {
-  constructor(
-    private readonly prisma: PrismaService,
-    private readonly access: PlaybackAccessService,
-    private readonly eligibility: DeviceEligibilityPort,
-  ) {}
+  constructor(private readonly prisma: PrismaService) {}
 
   /**
    * Members with devices, one row each (owner 13/12/2026: a member no longer shows once per device), the member whose
@@ -85,25 +72,5 @@ export class DeviceAdminService {
       return [{ member, devices: own }];
     });
     return { items, total: groups.length, page, pageSize };
-  }
-
-  /** Adds a device to a member, within the device limit of the plan they are on (DEVICE_LIMIT_REACHED past it). */
-  async create(userId: string, input: DeviceInput) {
-    await this.memberOf(userId);
-    const plan = (await this.access.runningPlanOf(userId)) ?? (await this.access.freePlanOf());
-    const deviceId = await this.eligibility.register(
-      userId,
-      { key: randomUUID(), name: input.name, platform: input.platform },
-      plan,
-    );
-    return this.prisma.userDevice.findUniqueOrThrow({ where: { id: deviceId }, select: DEVICE_ROW });
-  }
-
-  private async memberOf(userId: string) {
-    const member = await this.prisma.user.findFirst({
-      where: { id: userId, role: UserRole.MEMBER },
-      select: { id: true },
-    });
-    if (!member) throw new NotFoundException('Member not found');
   }
 }

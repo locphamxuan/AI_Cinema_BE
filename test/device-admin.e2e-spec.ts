@@ -172,15 +172,12 @@ describe('Member devices in the back office (e2e)', () => {
     await bell(await login()).expect(200);
   });
 
-  it('lists each member once with their devices, adds a device, and never renames one', async () => {
+  it('lists each member once with their devices, and neither adds nor renames one', async () => {
     const owner = await registerMember(app);
     const { member: account } = await devicesOf(admin, owner.id);
-    type Row = { id: string; name: string; user: { id: string } };
-    const first = await admin.post<Row>('/admin/devices', {
-      userId: owner.id,
-      name: 'Galaxy Tab',
-      platform: 'ANDROID',
-    });
+    await registerDevice(owner);
+    const [first] = (await devicesOf(admin, owner.id)).devices;
+    await admin.post('/admin/devices', { userId: owner.id, name: 'Galaxy Tab', platform: 'ANDROID' }, 404);
     await admin.patch(`/admin/members/${owner.id}/devices/${first.id}`, { name: 'Galaxy Tab S9' }, 404);
 
     const page = await admin.get<{
@@ -191,8 +188,7 @@ describe('Member devices in the back office (e2e)', () => {
     expect(page.items).toHaveLength(1);
     expect(page.items[0].member.id).toBe(owner.id);
     expect(page.items[0].devices).toEqual(
-      expect.arrayContaining([expect.objectContaining({ id: first.id, name: 'Galaxy Tab' })]),
+      expect.arrayContaining([expect.objectContaining({ id: first.id, name: 'Pixel 8' })]),
     );
-    await staff.post('/admin/devices', { userId: owner.id, name: 'X', platform: 'ANDROID' }, 403);
   });
 });
