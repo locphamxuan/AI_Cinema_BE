@@ -74,7 +74,7 @@ describe('PublicationService', () => {
   const access = { episode: jest.fn() };
   const lifecycle = { completeIfAllPublished: jest.fn() };
   const auditLog = { record: jest.fn() };
-  const notifications = { notify: jest.fn() };
+  const notifications = { notify: jest.fn(), studioAccountIds: jest.fn().mockResolvedValue(['st1']) };
   const revisions = { sendBack: jest.fn(), announce: jest.fn() };
   const entitlements = { refundEpisodeRemoval: jest.fn() };
   const settings = { get: jest.fn() };
@@ -154,7 +154,7 @@ describe('PublicationService', () => {
   });
 
   describe('publish', () => {
-    it('releases now: publishes the episode, tells the team and may complete the project', async () => {
+    it('releases now: publishes the episode, tells the team and its studio, and may complete the project', async () => {
       await service.publish('e1', {}, ADMIN);
       expect(db.publication.create).toHaveBeenCalledWith({
         data: { episodeId: 'e1', mediaAssetId: 'm1', scheduledAt: null, publishedById: 'admin' },
@@ -165,8 +165,8 @@ describe('PublicationService', () => {
       });
       expect(actions()).toEqual([CONTENT_EVENT.EPISODE_PUBLISHED]);
       expect(notifications.notify).toHaveBeenCalledWith(
-        ['rev'],
-        expect.objectContaining({ type: NOTIFICATION_TYPE.EPISODE_PUBLISHED }),
+        ['rev', 'st1'],
+        expect.objectContaining({ type: NOTIFICATION_TYPE.EPISODE_PUBLISHED, link: '/projects/p1/episodes/e1' }),
         db,
       );
       expect(lifecycle.completeIfAllPublished).toHaveBeenCalledWith('p1', db);

@@ -18,7 +18,6 @@ import { PlatformSettingService } from 'src/modules/platform/platform-setting/pl
 import { enqueueMovieEmbedding } from 'src/modules/recommendation/ai/movie-embedding.service';
 import { ProjectLifecycleService } from 'src/modules/production/movie-project/project-lifecycle.service';
 import { NotificationService } from 'src/modules/platform/notification/notification.service';
-import { NOTIFICATION_TYPE } from 'src/modules/platform/notification/notification-types';
 import { ProjectAccessService } from 'src/modules/production/project-access/project-access.service';
 import {
   assertEpisodeStatus,
@@ -33,6 +32,7 @@ import { isRefusal, withdrawFailedRelease } from './failed-release';
 import { announceTakedown, assertProjectComplete, missingForRelease } from './release-gate';
 import { RoomTerminationService } from 'src/modules/playback/watch-room/room-termination.service';
 import { liftProject, WITH_PROJECT } from 'src/modules/production/project-access/project-relations';
+import { tellReleased } from './release-notice';
 
 /** A project releases episodes while the studio delivers, while it is fixed, and once complete. */
 const RELEASING_PROJECT: ProjectStatus[] = [...DELIVERY_PROJECT_STATUSES, ProjectStatus.COMPLETED];
@@ -268,16 +268,7 @@ export class PublicationService {
       },
       tx,
     );
-    await this.notifications.notify(
-      [episode.project.managerId],
-      {
-        type: NOTIFICATION_TYPE.EPISODE_PUBLISHED,
-        title: `Tập ${episode.episodeNumber} của phim "${episode.movie.title}" đã phát hành`,
-        link: `/projects/${episode.movieId}/episodes/${episode.id}`,
-        payload: { projectId: episode.movieId, episodeId: episode.id, publicationId: publication.id },
-      },
-      tx,
-    );
+    await tellReleased(tx, this.notifications, episode, publication.id);
     await this.lifecycle.completeIfAllPublished(episode.movieId, tx);
     return episode.movieId;
   }

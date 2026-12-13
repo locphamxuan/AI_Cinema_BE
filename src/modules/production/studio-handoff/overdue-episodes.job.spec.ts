@@ -38,3 +38,49 @@ describe('OverdueEpisodesJob (BR-38, audit 2026-11-12)', () => {
     expect(notifications.notify).not.toHaveBeenCalled();
   });
 });
+
+describe('OverdueEpisodesJob.remindDueSoon (13/12/2026)', () => {
+  const NOW = new Date('2026-12-13T03:00:00Z');
+  const DUE = { ...EPISODE, dueDate: new Date('2026-12-15T00:00:00Z') };
+
+  function soon(already = 0) {
+    const prisma = {
+      episode: { findMany: jest.fn().mockResolvedValue([DUE]) },
+      notification: { count: jest.fn().mockResolvedValue(already) },
+    };
+    const notifications = { notify: jest.fn(), projectStudioAccountIds: jest.fn().mockResolvedValue(['st1']) };
+    const job = new OverdueEpisodesJob(prisma as never, {} as never, notifications as never, {} as never);
+    return { job, prisma, notifications };
+  }
+
+  it('looks at undelivered episodes due from today up to two days ahead', async () => {
+    const { job, prisma } = soon();
+    await job.remindDueSoon(NOW);
+    expect(prisma.episode.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          status: 'AWAITING_MEDIA',
+          dueDate: { gte: new Date('2026-12-13T00:00:00Z'), lte: new Date('2026-12-15T00:00:00Z') },
+        }),
+      }),
+    );
+  });
+
+  it('tells the studio and the Content Manager, not the Admins, with the due date', async () => {
+    const { job, notifications } = soon();
+    await expect(job.remindDueSoon(NOW)).resolves.toBe(1);
+    expect(notifications.notify).toHaveBeenCalledWith(['st1', 'rev'], {
+      type: 'EPISODE_DUE_SOON',
+      title: 'Tập 3 của phim "Phim A" sắp đến hạn giao',
+      body: 'Hạn giao tập này là ngày 15/12/2026 và tập vẫn chưa được giao.',
+      link: '/projects/p1/episodes/e1',
+      payload: { projectId: 'p1', episodeId: 'e1', dueDate: '2026-12-15' },
+    });
+  });
+
+  it('announces a due date only once', async () => {
+    const { job, notifications } = soon(1);
+    await expect(job.remindDueSoon(NOW)).resolves.toBe(0);
+    expect(notifications.notify).not.toHaveBeenCalled();
+  });
+});
