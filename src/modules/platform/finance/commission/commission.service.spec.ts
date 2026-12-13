@@ -9,10 +9,12 @@ const SALES = {
   movieTitle: 'Mưa Sài Gòn',
   episodeId: 'e1',
   episodeNumber: 1,
+  seasonNumber: 1,
+  seasonEpisodeNumber: 1,
+  multiSeason: false,
   episodeTitle: 'Tập 1',
   unlockCount: 5,
-  grossVnd: 50_000n,
-  refundVnd: 0n,
+  netVnd: 50_000n,
 };
 
 function setup() {

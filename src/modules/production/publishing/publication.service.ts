@@ -10,15 +10,12 @@ import {
 import type { AuthenticatedUser } from 'src/common/auth/authenticated-user';
 import { CdnPurgeService } from 'src/infrastructure/cdn/cdn-purge.service';
 import { PrismaService, type PrismaTx } from 'src/infrastructure/prisma/prisma.service';
-import { JobQueue } from 'src/infrastructure/queue/job-queue.service';
 import { EntitlementService } from 'src/modules/episode-access/entitlement/entitlement.service';
 import { AuditLogService } from 'src/modules/platform/audit-log/audit-log.service';
 import { CONTENT_EVENT } from 'src/modules/platform/audit-log/content-events';
 import { PlatformSettingService } from 'src/modules/platform/platform-setting/platform-setting.service';
-import { enqueueMovieEmbedding } from 'src/modules/recommendation/ai/movie-embedding.service';
 import { ProjectLifecycleService } from 'src/modules/production/movie-project/project-lifecycle.service';
 import { NotificationService } from 'src/modules/platform/notification/notification.service';
-import { NOTIFICATION_TYPE } from 'src/modules/platform/notification/notification-types';
 import { ProjectAccessService } from 'src/modules/production/project-access/project-access.service';
 import {
   assertEpisodeStatus,
@@ -33,6 +30,7 @@ import { isRefusal, withdrawFailedRelease } from './failed-release';
 import { announceTakedown, assertProjectComplete, missingForRelease } from './release-gate';
 import { RoomTerminationService } from 'src/modules/playback/watch-room/room-termination.service';
 import { liftProject, WITH_PROJECT } from 'src/modules/production/project-access/project-relations';
+import { tellReleased } from './release-notice';
 
 /** A project releases episodes while the studio delivers, while it is fixed, and once complete. */
 const RELEASING_PROJECT: ProjectStatus[] = [...DELIVERY_PROJECT_STATUSES, ProjectStatus.COMPLETED];
@@ -68,7 +66,6 @@ export class PublicationService {
     private readonly settings: PlatformSettingService,
     private readonly cdn: CdnPurgeService,
     private readonly roomTermination: RoomTerminationService,
-    private readonly queue: JobQueue,
   ) {}
 
   async publish(episodeId: string, dto: PublishEpisodeRequestDto, user: AuthenticatedUser) {
@@ -86,7 +83,6 @@ export class PublicationService {
     }
     await assertProjectComplete(this.prisma, episode.movieId, episodeId);
 
-    let releasedMovieId: string | null = null;
     await this.prisma.$transaction(async (tx) => {
       const pending = await this.pendingPublication(tx, episodeId);
       const publication = pending
@@ -108,10 +104,9 @@ export class PublicationService {
           tx,
         );
       } else {
-        releasedMovieId = await this.release(tx, publication, user.id);
+        await this.release(tx, publication, user.id);
       }
     });
-    await enqueueMovieEmbedding(this.queue, releasedMovieId, this.logger);
     return this.list(episodeId, user);
   }
 
@@ -204,9 +199,8 @@ export class PublicationService {
     let released = 0;
     for (const publication of due) {
       try {
-        const movieId = await this.prisma.$transaction((tx) => this.release(tx, publication, null));
+        await this.prisma.$transaction((tx) => this.release(tx, publication, null));
         released += 1;
-        await enqueueMovieEmbedding(this.queue, movieId, this.logger);
       } catch (error) {
         this.logger.error(`Scheduled release ${publication.id} failed: ${(error as Error).message}`);
         // A refusal (business rule, database gate) would fail every later sweep the same way:
@@ -233,8 +227,8 @@ export class PublicationService {
     return missingForRelease(this.prisma, episode);
   }
 
-  /** Publishes now; returns the movie id so callers can queue its embedding after the transaction. */
-  private async release(tx: PrismaTx, publication: Publication, actorId: string | null): Promise<string> {
+  /** Publishes now: the release goes out, the episode is PUBLISHED, the project may be complete. */
+  private async release(tx: PrismaTx, publication: Publication, actorId: string | null): Promise<void> {
     const now = new Date();
     const { count } = await tx.publication.updateMany({
       where: { id: publication.id, publishedAt: null, unpublishedAt: null },
@@ -268,18 +262,8 @@ export class PublicationService {
       },
       tx,
     );
-    await this.notifications.notify(
-      [episode.project.managerId],
-      {
-        type: NOTIFICATION_TYPE.EPISODE_PUBLISHED,
-        title: `Tập ${episode.episodeNumber} của phim "${episode.movie.title}" đã phát hành`,
-        link: `/projects/${episode.movieId}/episodes/${episode.id}`,
-        payload: { projectId: episode.movieId, episodeId: episode.id, publicationId: publication.id },
-      },
-      tx,
-    );
+    await tellReleased(tx, this.notifications, episode, publication.id);
     await this.lifecycle.completeIfAllPublished(episode.movieId, tx);
-    return episode.movieId;
   }
 
   /** The scheduled release of an episode not out yet, if any. */

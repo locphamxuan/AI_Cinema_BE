@@ -1,16 +1,4 @@
-import {
-  Body,
-  Controller,
-  Delete,
-  Get,
-  HttpCode,
-  HttpStatus,
-  Param,
-  ParseUUIDPipe,
-  Patch,
-  Post,
-  Query,
-} from '@nestjs/common';
+import { Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { AuthenticatedUser } from 'src/common/auth/authenticated-user';
 import { PERMISSION } from 'src/common/auth/permissions';
@@ -19,13 +7,14 @@ import { RequirePermission } from 'src/common/decorators/require-permission.deco
 import { DeviceAdminService } from './device-admin.service';
 import { DeviceMonitorService } from './device-monitor.service';
 import { DeviceService } from './device.service';
-import { CreateDeviceRequestDto, DeviceListQueryDto, UpdateDeviceRequestDto } from './dto/admin-device.request.dto';
+import { DeviceListQueryDto } from './dto/admin-device.request.dto';
 
 const ID = new ParseUUIDPipe({ version: '4' });
 
 /**
  * MF-4 in the back office: the Admin follows the devices of every member and removes a device or ends a stream for
- * one, and keeps the table of every member device (list, add, rename, remove); the Staff only reads a member's devices while helping them (member:ops.read).
+ * one, and keeps the table of members with their devices (search, remove; never add or rename, owner 13/12/2026); the Staff
+ * only reads a member's devices while helping them (member:ops.read).
  */
 @ApiTags('admin-devices')
 @ApiBearerAuth()
@@ -39,28 +28,9 @@ export class DeviceAdminController {
 
   @Get('devices')
   @RequirePermission(PERMISSION.USER_READ)
-  @ApiOperation({ summary: 'Every member device, searchable by device, member name or email, newest seen first' })
+  @ApiOperation({ summary: 'Members with their devices, one row per member, searchable by device, name or email' })
   list(@Query() query: DeviceListQueryDto) {
     return this.table.list(query);
-  }
-
-  @Post('devices')
-  @RequirePermission(PERMISSION.USER_MANAGE)
-  @ApiOperation({ summary: "Add a device to a member, within their plan's device limit" })
-  create(@Body() dto: CreateDeviceRequestDto) {
-    const { userId, ...device } = dto;
-    return this.table.create(userId, device);
-  }
-
-  @Patch('members/:userId/devices/:deviceId')
-  @RequirePermission(PERMISSION.USER_MANAGE)
-  @ApiOperation({ summary: "Rename a member's device or correct its platform" })
-  update(
-    @Param('userId', ID) userId: string,
-    @Param('deviceId', ID) deviceId: string,
-    @Body() dto: UpdateDeviceRequestDto,
-  ) {
-    return this.table.update(userId, deviceId, dto);
   }
 
   @Get('devices/overview')

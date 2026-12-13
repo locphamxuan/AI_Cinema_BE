@@ -1,7 +1,5 @@
 import { NotFoundException } from '@nestjs/common';
 import type { PrismaService } from 'src/infrastructure/prisma/prisma.service';
-import type { JobQueue } from 'src/infrastructure/queue/job-queue.service';
-import { TASTE_PROFILE_JOB } from 'src/modules/recommendation/ai/taste-profile.service';
 import { EngagementService } from './engagement.service';
 
 describe('EngagementService', () => {
@@ -11,12 +9,10 @@ describe('EngagementService', () => {
     movieLike: { count: jest.fn(), upsert: jest.fn(), deleteMany: jest.fn() },
     episodeView: { count: jest.fn(), create: jest.fn() },
   };
-  const queue = { add: jest.fn().mockResolvedValue(undefined) };
-  const service = new EngagementService(prisma as unknown as PrismaService, queue as unknown as JobQueue);
+  const service = new EngagementService(prisma as unknown as PrismaService);
 
   beforeEach(() => {
     jest.clearAllMocks();
-    queue.add.mockResolvedValue(undefined);
     prisma.movie.count.mockResolvedValue(1);
   });
 
@@ -37,7 +33,6 @@ describe('EngagementService', () => {
     expect(prisma.movieLike.upsert).toHaveBeenCalledWith(
       expect.objectContaining({ where: { userId_movieId: { userId: 'u1', movieId: 'm1' } }, update: {} }),
     );
-    expect(queue.add).toHaveBeenCalledWith(TASTE_PROFILE_JOB, { userId: 'u1' }, 'taste-u1');
   });
 
   it('refuses a movie that is not on the platform', async () => {

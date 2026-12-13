@@ -18,10 +18,12 @@ interface SalesRow {
   movie_title: string;
   episode_id: string;
   episode_number: number;
+  season_number: number;
+  season_episode_number: number;
+  multi_season: boolean;
   episode_title: string;
   unlocks: number;
-  gross_vnd: bigint;
-  refund_vnd: bigint;
+  net_vnd: bigint;
 }
 
 /**
@@ -29,8 +31,8 @@ interface SalesRow {
  * contract that delivered it: its approved version was uploaded under a hand-off, whose signed round sets the studio and
  * the commission (a contract signed before commissions existed has none and earns nothing, owner 11/12/2026). Films
  * taken off for good or deleted are left out, as on the profit dashboard. Per episode, every unlock
- * since it was published: the main Coins spent and the main Coins refunded, both at the purchase's rate (BR-49, BR-50),
- * the same sums the profit dashboard counts.
+ * since it was published: the main Coins spent less the main Coins refunded, both at the purchase's rate (BR-49, BR-50),
+ * the same sums the profit dashboard counts; the refund itself is not reported (owner, 13/12/2026).
  */
 @Injectable()
 export class CommissionSource {
@@ -42,8 +44,14 @@ export class CommissionSource {
     const rows = await db.$queryRaw<SalesRow[]>(Prisma.sql`
       WITH attributed AS (
         SELECT e.id AS episode_id, e.movie_id, e.episode_number, e.title AS episode_title,
-          c.id AS contract_id, c.studio_id, c.commission_percent
+          c.id AS contract_id, c.studio_id, c.commission_percent, se.season_number,
+          -- 13/12/2026: the place of the episode in its season, as Studio Web and the web portal number them.
+          (SELECT COUNT(*)::int FROM episodes o WHERE o.season_id = e.season_id AND o.episode_number <= e.episode_number)
+            AS season_episode_number,
+          (mp.project_type = 'MULTI_SEASON' OR (SELECT COUNT(*) FROM seasons x WHERE x.movie_id = e.movie_id) > 1)
+            AS multi_season
         FROM episodes e
+        JOIN seasons se ON se.id = e.season_id
         -- Owner, 11/12/2026: a film taken off the platform for good, or deleted, leaves every finance screen.
         JOIN movie_projects mp ON mp.id = e.movie_id AND mp.status NOT IN ('REMOVED', 'DELETED')
         JOIN media_assets ma ON ma.id = e.approved_media_asset_id
@@ -68,8 +76,9 @@ export class CommissionSource {
         GROUP BY ea.episode_id
       )
       SELECT a.studio_id, st.name AS studio_name, a.contract_id, a.commission_percent, a.movie_id,
-        m.title AS movie_title, a.episode_id, a.episode_number, a.episode_title, s.unlocks,
-        s.vnd AS gross_vnd, COALESCE(r.vnd, 0)::bigint AS refund_vnd
+        m.title AS movie_title, a.episode_id, a.episode_number, a.season_number, a.season_episode_number,
+        COALESCE(a.multi_season, false) AS multi_season, a.episode_title, s.unlocks,
+        (s.vnd - COALESCE(r.vnd, 0))::bigint AS net_vnd
       FROM attributed a
       JOIN sales s ON s.episode_id = a.episode_id
       LEFT JOIN refunds r ON r.episode_id = a.episode_id
@@ -85,10 +94,12 @@ export class CommissionSource {
       movieTitle: r.movie_title,
       episodeId: r.episode_id,
       episodeNumber: r.episode_number,
+      seasonNumber: r.season_number,
+      seasonEpisodeNumber: r.season_episode_number,
+      multiSeason: r.multi_season,
       episodeTitle: r.episode_title,
       unlockCount: r.unlocks,
-      grossVnd: r.gross_vnd,
-      refundVnd: r.refund_vnd,
+      netVnd: r.net_vnd,
     }));
   }
 }

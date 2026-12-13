@@ -1,4 +1,3 @@
-import { TASTE_PROFILE_JOB } from 'src/modules/recommendation/ai/taste-profile.service';
 import { DECLARED_GENRE_WEIGHT, UserPreferenceService } from './user-preference.service';
 
 const movie = (id: string, ...genres: string[]) => ({ id, genres: genres.map((name) => ({ genre: { name } })) });
@@ -12,14 +11,12 @@ describe('UserPreferenceService', () => {
     $transaction: jest.fn((ops: unknown[]) => Promise.all(ops)),
   };
   const viewingHistory = { listForTaste: jest.fn() };
-  const queue = { add: jest.fn().mockResolvedValue(undefined) };
-  const service = new UserPreferenceService(prisma as never, viewingHistory as never, queue as never);
+  const service = new UserPreferenceService(prisma as never, viewingHistory as never);
   const declare = (...names: string[]) =>
     prisma.userGenrePreference.findMany.mockResolvedValue(names.map((name) => ({ genre: { id: `g-${name}`, name } })));
 
   beforeEach(() => {
     jest.clearAllMocks();
-    queue.add.mockResolvedValue(undefined);
     prisma.movieLike.findMany.mockResolvedValue([]);
     prisma.savedMovie.findMany.mockResolvedValue([]);
     viewingHistory.listForTaste.mockResolvedValue([]);
@@ -57,7 +54,6 @@ describe('UserPreferenceService', () => {
         { userId: 'u1', genreId: 'g2', preferenceScore: 1 },
       ],
     });
-    expect(queue.add).toHaveBeenCalledWith(TASTE_PROFILE_JOB, { userId: 'u1' }, 'taste-u1');
   });
 
   it('refuses an unknown or archived genre and stores nothing', async () => {

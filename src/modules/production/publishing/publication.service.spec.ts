@@ -1,8 +1,6 @@
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { EpisodeStatus, ProjectStatus, UnpublishMode, UnpublishReason, UserRole } from '@prisma/client';
 import type { PrismaService } from 'src/infrastructure/prisma/prisma.service';
-import type { JobQueue } from 'src/infrastructure/queue/job-queue.service';
-import { MOVIE_EMBEDDING_JOB } from 'src/modules/recommendation/ai/movie-embedding.service';
 import type { EntitlementService } from 'src/modules/episode-access/entitlement/entitlement.service';
 import type { AuditLogService } from 'src/modules/platform/audit-log/audit-log.service';
 import { CONTENT_EVENT } from 'src/modules/platform/audit-log/content-events';
@@ -74,13 +72,12 @@ describe('PublicationService', () => {
   const access = { episode: jest.fn() };
   const lifecycle = { completeIfAllPublished: jest.fn() };
   const auditLog = { record: jest.fn() };
-  const notifications = { notify: jest.fn() };
+  const notifications = { notify: jest.fn(), studioAccountIds: jest.fn().mockResolvedValue(['st1']) };
   const revisions = { sendBack: jest.fn(), announce: jest.fn() };
   const entitlements = { refundEpisodeRemoval: jest.fn() };
   const settings = { get: jest.fn() };
   const cdn = { purgeAsset: jest.fn().mockResolvedValue({ purged: true }) };
   const roomTermination = { episodeTakenDown: jest.fn() };
-  const queue = { add: jest.fn().mockResolvedValue(undefined) };
   const service = new PublicationService(
     prisma as unknown as PrismaService,
     access as unknown as ProjectAccessService,
@@ -92,7 +89,6 @@ describe('PublicationService', () => {
     settings as unknown as PlatformSettingService,
     cdn as unknown as CdnPurgeService,
     roomTermination as unknown as RoomTerminationService,
-    queue as unknown as JobQueue,
   );
   const actions = () => auditLog.record.mock.calls.map(([event]) => (event as { action: string }).action);
 
@@ -154,7 +150,7 @@ describe('PublicationService', () => {
   });
 
   describe('publish', () => {
-    it('releases now: publishes the episode, tells the team and may complete the project', async () => {
+    it('releases now: publishes the episode, tells the team and its studio, and may complete the project', async () => {
       await service.publish('e1', {}, ADMIN);
       expect(db.publication.create).toHaveBeenCalledWith({
         data: { episodeId: 'e1', mediaAssetId: 'm1', scheduledAt: null, publishedById: 'admin' },
@@ -165,12 +161,11 @@ describe('PublicationService', () => {
       });
       expect(actions()).toEqual([CONTENT_EVENT.EPISODE_PUBLISHED]);
       expect(notifications.notify).toHaveBeenCalledWith(
-        ['rev'],
-        expect.objectContaining({ type: NOTIFICATION_TYPE.EPISODE_PUBLISHED }),
+        ['rev', 'st1'],
+        expect.objectContaining({ type: NOTIFICATION_TYPE.EPISODE_PUBLISHED, link: '/projects/p1/episodes/e1' }),
         db,
       );
       expect(lifecycle.completeIfAllPublished).toHaveBeenCalledWith('p1', db);
-      expect(queue.add).toHaveBeenCalledWith(MOVIE_EMBEDDING_JOB, { movieId: 'p1' }, 'movie-p1');
     });
 
     it('refuses to release or schedule while another episode of the project is unfinished', async () => {

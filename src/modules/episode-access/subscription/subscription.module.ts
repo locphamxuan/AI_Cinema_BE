@@ -8,6 +8,7 @@ import { MembershipPlanModule } from '../membership-plan/membership-plan.module'
 import { SubscriptionController } from './subscription.controller';
 import { SubscriptionRenewalService } from './subscription-renewal.service';
 import { SubscriptionRenewalSweep } from './subscription-renewal.sweep';
+import { SubscriptionRenewalReminderJob } from './subscription-renewal-reminder.job';
 import { SubscriptionAdminService } from './subscription-admin.service';
 import { SubscriptionAutoRenewService } from './subscription-auto-renew.service';
 import { SubscriptionService } from './subscription.service';
@@ -34,6 +35,7 @@ import { PlanDaysGrantService } from './plan-days-grant.service';
     SubscriptionAdminService,
     SubscriptionRenewalService,
     SubscriptionRenewalSweep,
+    SubscriptionRenewalReminderJob,
     PlanDaysGrantService,
   ],
   exports: [SubscriptionService, PlanDaysGrantService],

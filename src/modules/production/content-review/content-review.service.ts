@@ -23,6 +23,7 @@ import {
 } from 'src/modules/production/project-access/project-rules';
 import { reopenOnChanges } from 'src/modules/production/studio-handoff/milestone/deliver-on-submission';
 import type { ReviewMediaRequestDto } from './dto/content-review.request.dto';
+import { tellContractEarned } from './contract-earned-notice';
 
 /** Until it is scheduled, a reviewed episode can still be sent back to the studio. */
 export const REVIEWED_STATUSES: EpisodeStatus[] = [
@@ -223,6 +224,7 @@ export class ContentReviewService {
       },
       tx,
     );
+    await tellContractEarned(tx, this.notifications, episode);
   }
 }
 

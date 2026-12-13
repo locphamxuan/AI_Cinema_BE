@@ -57,8 +57,6 @@ export interface SupportSendResult {
   conversation: SupportConversationView;
   memberMessage: SupportMessageView;
   aiMessage: SupportMessageView | null;
-  /** System line telling the member the case moved to Staff. */
-  systemMessage: SupportMessageView | null;
   quickReplies: SupportQuickReply[];
 }
 

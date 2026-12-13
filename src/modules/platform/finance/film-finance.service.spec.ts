@@ -14,8 +14,7 @@ const row = (over: Partial<Parameters<typeof financeOf>[0]> = {}) => ({
 
 const sales = (movieId: string, gross: bigint, refund: bigint, percent: number) => ({
   movieId,
-  grossVnd: gross,
-  refundVnd: refund,
+  netVnd: gross - refund,
   commissionPercent: percent,
 });
 
