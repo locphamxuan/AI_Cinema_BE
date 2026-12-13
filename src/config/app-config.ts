@@ -57,6 +57,8 @@ export interface AppConfig {
     hlsCheckMs: number;
     /** MF-2: subscription auto-renew, top-up expiry and reconciliation. */
     subscriptionRenewalSweepMs: number;
+    /** 13/12/2026: reminding members whose plan renews within three days. */
+    subscriptionReminderSweepMs: number;
     coinTopUpSweepMs: number;
     paymentReconcileSweepMs: number;
     /** MF-3: closing sessions whose heartbeat timed out. */
@@ -221,6 +223,7 @@ export function loadConfig(env: Env = process.env): AppConfig {
       overdueSweepMs: read.int('OVERDUE_SWEEP_MS', 60 * 60_000),
       hlsCheckMs: read.int('HLS_CHECK_MS', 6 * 60 * 60_000),
       subscriptionRenewalSweepMs: read.int('SUBSCRIPTION_RENEWAL_SWEEP_MS', 60_000),
+      subscriptionReminderSweepMs: read.int('SUBSCRIPTION_REMINDER_SWEEP_MS', 60 * 60_000),
       coinTopUpSweepMs: read.int('COIN_TOPUP_SWEEP_MS', 5 * 60_000),
       paymentReconcileSweepMs: read.int('PAYMENT_RECONCILE_SWEEP_MS', 10 * 60_000),
       /** MF-3: sessions whose heartbeat timed out are closed and their progress saved. */
