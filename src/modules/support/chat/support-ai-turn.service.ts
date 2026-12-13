@@ -87,7 +87,6 @@ export class SupportAiTurnService {
         conversation: conversationView(await this.conversations.findById(conversationId)),
         memberMessage: messageView(memberMessage),
         aiMessage: null,
-        systemMessage: null,
         quickReplies: quickRepliesFor(await this.conversations.findById(conversationId)),
       };
     }
@@ -129,10 +128,9 @@ export class SupportAiTurnService {
         actorId: null,
       });
       return {
-        conversation: conversationView(escalated.conversation),
+        conversation: conversationView(escalated),
         memberMessage: messageView(memberMessage),
         aiMessage: messageView(aiMessage),
-        systemMessage: escalated.systemMessage ? messageView(escalated.systemMessage) : null,
         quickReplies: reply.quickReplies,
       };
     }
@@ -142,7 +140,6 @@ export class SupportAiTurnService {
       conversation: conversationView(current),
       memberMessage: messageView(memberMessage),
       aiMessage: messageView(aiMessage),
-      systemMessage: null,
       quickReplies: reply.quickReplies.length ? reply.quickReplies : quickRepliesFor(current),
     };
   }
@@ -165,10 +162,9 @@ export class SupportAiTurnService {
     });
 
     return {
-      conversation: conversationView(escalated.conversation),
+      conversation: conversationView(escalated),
       memberMessage: messageView(memberMessage),
       aiMessage: null,
-      systemMessage: escalated.systemMessage ? messageView(escalated.systemMessage) : null,
       quickReplies: [],
     };
   }

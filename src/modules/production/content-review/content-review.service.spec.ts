@@ -38,7 +38,8 @@ describe('ContentReviewService.review: only the version under review is judged',
 
   function setup(latestId: string) {
     const tx = {
-      episode: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+      // Another episode still waits for approval: the contract value is not earned yet.
+      episode: { updateMany: jest.fn().mockResolvedValue({ count: 1 }), count: jest.fn().mockResolvedValue(1) },
       contentReview: { create: jest.fn().mockResolvedValue({ id: 'r1' }) },
     };
     const prisma = {

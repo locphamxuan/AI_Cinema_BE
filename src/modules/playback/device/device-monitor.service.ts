@@ -55,9 +55,8 @@ export class DeviceMonitorService {
   /** Platform totals and the accounts whose device activity of the last 30 days looks like a shared account. */
   async platformOverview() {
     const { playbackHeartbeatTimeoutSeconds } = await this.settings.get();
-    const [registeredDevices, membersWithDevices, liveStreams, activity] = await Promise.all([
+    const [registeredDevices, liveStreams, activity] = await Promise.all([
       this.prisma.userDevice.count(),
-      this.prisma.user.count({ where: { devices: { some: {} } } }),
       this.prisma.streamingSession.count({ where: liveStreamsWhere(playbackHeartbeatTimeoutSeconds) }),
       deviceActivityByMember(this.prisma, activitySince()),
     ]);
@@ -74,7 +73,6 @@ export class DeviceMonitorService {
     return {
       windowDays: DEVICE_ACTIVITY_WINDOW_DAYS,
       registeredDevices,
-      membersWithDevices,
       liveStreams,
       flaggedAccounts: flagged.flatMap(({ userId, ...counts }) => {
         const member = memberOf.get(userId);

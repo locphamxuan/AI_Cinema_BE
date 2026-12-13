@@ -1,12 +1,5 @@
 import { ConflictException, Injectable } from '@nestjs/common';
-import {
-  SupportConversation,
-  SupportEscalationReason,
-  SupportMessage,
-  SupportPriority,
-  SupportSenderType,
-  SupportStatus,
-} from '@prisma/client';
+import { SupportConversation, SupportEscalationReason, SupportPriority, SupportStatus } from '@prisma/client';
 import { PrismaService } from 'src/infrastructure/prisma/prisma.service';
 import { AuditLogService } from 'src/modules/platform/audit-log/audit-log.service';
 import { CONTENT_EVENT } from 'src/modules/platform/audit-log/content-events';
@@ -14,7 +7,6 @@ import { NotificationService } from 'src/modules/platform/notification/notificat
 import { NOTIFICATION_TYPE } from 'src/modules/platform/notification/notification-types';
 import { ESCALATION_PRIORITY, ESCALATION_REASON_LABEL } from '../shared/support-reason';
 import { SupportConversationService } from './support-conversation.service';
-import { SupportMessageService } from './support-message.service';
 
 export interface EscalateInput {
   conversationId: string;
@@ -24,28 +16,23 @@ export interface EscalateInput {
   /** Snapshot for the Staff queue; falls back to the escalation note. */
   summary?: string;
   actorId?: string | null;
-  /** Member-visible line; defaults to the standard hand-off sentence. */
-  memberNotice?: string;
 }
 
 /**
  * AI_HANDLING → WAITING_FOR_STAFF (flow doc step 6). The transcript stays where it is; the
- * summary and the reason ride on the case so Staff never asks the member to start over.
+ * summary and the reason ride on the case so Staff never asks the member to start over. No line is
+ * written into the chat (owner, 13/12/2026): both sides read the case status instead.
  */
 @Injectable()
 export class EscalationService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly conversations: SupportConversationService,
-    private readonly messages: SupportMessageService,
     private readonly audit: AuditLogService,
     private readonly notifications: NotificationService,
   ) {}
 
-  async escalate(input: EscalateInput): Promise<{
-    conversation: SupportConversation;
-    systemMessage: SupportMessage | null;
-  }> {
+  async escalate(input: EscalateInput): Promise<SupportConversation> {
     const conversation = await this.conversations.findById(input.conversationId);
 
     if (conversation.status === SupportStatus.CLOSED || conversation.status === SupportStatus.RESOLVED) {
@@ -56,14 +43,11 @@ export class EscalationService {
       conversation.status === SupportStatus.WAITING_FOR_STAFF ||
       conversation.status === SupportStatus.STAFF_HANDLING
     ) {
-      return { conversation, systemMessage: null };
+      return conversation;
     }
 
     const now = new Date();
     const priority = higherPriority(conversation.priority, ESCALATION_PRIORITY[input.reason]);
-    const memberNotice =
-      input.memberNotice ??
-      `Yêu cầu của bạn đã được chuyển đến nhân viên hỗ trợ. Nhân viên sẽ xem lại cuộc hội thoại này và phản hồi bạn sớm nhất có thể.`;
 
     const result = await this.prisma.$transaction(async (tx) => {
       const updated = await this.conversations.transition(
@@ -82,27 +66,6 @@ export class EscalationService {
         tx,
       );
 
-      const systemMessage = await this.messages.create(
-        {
-          conversationId: conversation.id,
-          senderType: SupportSenderType.SYSTEM,
-          content: memberNotice,
-          isInternal: false,
-        },
-        tx,
-      );
-
-      // Internal trail for Staff: reason + note, never shown to the member.
-      await this.messages.create(
-        {
-          conversationId: conversation.id,
-          senderType: SupportSenderType.SYSTEM,
-          content: `[ESCALATED ${input.reason}] ${input.note ?? ESCALATION_REASON_LABEL[input.reason]}`,
-          isInternal: true,
-        },
-        tx,
-      );
-
       await this.audit.record(
         {
           action: CONTENT_EVENT.SUPPORT_CASE_ESCALATED,
@@ -115,7 +78,7 @@ export class EscalationService {
         tx,
       );
 
-      return { conversation: updated, systemMessage };
+      return updated;
     });
 
     await this.notifyStaff(conversation.memberId, conversation.id, input.reason);

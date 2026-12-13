@@ -1,7 +1,5 @@
 import { NotFoundException } from '@nestjs/common';
 import type { PrismaService } from 'src/infrastructure/prisma/prisma.service';
-import type { JobQueue } from 'src/infrastructure/queue/job-queue.service';
-import { TASTE_PROFILE_JOB } from 'src/modules/recommendation/ai/taste-profile.service';
 import { SavedMovieService } from './saved-movie.service';
 
 describe('SavedMovieService', () => {
@@ -9,12 +7,10 @@ describe('SavedMovieService', () => {
     movie: { count: jest.fn() },
     savedMovie: { findMany: jest.fn(), count: jest.fn(), upsert: jest.fn(), deleteMany: jest.fn() },
   };
-  const queue = { add: jest.fn().mockResolvedValue(undefined) };
-  const service = new SavedMovieService(prisma as unknown as PrismaService, queue as unknown as JobQueue);
+  const service = new SavedMovieService(prisma as unknown as PrismaService);
 
   beforeEach(() => {
     jest.clearAllMocks();
-    queue.add.mockResolvedValue(undefined);
     prisma.movie.count.mockResolvedValue(1);
   });
 
@@ -47,7 +43,6 @@ describe('SavedMovieService', () => {
       update: {},
       create: { userId: 'u1', movieId: 'm1' },
     });
-    expect(queue.add).toHaveBeenCalledWith(TASTE_PROFILE_JOB, { userId: 'u1' }, 'taste-u1');
   });
 
   it('refuses to save a movie that is not on the platform', async () => {
@@ -58,7 +53,6 @@ describe('SavedMovieService', () => {
 
   it('answers whether the Member saved the movie, and unsaving twice is harmless', async () => {
     prisma.savedMovie.count.mockResolvedValue(1);
-    prisma.savedMovie.deleteMany.mockResolvedValue({ count: 1 });
     expect(await service.isSaved('m1', 'u1')).toEqual({ saved: true });
 
     expect(await service.unsave('m1', 'u1')).toEqual({ saved: false });

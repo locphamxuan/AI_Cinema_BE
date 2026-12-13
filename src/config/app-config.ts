@@ -1,7 +1,6 @@
 import { cdnConfig, type CdnConfig } from './cdn-config';
 import { EnvReader, type Env } from './env-reader';
 import { DEFAULT_CODE_TTL_SECONDS, type OAuthConfig } from './oauth-config';
-import { recommendationAiConfig, type RecommendationAiConfig } from './recommendation-ai-config';
 import { supportConfig, type SupportConfig } from './support-config';
 
 /**
@@ -57,6 +56,8 @@ export interface AppConfig {
     hlsCheckMs: number;
     /** MF-2: subscription auto-renew, top-up expiry and reconciliation. */
     subscriptionRenewalSweepMs: number;
+    /** 13/12/2026: reminding members whose plan renews within three days. */
+    subscriptionReminderSweepMs: number;
     coinTopUpSweepMs: number;
     paymentReconcileSweepMs: number;
     /** MF-3: closing sessions whose heartbeat timed out. */
@@ -108,8 +109,6 @@ export interface AppConfig {
   google: { clientIds: string[] };
   /** AI customer support: provider, RAG and case-handling settings (src/config/support-config.ts). */
   support: SupportConfig;
-  /** AI recommendation engine: mode/rollout/recall/cache settings (src/config/recommendation-ai-config.ts). */
-  recommendationAi: RecommendationAiConfig;
   /** AI Cinema as an OAuth 2.0 authorization server for Studio Web (src/config/oauth-config.ts). */
   oauth: OAuthConfig;
 }
@@ -221,6 +220,7 @@ export function loadConfig(env: Env = process.env): AppConfig {
       overdueSweepMs: read.int('OVERDUE_SWEEP_MS', 60 * 60_000),
       hlsCheckMs: read.int('HLS_CHECK_MS', 6 * 60 * 60_000),
       subscriptionRenewalSweepMs: read.int('SUBSCRIPTION_RENEWAL_SWEEP_MS', 60_000),
+      subscriptionReminderSweepMs: read.int('SUBSCRIPTION_REMINDER_SWEEP_MS', 60 * 60_000),
       coinTopUpSweepMs: read.int('COIN_TOPUP_SWEEP_MS', 5 * 60_000),
       paymentReconcileSweepMs: read.int('PAYMENT_RECONCILE_SWEEP_MS', 10 * 60_000),
       /** MF-3: sessions whose heartbeat timed out are closed and their progress saved. */
@@ -237,7 +237,6 @@ export function loadConfig(env: Env = process.env): AppConfig {
       allowedDevicePlatforms: platformsOf(read.optional('DEVICE_ALLOWED_PLATFORMS')),
     },
     support: supportConfig(read),
-    recommendationAi: recommendationAiConfig(read),
     oauth: { codeTtlSeconds: read.int('OAUTH_CODE_TTL_SECONDS', DEFAULT_CODE_TTL_SECONDS, 30) },
     google: {
       clientIds: [

@@ -7,7 +7,7 @@ import type { DeviceService } from './device.service';
 
 describe('DeviceMonitorService (MF-4 back office)', () => {
   const prisma = {
-    user: { findFirst: jest.fn(), findMany: jest.fn(), count: jest.fn() },
+    user: { findFirst: jest.fn(), findMany: jest.fn() },
     userDevice: { count: jest.fn() },
     streamingSession: { count: jest.fn() },
     auditLog: { groupBy: jest.fn() },
@@ -59,7 +59,6 @@ describe('DeviceMonitorService (MF-4 back office)', () => {
 
   it('totals the platform and lists the flagged accounts, busiest first', async () => {
     prisma.userDevice.count.mockResolvedValue(12);
-    prisma.user.count.mockResolvedValue(7);
     prisma.streamingSession.count.mockResolvedValue(3);
     prisma.auditLog.groupBy.mockResolvedValue([
       row('quiet', 'DEVICE_REGISTERED', 1),
@@ -75,14 +74,14 @@ describe('DeviceMonitorService (MF-4 back office)', () => {
 
     const overview = await service.platformOverview();
 
-    expect(prisma.user.count).toHaveBeenCalledWith({ where: { devices: { some: {} } } });
     expect(prisma.streamingSession.count).toHaveBeenCalledWith({
       where: expect.objectContaining({ status: 'ACTIVE' }),
     });
     expect(prisma.user.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: { id: { in: ['gone', 'busy', 'churn'] } } }),
     );
-    expect(overview).toMatchObject({ windowDays: 30, registeredDevices: 12, membersWithDevices: 7, liveStreams: 3 });
+    expect(overview).toMatchObject({ windowDays: 30, registeredDevices: 12, liveStreams: 3 });
+    expect(overview).not.toHaveProperty('membersWithDevices');
     // 'quiet' raises no signal; 'gone' was deleted meanwhile, so it has no account to show.
     expect(overview.flaggedAccounts).toEqual([
       {
