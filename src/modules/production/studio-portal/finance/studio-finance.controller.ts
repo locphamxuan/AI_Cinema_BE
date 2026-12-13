@@ -4,6 +4,7 @@ import type { AuthenticatedUser } from 'src/common/auth/authenticated-user';
 import { PERMISSION } from 'src/common/auth/permissions';
 import { CurrentUser } from 'src/common/decorators/current-user.decorator';
 import { RequirePermission } from 'src/common/decorators/require-permission.decorator';
+import { CommissionMonths } from 'src/modules/platform/finance/commission/commission-months';
 import { CommissionService } from 'src/modules/platform/finance/commission/commission.service';
 import { ContractValueService } from 'src/modules/platform/finance/commission/contract-value.service';
 import { StudioAccountService } from 'src/modules/production/studio/studio-account.service';
@@ -20,6 +21,7 @@ import { StudioAccountService } from 'src/modules/production/studio/studio-accou
 export class StudioFinanceController {
   constructor(
     private readonly commissions: CommissionService,
+    private readonly months: CommissionMonths,
     private readonly contracts: ContractValueService,
     private readonly accounts: StudioAccountService,
   ) {}
@@ -28,6 +30,12 @@ export class StudioFinanceController {
   @ApiOperation({ summary: 'Commission earned, and contract values earned or awaiting approval' })
   async summary(@CurrentUser() user: AuthenticatedUser) {
     return this.commissions.summary(await this.accounts.studioOf(user));
+  }
+
+  @Get('months')
+  @ApiOperation({ summary: 'The last 12 months: unlocks, revenue and commission of each, the current month last' })
+  async monthsOf(@CurrentUser() user: AuthenticatedUser) {
+    return this.months.of(await this.accounts.studioOf(user));
   }
 
   @Get('commissions')
