@@ -20,8 +20,7 @@ const sales = (over: Partial<EpisodeSales> = {}): EpisodeSales => ({
   multiSeason: false,
   episodeTitle: 'Tập 1',
   unlockCount: 10,
-  grossVnd: 100_000n,
-  refundVnd: 0n,
+  netVnd: 100_000n,
   ...over,
 });
 
@@ -35,11 +34,10 @@ describe('commissionOf', () => {
 });
 
 describe('episodeCommission', () => {
-  it('takes the refunds off the unlocks before the commission', () => {
-    expect(episodeCommission(sales({ grossVnd: 90_000n, refundVnd: 10_000n, commissionPercent: 30 }))).toMatchObject({
-      netVnd: 80_000n,
-      commissionVnd: 24_000n,
-    });
+  it('works the commission out on the net revenue and reports no refund', () => {
+    const episode = episodeCommission(sales({ netVnd: 80_000n, commissionPercent: 30 }));
+    expect(episode).toMatchObject({ netVnd: 80_000n, commissionVnd: 24_000n });
+    expect(episode).not.toHaveProperty('refundVnd');
   });
 });
 
@@ -47,19 +45,18 @@ describe('filmCommissions', () => {
   it('adds the episodes of one film and studio up, without any paid or owed figure', () => {
     const [film] = filmCommissions([
       sales(),
-      sales({ episodeId: 'e2', episodeNumber: 2, grossVnd: 50_000n, refundVnd: 5_000n, unlockCount: 4 }),
+      sales({ episodeId: 'e2', episodeNumber: 2, netVnd: 45_000n, unlockCount: 4 }),
     ]);
     expect(film).toMatchObject({
       movieId: 'm1',
       studioName: 'Studio A',
       commissionPercents: [20],
       unlockCount: 14,
-      grossVnd: 150_000n,
-      refundVnd: 5_000n,
       netVnd: 145_000n,
       commissionVnd: 29_000n,
     });
     expect(film.episodes.map((e) => e.commissionVnd)).toEqual([20_000n, 9_000n]);
+    expect(film).not.toHaveProperty('refundVnd');
     expect(film).not.toHaveProperty('paidVnd');
     expect(film).not.toHaveProperty('outstandingVnd');
   });
@@ -77,16 +74,11 @@ describe('filmCommissions', () => {
       ['m2', 's1', [20]],
     ]);
   });
-
-  it('lets refunds take the commission back', () => {
-    const [film] = filmCommissions([sales({ grossVnd: 100_000n, refundVnd: 60_000n })]);
-    expect(film).toMatchObject({ netVnd: 40_000n, commissionVnd: 8_000n });
-  });
 });
 
 describe('commissionTotals', () => {
   it('sums several films', () => {
-    const films = filmCommissions([sales(), sales({ movieId: 'm2', episodeId: 'e2', grossVnd: 40_000n })]);
+    const films = filmCommissions([sales(), sales({ movieId: 'm2', episodeId: 'e2', netVnd: 40_000n })]);
     expect(commissionTotals(films)).toEqual({ netVnd: 140_000n, commissionVnd: 28_000n });
   });
 });

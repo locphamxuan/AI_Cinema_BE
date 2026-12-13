@@ -15,12 +15,11 @@ export interface EpisodeSales {
   multiSeason: boolean;
   episodeTitle: string;
   unlockCount: number;
-  grossVnd: bigint;
-  refundVnd: bigint;
+  /** Main Coins paid to unlock the episode, refunds already taken off. */
+  netVnd: bigint;
 }
 
 export interface EpisodeCommission extends EpisodeSales {
-  netVnd: bigint;
   commissionVnd: bigint;
 }
 
@@ -33,8 +32,6 @@ export interface FilmCommission {
   /** The commissions of the contracts that delivered its episodes, usually one. */
   commissionPercents: number[];
   unlockCount: number;
-  grossVnd: bigint;
-  refundVnd: bigint;
   netVnd: bigint;
   commissionVnd: bigint;
   episodes: EpisodeCommission[];
@@ -49,8 +46,7 @@ export function commissionOf(netVnd: bigint, percent: number): bigint {
 }
 
 export function episodeCommission(sales: EpisodeSales): EpisodeCommission {
-  const netVnd = sales.grossVnd - sales.refundVnd;
-  return { ...sales, netVnd, commissionVnd: commissionOf(netVnd, sales.commissionPercent) };
+  return { ...sales, commissionVnd: commissionOf(sales.netVnd, sales.commissionPercent) };
 }
 
 const keyOf = (movieId: string, studioId: string) => `${movieId}:${studioId}`;
@@ -72,8 +68,6 @@ export function filmCommissions(sales: EpisodeSales[]): FilmCommission[] {
         studioName,
         commissionPercents: [],
         unlockCount: 0,
-        grossVnd: 0n,
-        refundVnd: 0n,
         netVnd: 0n,
         commissionVnd: 0n,
         episodes: [],
@@ -88,9 +82,7 @@ export function filmCommissions(sales: EpisodeSales[]): FilmCommission[] {
     film.episodes.push(episode);
     if (!film.commissionPercents.includes(row.commissionPercent)) film.commissionPercents.push(row.commissionPercent);
     film.unlockCount += row.unlockCount;
-    film.grossVnd += row.grossVnd;
-    film.refundVnd += row.refundVnd;
-    film.netVnd += episode.netVnd;
+    film.netVnd += row.netVnd;
     film.commissionVnd += episode.commissionVnd;
   }
   return [...ledgers.values()].map((film) => {

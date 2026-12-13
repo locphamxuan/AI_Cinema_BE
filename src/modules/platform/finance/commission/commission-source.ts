@@ -23,8 +23,7 @@ interface SalesRow {
   multi_season: boolean;
   episode_title: string;
   unlocks: number;
-  gross_vnd: bigint;
-  refund_vnd: bigint;
+  net_vnd: bigint;
 }
 
 /**
@@ -32,8 +31,8 @@ interface SalesRow {
  * contract that delivered it: its approved version was uploaded under a hand-off, whose signed round sets the studio and
  * the commission (a contract signed before commissions existed has none and earns nothing, owner 11/12/2026). Films
  * taken off for good or deleted are left out, as on the profit dashboard. Per episode, every unlock
- * since it was published: the main Coins spent and the main Coins refunded, both at the purchase's rate (BR-49, BR-50),
- * the same sums the profit dashboard counts.
+ * since it was published: the main Coins spent less the main Coins refunded, both at the purchase's rate (BR-49, BR-50),
+ * the same sums the profit dashboard counts; the refund itself is not reported (owner, 13/12/2026).
  */
 @Injectable()
 export class CommissionSource {
@@ -79,7 +78,7 @@ export class CommissionSource {
       SELECT a.studio_id, st.name AS studio_name, a.contract_id, a.commission_percent, a.movie_id,
         m.title AS movie_title, a.episode_id, a.episode_number, a.season_number, a.season_episode_number,
         COALESCE(a.multi_season, false) AS multi_season, a.episode_title, s.unlocks,
-        s.vnd AS gross_vnd, COALESCE(r.vnd, 0)::bigint AS refund_vnd
+        (s.vnd - COALESCE(r.vnd, 0))::bigint AS net_vnd
       FROM attributed a
       JOIN sales s ON s.episode_id = a.episode_id
       LEFT JOIN refunds r ON r.episode_id = a.episode_id
@@ -100,8 +99,7 @@ export class CommissionSource {
       multiSeason: r.multi_season,
       episodeTitle: r.episode_title,
       unlockCount: r.unlocks,
-      grossVnd: r.gross_vnd,
-      refundVnd: r.refund_vnd,
+      netVnd: r.net_vnd,
     }));
   }
 }

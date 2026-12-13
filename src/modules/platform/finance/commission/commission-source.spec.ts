@@ -14,8 +14,7 @@ const ROW = {
   multi_season: true,
   episode_title: 'Tập 3',
   unlocks: 7,
-  gross_vnd: 70_000n,
-  refund_vnd: 10_000n,
+  net_vnd: 60_000n,
 };
 
 describe('CommissionSource', () => {
@@ -39,8 +38,7 @@ describe('CommissionSource', () => {
         multiSeason: true,
         episodeTitle: 'Tập 3',
         unlockCount: 7,
-        grossVnd: 70_000n,
-        refundVnd: 10_000n,
+        netVnd: 60_000n,
       },
     ]);
     const [query] = prisma.$queryRaw.mock.calls[0] as [{ sql: string; values: unknown[] }];
@@ -48,6 +46,7 @@ describe('CommissionSource', () => {
     expect(query.sql).toContain("mp.status NOT IN ('REMOVED', 'DELETED')");
     expect(query.sql).toContain("p.entry_type = 'EPISODE_PURCHASE'");
     expect(query.sql).toContain('ABS(r.main_amount)::bigint * p.rate_vnd');
+    expect(query.sql).toContain('(s.vnd - COALESCE(r.vnd, 0))::bigint AS net_vnd');
     expect(query.sql).toContain('o.season_id = e.season_id AND o.episode_number <= e.episode_number');
     expect(query.values).toEqual([]);
   });
