@@ -315,6 +315,7 @@ describe('SubscriptionService reads', () => {
     $transaction: jest.fn(),
     subscription: { findFirst: jest.fn(), findUnique: jest.fn() },
     subscriptionCycle: { findMany: jest.fn() },
+    membershipPlanPrice: { findFirst: jest.fn() },
   };
   const settings = { get: jest.fn().mockResolvedValue({ subscriptionCancelWindowHours: 24 }) };
   const service = new SubscriptionService(
@@ -353,6 +354,31 @@ describe('SubscriptionService reads', () => {
       plan: { code: 'MONTHLY' },
       lastCycle: { cycleNumber: 2 },
     });
+  });
+
+  it.each([
+    ['the price the Admin set since', { priceCoins: 299 }, 299],
+    ['the price already paid when the plan has none in force', null, 10],
+  ])('mine keeps what this cycle paid and gives %s for the next one', async (_label, inForce, next) => {
+    const currentPeriodEnd = new Date(Date.now() + 10 * 86_400_000);
+    prisma.membershipPlanPrice.findFirst.mockResolvedValue(inForce);
+    prisma.subscription.findFirst.mockResolvedValue({
+      id: 'sub-1',
+      planId: 'p1',
+      status: SubscriptionStatus.ACTIVE,
+      autoRenew: true,
+      priceCoins: 10,
+      currentPeriodEnd,
+      nextRenewalAt: currentPeriodEnd,
+      plan: { id: 'p1', code: 'MONTHLY', name: 'Monthly', period: 'MONTHLY', durationDays: 30, features: {} },
+      cycles: [],
+    });
+
+    await expect(service.mine('u1')).resolves.toMatchObject({ priceCoins: 10, nextPriceCoins: next });
+    // Read at the end of the period, so a price scheduled before the renewal already counts.
+    expect(prisma.membershipPlanPrice.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { planId: 'p1', effectiveFrom: { lte: currentPeriodEnd }, effectiveTo: null } }),
+    );
   });
 
   it('mine says the window is shut once the renewal is less than the window away', async () => {

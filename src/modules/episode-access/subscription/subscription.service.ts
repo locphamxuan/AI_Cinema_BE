@@ -15,7 +15,7 @@ import { PlatformSettingService } from 'src/modules/platform/platform-setting/pl
 import { CoinSpendService } from '../coin-wallet/coin-spend.service';
 import { WalletService } from '../coin-wallet/wallet.service';
 import { PLAN_REASON, purchasablePlan } from '../membership-plan/membership-plan.service';
-import { findOwnSubscription, OPEN_STATUSES, planOf, SUB_REASON, windowEndOf } from './subscription-rules';
+import { findOwnSubscription, nextPriceOf, OPEN_STATUSES, planOf, SUB_REASON, windowEndOf } from './subscription-rules';
 import { businessDate } from 'src/common/time/business-day';
 
 const DAY_MS = 86_400_000;
@@ -227,6 +227,7 @@ export class SubscriptionService {
       row.autoRenew && row.nextRenewalAt ? windowEndOf(row.nextRenewalAt, subscriptionCancelWindowHours) : null;
     return {
       ...row,
+      nextPriceCoins: await nextPriceOf(this.prisma, row),
       cancelWindowEndsAt,
       cancelDeadline: cancelWindowEndsAt,
       canCancelNow: cancelWindowEndsAt !== null && cancelWindowEndsAt.getTime() > Date.now(),
