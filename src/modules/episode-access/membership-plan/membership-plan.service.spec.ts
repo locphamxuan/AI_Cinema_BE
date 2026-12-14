@@ -1,15 +1,11 @@
+import { Logger } from '@nestjs/common';
+import type { PlanPriceNoticeService } from './plan-price-notice.service';
 import { BadRequestException, UnprocessableEntityException } from '@nestjs/common';
 import { PlanPeriod } from '@prisma/client';
 import type { PrismaService, PrismaTx } from 'src/infrastructure/prisma/prisma.service';
 import { CONTENT_EVENT } from 'src/modules/platform/audit-log/content-events';
 import type { AuditLogService } from 'src/modules/platform/audit-log/audit-log.service';
-import {
-  assertPlanFeatures,
-  currentPrice,
-  MembershipPlanService,
-  PLAN_REASON,
-  purchasablePlan,
-} from './membership-plan.service';
+import { assertPlanFeatures, MembershipPlanService, PLAN_REASON, purchasablePlan } from './membership-plan.service';
 
 describe('purchasablePlan', () => {
   const tx = { membershipPlan: { findUnique: jest.fn() }, membershipPlanPrice: { findFirst: jest.fn() } };
@@ -77,33 +73,22 @@ describe('purchasablePlan', () => {
   });
 });
 
-describe('currentPrice', () => {
-  const tx = { membershipPlanPrice: { findFirst: jest.fn() } };
-
-  it('reads the newest open row at the given moment', async () => {
-    tx.membershipPlanPrice.findFirst.mockResolvedValue({ id: 'price-1', priceCoins: 900 });
-    const at = new Date('2026-10-05T00:00:00.000Z');
-
-    await currentPrice(tx as unknown as PrismaTx, 'p1', at);
-
-    expect(tx.membershipPlanPrice.findFirst).toHaveBeenCalledWith({
-      where: { planId: 'p1', effectiveFrom: { lte: at }, effectiveTo: null },
-      orderBy: { effectiveFrom: 'desc' },
-    });
-  });
-});
-
 describe('MembershipPlanService.setPrice', () => {
   const tx = {
     membershipPlan: { findUniqueOrThrow: jest.fn(), create: jest.fn(), update: jest.fn() },
-    membershipPlanPrice: { findFirst: jest.fn(), update: jest.fn(), create: jest.fn() },
+    membershipPlanPrice: { findFirst: jest.fn(), update: jest.fn(), create: jest.fn(), deleteMany: jest.fn() },
   };
   const prisma = {
     $transaction: jest.fn((work: (t: typeof tx) => Promise<unknown>) => work(tx)),
     membershipPlan: { findMany: jest.fn(), findUniqueOrThrow: jest.fn() },
   };
   const auditLog = { record: jest.fn() };
-  const service = new MembershipPlanService(prisma as unknown as PrismaService, auditLog as unknown as AuditLogService);
+  const priceNotice = { tell: jest.fn().mockResolvedValue(0) };
+  const service = new MembershipPlanService(
+    prisma as unknown as PrismaService,
+    auditLog as unknown as AuditLogService,
+    priceNotice as unknown as PlanPriceNoticeService,
+  );
 
   const plan = {
     id: 'p1',
@@ -160,6 +145,7 @@ describe('MembershipPlanService.setPrice', () => {
     const result = await service.setPrice('p1', 900, new Date('2026-08-01T00:00:00.000Z'), 'admin-1');
 
     expect(result.price).toEqual(current);
+    expect(priceNotice.tell).not.toHaveBeenCalled();
     expect(tx.membershipPlanPrice.update).not.toHaveBeenCalled();
     expect(tx.membershipPlanPrice.create).not.toHaveBeenCalled();
   });
@@ -198,6 +184,32 @@ describe('MembershipPlanService.setPrice', () => {
 
     expect(tx.membershipPlanPrice.update).not.toHaveBeenCalled();
     expect(tx.membershipPlanPrice.create).toHaveBeenCalled();
+    // Nobody holds a plan that never had a price.
+    expect(priceNotice.tell).not.toHaveBeenCalled();
+  });
+
+  it('replaces a price still waiting to start, then tells the members of the plan', async () => {
+    const effectiveFrom = nextMonth();
+    await service.setPrice('p1', 950, effectiveFrom, 'admin-1');
+
+    expect(tx.membershipPlanPrice.deleteMany).toHaveBeenCalledWith({
+      where: { planId: 'p1', effectiveFrom: { gt: expect.any(Date) as Date } },
+    });
+    expect(priceNotice.tell).toHaveBeenCalledWith({
+      planId: 'p1',
+      planName: 'Monthly',
+      oldPriceCoins: 900,
+      newPriceCoins: 950,
+      effectiveFrom,
+    });
+  });
+
+  it('keeps the new price when the notices cannot be sent', async () => {
+    jest.spyOn(Logger.prototype, 'error').mockImplementationOnce(() => undefined);
+    priceNotice.tell.mockRejectedValueOnce(new Error('down'));
+    await expect(service.setPrice('p1', 950, nextMonth(), 'admin-1')).resolves.toMatchObject({
+      price: { priceCoins: 950 },
+    });
   });
 });
 
@@ -207,7 +219,12 @@ describe('MembershipPlanService lists', () => {
     membershipPlan: { findMany: jest.fn(), findUniqueOrThrow: jest.fn() },
   };
   const auditLog = { record: jest.fn() };
-  const service = new MembershipPlanService(prisma as unknown as PrismaService, auditLog as unknown as AuditLogService);
+  const priceNotice = { tell: jest.fn().mockResolvedValue(0) };
+  const service = new MembershipPlanService(
+    prisma as unknown as PrismaService,
+    auditLog as unknown as AuditLogService,
+    priceNotice as unknown as PlanPriceNoticeService,
+  );
 
   const row = {
     id: 'p1',
@@ -281,7 +298,12 @@ describe('MembershipPlanService.create (code from the name)', () => {
   const tx = { membershipPlan: { findMany: jest.fn(), create: jest.fn() } };
   const prisma = { $transaction: jest.fn((work: (t: typeof tx) => Promise<unknown>) => work(tx)) };
   const auditLog = { record: jest.fn() };
-  const service = new MembershipPlanService(prisma as unknown as PrismaService, auditLog as unknown as AuditLogService);
+  const priceNotice = { tell: jest.fn().mockResolvedValue(0) };
+  const service = new MembershipPlanService(
+    prisma as unknown as PrismaService,
+    auditLog as unknown as AuditLogService,
+    priceNotice as unknown as PlanPriceNoticeService,
+  );
   const dto = { name: 'Gói Tháng Đặc Biệt', period: PlanPeriod.MONTHLY, durationDays: 30 };
 
   beforeEach(() => {
