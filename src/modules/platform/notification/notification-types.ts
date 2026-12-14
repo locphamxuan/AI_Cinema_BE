@@ -48,6 +48,8 @@ export const NOTIFICATION_TYPE = {
   SUB_RENEWAL_FAILED: 'SUB_RENEWAL_FAILED',
   /** 13/12/2026: the plan renews soon; sent once per period, while it can still be cancelled (BR-27). */
   SUB_RENEWAL_REMINDER: 'SUB_RENEWAL_REMINDER',
+  /** 15/12/2026: the Admin changed the price of a plan that renews itself; sent when the price is set. */
+  SUB_PRICE_CHANGED: 'SUB_PRICE_CHANGED',
   SUBSCRIPTION_CANCELLED: 'SUBSCRIPTION_CANCELLED',
   EPISODE_ACCESS_REFUNDED: 'EPISODE_ACCESS_REFUNDED',
   REWARD_SPIN_WON: 'REWARD_SPIN_WON',

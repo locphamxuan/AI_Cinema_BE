@@ -21,6 +21,7 @@ import {
 } from 'src/modules/episode-access/access-decision/constants/access.constants';
 import { AccessDecisionDto } from 'src/modules/episode-access/access-decision/dto/access-decision.dto';
 import { AccessRequired } from 'src/modules/episode-access/access-decision/dto/access-required.dto';
+import { inForceAt } from '../membership-plan/plan-price';
 
 /** A listed episode whose approved version does not stream yet; rare, but it must not hand off. */
 const MEDIA_NOT_READY_NOTICE = 'Tập chưa sẵn sàng để phát, vui lòng thử lại sau';
@@ -156,12 +157,11 @@ export class AccessDecisionService {
 
   /**
    * The price of one cycle of the cheapest monthly plan on offer, i.e. what a plan would cost.
-   * Only monthly plans are compared: the flow offers a monthly plan against an episode price, so a
-   * weekly or yearly price would not be a like-for-like alternative.
+   * A price the Admin only scheduled does not count yet.
    */
   private async cheapestPlanPrice(): Promise<number | null> {
     const price = await this.prisma.membershipPlanPrice.findFirst({
-      where: { effectiveTo: null, plan: { isActive: true, isFree: false, period: PlanPeriod.MONTHLY } },
+      where: { ...inForceAt(new Date()), plan: { isActive: true, isFree: false, period: PlanPeriod.MONTHLY } },
       orderBy: { priceCoins: 'asc' },
       select: { priceCoins: true },
     });

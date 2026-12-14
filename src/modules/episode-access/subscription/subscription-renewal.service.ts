@@ -16,7 +16,8 @@ import { NOTIFICATION_TYPE } from 'src/modules/platform/notification/notificatio
 import { PlatformSettingService } from 'src/modules/platform/platform-setting/platform-setting.service';
 import { CoinSpendService } from '../coin-wallet/coin-spend.service';
 import { WalletService } from '../coin-wallet/wallet.service';
-import { currentPrice } from '../membership-plan/membership-plan.service';
+import { renewalPrice } from '../membership-plan/plan-price';
+import { windowEndOf } from './subscription-rules';
 import { businessDate } from 'src/common/time/business-day';
 
 const DAY_MS = 86_400_000;
@@ -64,7 +65,9 @@ export class SubscriptionRenewalService {
       const plan = await tx.membershipPlan.findUnique({ where: { id: subscription.planId } });
       if (!plan || !plan.isActive) return { renewed: false, expired: false, cycleNumber: null };
 
-      const price = (await currentPrice(tx, plan.id, now)) ?? { priceCoins: subscription.priceCoins };
+      const { subscriptionCancelWindowHours } = await this.settings.get();
+      const deadline = windowEndOf(subscription.currentPeriodEnd, subscriptionCancelWindowHours);
+      const priceCoins = await renewalPrice(tx, subscription, deadline, now);
       const cycleNumber = subscription.renewalsCompleted + 2;
       const periodEnd = new Date(subscription.currentPeriodEnd.getTime() + plan.durationDays * DAY_MS);
       const wallet = await this.wallets.walletOf(subscription.userId, tx);
@@ -76,7 +79,7 @@ export class SubscriptionRenewalService {
           wallet.id,
           {
             entryType: CoinEntryType.PLAN_RENEWAL,
-            amountCoins: price.priceCoins,
+            amountCoins: priceCoins,
             referenceType: CoinReferenceType.SUBSCRIPTION_CYCLE,
             idempotencyKey: `sub:${subscription.id}:cycle:${cycleNumber}`,
             description: `Renewal cycle ${cycleNumber}`,
@@ -85,14 +88,14 @@ export class SubscriptionRenewalService {
         );
       } catch (error) {
         // A retry that is still short leaves the FAILED cycle and the grace deadline as they are.
-        if (!retrying) await this.markPastDue(tx, subscription, plan, cycleNumber, periodEnd, price.priceCoins, error);
+        if (!retrying) await this.markPastDue(tx, subscription, plan, cycleNumber, periodEnd, priceCoins, error);
         return { renewed: false, expired: false, cycleNumber };
       }
 
       const paid = {
         periodStart: subscription.currentPeriodEnd,
         periodEnd,
-        priceCoins: price.priceCoins,
+        priceCoins,
         status: CycleStatus.PAID,
         failureReason: null,
         mainCoinsCharged: movement.mainCoins,
@@ -105,12 +108,11 @@ export class SubscriptionRenewalService {
         create: { subscriptionId: subscription.id, cycleNumber, ...paid },
         update: paid,
       });
-      const { subscriptionCancelWindowHours } = await this.settings.get();
       await tx.subscription.update({
         where: { id: subscription.id },
         data: {
           status: SubscriptionStatus.ACTIVE,
-          priceCoins: price.priceCoins,
+          priceCoins,
           currentPeriodStart: subscription.currentPeriodEnd,
           currentPeriodEnd: periodEnd,
           nextRenewalAt: periodEnd,
@@ -137,7 +139,7 @@ export class SubscriptionRenewalService {
           entityId: subscription.id,
           projectId: null,
           actorId: null,
-          payload: { cycleNumber, priceCoins: price.priceCoins, periodEnd },
+          payload: { cycleNumber, priceCoins, periodEnd },
         },
         tx,
       );

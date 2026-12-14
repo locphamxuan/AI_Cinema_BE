@@ -3,6 +3,8 @@ import { SubscriptionStatus } from '@prisma/client';
 import { PrismaService } from 'src/infrastructure/prisma/prisma.service';
 import { AccessDecisionService } from 'src/modules/episode-access/access-decision/access-decision.service';
 import { MembershipPlanService } from 'src/modules/episode-access/membership-plan/membership-plan.service';
+import { renewalPrice } from 'src/modules/episode-access/membership-plan/plan-price';
+import { windowEndOf } from 'src/modules/episode-access/subscription/subscription-rules';
 import { CatalogService } from 'src/modules/catalog/catalog.service';
 import { PlatformSettingService } from 'src/modules/platform/platform-setting/platform-setting.service';
 import { ActivityTools } from './activity-tools';
@@ -105,11 +107,18 @@ export class SupportTools {
         currentPeriodEnd: true,
         nextRenewalAt: true,
         cancelWindowEndsAt: true,
+        planId: true,
         priceCoins: true,
         plan: { select: { code: true, name: true, period: true, features: true } },
       },
     });
-    return subscription ? { ok: true, data: subscription } : { ok: false, error: 'NOT_FOUND' };
+    if (!subscription) return { ok: false, error: 'NOT_FOUND' };
+    const { planId: _planId, ...data } = subscription;
+    // `priceCoins` is what the running cycle paid; the model must quote `nextPriceCoins` for the renewal.
+    const { subscriptionCancelWindowHours } = await this.settings.get();
+    const deadline = windowEndOf(subscription.currentPeriodEnd, subscriptionCancelWindowHours);
+    const nextPriceCoins = await renewalPrice(this.prisma, subscription, deadline);
+    return { ok: true, data: { ...data, nextPriceCoins } };
   }
 
   private async recentTopUps(memberId: string): Promise<SupportToolResult> {

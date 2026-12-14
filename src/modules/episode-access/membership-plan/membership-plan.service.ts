@@ -1,10 +1,18 @@
-import { BadRequestException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 import { PlanPeriod, type MembershipPlan, type MembershipPlanPrice as PlanPrice, type Prisma } from '@prisma/client';
 import { PrismaService, type PrismaTx } from 'src/infrastructure/prisma/prisma.service';
 import { AuditLogService } from 'src/modules/platform/audit-log/audit-log.service';
 import { CONTENT_EVENT } from 'src/modules/platform/audit-log/content-events';
 import type { PlanFeaturesDto } from './dto/plan-features.dto';
 import { firstFreeCode, planCodeFrom } from './plan-code';
+import { currentPrice, inForceAt } from './plan-price';
+import { PlanPriceNoticeService } from './plan-price-notice.service';
 
 export const PLAN_REASON = {
   NOT_ACTIVE: 'PLAN_NOT_ACTIVE',
@@ -37,30 +45,24 @@ export function assertPlanFeatures(features: PlanFeaturesDto | undefined): void 
   }
 }
 
-/** The plan screen reads the price in force: the newest row with no effectiveTo. */
-const PRICE_IN_FORCE: Prisma.MembershipPlan$pricesArgs = {
-  where: { effectiveTo: null },
-  orderBy: { effectiveFrom: 'desc' },
-  take: 1,
-};
+/** What a plan costs now and what it gives, without the columns only the Admin screen needs. */
+const planView = () =>
+  ({
+    id: true,
+    code: true,
+    name: true,
+    description: true,
+    period: true,
+    durationDays: true,
+    isFree: true,
+    isActive: true,
+    sortOrder: true,
+    isFeatured: true,
+    features: true,
+    prices: { where: inForceAt(new Date()), orderBy: { effectiveFrom: 'desc' }, take: 1 },
+  }) satisfies Prisma.MembershipPlanSelect;
 
-/** What a plan costs and what it gives, without the columns only the Admin screen needs. */
-const PLAN_VIEW = {
-  id: true,
-  code: true,
-  name: true,
-  description: true,
-  period: true,
-  durationDays: true,
-  isFree: true,
-  isActive: true,
-  sortOrder: true,
-  isFeatured: true,
-  features: true,
-  prices: PRICE_IN_FORCE,
-} satisfies Prisma.MembershipPlanSelect;
-
-type PlanRow = Prisma.MembershipPlanGetPayload<{ select: typeof PLAN_VIEW }>;
+type PlanRow = Prisma.MembershipPlanGetPayload<{ select: ReturnType<typeof planView> }>;
 
 type PlanView = Omit<PlanRow, 'prices'> & { priceCoins: number | null; priceId: string | null };
 
@@ -70,9 +72,12 @@ type PlanView = Omit<PlanRow, 'prices'> & { priceCoins: number | null; priceId: 
  */
 @Injectable()
 export class MembershipPlanService {
+  private readonly logger = new Logger(MembershipPlanService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly auditLog: AuditLogService,
+    private readonly priceNotice: PlanPriceNoticeService,
   ) {}
 
   /** The plans currently on sale, with the free plan first. */
@@ -80,7 +85,7 @@ export class MembershipPlanService {
     return this.prisma.membershipPlan
       .findMany({
         where: { isActive: true, OR: [{ isFree: true }, { period: PlanPeriod.MONTHLY }] },
-        select: PLAN_VIEW,
+        select: planView(),
         orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
       })
       .then((plans) => plans.map(viewOf));
@@ -89,7 +94,7 @@ export class MembershipPlanService {
   /** Every plan, hidden ones included, for the Admin screen. */
   listAll() {
     return this.prisma.membershipPlan
-      .findMany({ select: PLAN_VIEW, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }] })
+      .findMany({ select: planView(), orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }] })
       .then((plans) => plans.map(viewOf));
   }
 
@@ -184,10 +189,23 @@ export class MembershipPlanService {
   }
 
   /**
-   * Closes the price in force and opens a new one from `effectiveFrom`. Renewals after that moment
-   * use the new price; the cycles already paid keep the old one.
+   * Closes the price in force and opens a new one from `effectiveFrom`, in place of any price still waiting to start.
+   * Renewals after that moment use the new price (see `renewalPrice`); the cycles already paid keep the old one.
+   * Members whose plan renews itself are told once the price is saved.
    */
-  setPrice(planId: string, priceCoins: number, effectiveFrom: Date, actorId: string) {
+  async setPrice(planId: string, priceCoins: number, effectiveFrom: Date, actorId: string) {
+    const { oldPriceCoins, ...result } = await this.savePrice(planId, priceCoins, effectiveFrom, actorId);
+    if (oldPriceCoins !== null) {
+      const change = { planId, planName: result.plan.name, oldPriceCoins, newPriceCoins: priceCoins, effectiveFrom };
+      // The price stands whatever happens to the notices.
+      await this.priceNotice
+        .tell(change)
+        .catch((error: Error) => this.logger.error(`Price change of plan ${planId} not announced`, error.stack));
+    }
+    return result;
+  }
+
+  private savePrice(planId: string, priceCoins: number, effectiveFrom: Date, actorId: string) {
     return this.prisma.$transaction(async (tx) => {
       const plan = await tx.membershipPlan.findUniqueOrThrow({ where: { id: planId } });
       if (plan.isFree) {
@@ -198,7 +216,7 @@ export class MembershipPlanService {
       }
       const current = await currentPrice(tx, planId);
       if (current && current.priceCoins === priceCoins && current.effectiveFrom >= effectiveFrom) {
-        return { price: current, plan: viewOf({ ...plan, prices: [current] }) };
+        return { price: current, plan: viewOf({ ...plan, prices: [current] }), oldPriceCoins: null };
       }
       // A retry of the same price answers above; a new price that started in the past would
       // rewrite what renewals already charged.
@@ -208,6 +226,7 @@ export class MembershipPlanService {
           details: { reason: PLAN_REASON.PRICE_IN_PAST },
         });
       }
+      await tx.membershipPlanPrice.deleteMany({ where: { planId, effectiveFrom: { gt: new Date() } } });
       if (current) {
         await tx.membershipPlanPrice.update({
           where: { id: current.id },
@@ -228,17 +247,9 @@ export class MembershipPlanService {
         },
         tx,
       );
-      return { price, plan: viewOf({ ...plan, prices: [price] }) };
+      return { price, plan: viewOf({ ...plan, prices: [price] }), oldPriceCoins: current?.priceCoins ?? null };
     });
   }
-}
-
-/** The newest price row of a plan with no end date: the price a new cycle is charged. */
-export function currentPrice(tx: PrismaTx, planId: string, at = new Date()): Promise<PlanPrice | null> {
-  return tx.membershipPlanPrice.findFirst({
-    where: { planId, effectiveFrom: { lte: at }, effectiveTo: null },
-    orderBy: { effectiveFrom: 'desc' },
-  });
 }
 
 /** Throws the 404 and 422 the subscribe endpoints answer with when a plan cannot be bought. */

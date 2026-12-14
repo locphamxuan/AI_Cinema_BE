@@ -5,7 +5,9 @@ export class SubscriptionView {
   @ApiProperty() id: string;
   @ApiProperty({ enum: SubscriptionStatus }) status: SubscriptionStatus;
   @ApiProperty() autoRenew: boolean;
-  @ApiProperty() priceCoins: number;
+  @ApiProperty({ description: 'Coins the running cycle was paid with' }) priceCoins: number;
+  @ApiProperty({ description: 'Coins the next renewal takes: the plan price in force at the end of the period' })
+  nextPriceCoins: number;
   @ApiProperty() currentPeriodStart: Date;
   @ApiProperty() currentPeriodEnd: Date;
   @ApiProperty({ nullable: true }) nextRenewalAt: Date | null;
