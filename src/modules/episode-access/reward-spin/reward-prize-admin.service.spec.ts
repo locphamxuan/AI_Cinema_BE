@@ -41,7 +41,6 @@ describe('RewardPrizeAdminService', () => {
     weight: 2500,
     isActive: true,
   };
-  /** A plan-days prize of an older wheel: still listed, never switched on again. */
   const create = (fields: object) =>
     service.create('admin-1', {
       code: 'bonus_99',

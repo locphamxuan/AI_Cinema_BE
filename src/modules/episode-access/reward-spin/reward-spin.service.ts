@@ -75,7 +75,7 @@ export function drawPrize<T extends { weight: number }>(prizes: T[], pick = rand
 
 /**
  * BR-07: the reward wheel. A milestone check-in earns a spin; spinning draws one of the Admin's
- * prizes, always bonus Coins (BR-92). A spin won before that may still show the plan days it gave.
+ * prizes, always bonus Coins (BR-92).
  */
 @Injectable()
 export class RewardSpinService {
