@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ProjectAccessModule } from 'src/modules/production/project-access/project-access.module';
 import { FilmFinanceService } from '../film-finance.service';
+import { CommissionMonths } from './commission-months';
 import { CommissionSource } from './commission-source';
 import { CommissionController } from './commission.controller';
 import { CommissionService } from './commission.service';
@@ -12,7 +13,14 @@ import { ProjectFinanceService } from './project-finance.service';
 @Module({
   imports: [ProjectAccessModule],
   controllers: [CommissionController, ProjectFinanceController],
-  providers: [CommissionSource, CommissionService, ContractValueService, ProjectFinanceService, FilmFinanceService],
-  exports: [CommissionService, ContractValueService, FilmFinanceService],
+  providers: [
+    CommissionSource,
+    CommissionMonths,
+    CommissionService,
+    ContractValueService,
+    ProjectFinanceService,
+    FilmFinanceService,
+  ],
+  exports: [CommissionMonths, CommissionService, ContractValueService, FilmFinanceService],
 })
 export class CommissionModule {}
