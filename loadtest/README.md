@@ -32,6 +32,7 @@ Khi truyền `EMAIL`, `setup()` chỉ đăng nhập tài khoản đó và mở *
 k6 run -e BASE_URL=https://<api> -e EPISODE_ID=<uuid> -e EMAIL=<email> -e PASSWORD=<mật khẩu> -e VUS=50 -e HOLD_SECONDS=300 loadtest/streaming.k6.js
 ```
 
+- Luôn truyền `DEVICE_ID` cố định (một UUID v4). Nếu không truyền, mỗi lần chạy sẽ đăng ký thêm một thiết bị, và tài khoản sẽ nhanh chóng chạm giới hạn `maxRegisteredDevices`. Test xong, xóa thiết bị "k6 shared viewer" trong mục quản lý thiết bị.
 - Tài khoản này phải xem được `EPISODE_ID` và **không** được đang xem ở thiết bị khác (giới hạn luồng đồng thời của gói).
 - Chế độ này đo phần đọc khi có N người cùng xem: playlist, key, segment, heartbeat. Nó không đo N lần mở phiên đồng thời.
 - `RAMP_SECONDS` phải ≤ 240, vì master URL chỉ có hạn 5 phút.

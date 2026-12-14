@@ -153,7 +153,8 @@ function play(sessionId, segments, auth, device, started) {
     const segment = segments[index % segments.length];
     const t0 = Date.now();
     if (FETCH_SEGMENTS) {
-      const res = http.get(segment.url, { tags: { name: 'segment' }, responseType: 'none' });
+      // The CDN worker binds segments to the session's device, like the playlists and the key.
+      const res = http.get(segment.url, { headers: device, tags: { name: 'segment' }, responseType: 'none' });
       check(res, { 'segment 200': (r) => r.status === 200 });
       const took = (Date.now() - t0) / 1000;
       segmentStall.add(took > segment.duration);
