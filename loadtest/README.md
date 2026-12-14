@@ -24,6 +24,19 @@ Script chỉ test API Backend và CDN. Nó không chạy app Mobile.
   Nếu không nới giới hạn này, `setup()` vẫn chạy được nhưng sẽ chờ theo `Retry-After`, chỉ đăng nhập được khoảng 10 tài khoản mỗi phút.
 - `API_PUBLIC_URL` của server phải là địa chỉ mà máy chạy k6 gọi được, vì URL playlist và key trả về là URL tuyệt đối.
 
+## Chế độ một tài khoản (không cần tạo tài khoản test)
+
+Khi truyền `EMAIL`, `setup()` chỉ đăng nhập tài khoản đó và mở **một** phiên xem trên một thiết bị. Sau đó cả N VU dùng chung phiên này: mỗi VU tự tải master playlist, variant playlist, key, segment theo nhịp thời gian thực và gửi heartbeat. Cuối cùng `teardown()` đóng phiên.
+
+```bash
+k6 run -e BASE_URL=https://<api> -e EPISODE_ID=<uuid> -e EMAIL=<email> -e PASSWORD=<mật khẩu> -e VUS=50 -e HOLD_SECONDS=300 loadtest/streaming.k6.js
+```
+
+- Tài khoản này phải xem được `EPISODE_ID` và **không** được đang xem ở thiết bị khác (giới hạn luồng đồng thời của gói).
+- Chế độ này đo phần đọc khi có N người cùng xem: playlist, key, segment, heartbeat. Nó không đo N lần mở phiên đồng thời.
+- `RAMP_SECONDS` phải ≤ 240, vì master URL chỉ có hạn 5 phút.
+- Với rate limit mặc định của một IP (300 request/phút cho playlist và key, 1200 heartbeat/phút), không cần sửa `.env` khi N ≤ khoảng 80 và `RAMP_SECONDS=60`. N lớn hơn thì tăng `RAMP_SECONDS`.
+
 ## Chạy
 
 ```bash

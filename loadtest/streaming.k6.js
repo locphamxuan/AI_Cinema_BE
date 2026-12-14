@@ -30,9 +30,15 @@ const USER_DOMAIN = __ENV.USER_DOMAIN || 'aicinema.test';
 const USER_PASSWORD = __ENV.USER_PASSWORD || 'Loadtest@123';
 const REGISTER = __ENV.REGISTER === '1';
 const PLATFORM = __ENV.DEVICE_PLATFORM || 'ANDROID';
+// Shared mode: one existing account opens one session in setup() and every VU plays it,
+// so no test accounts are needed (the plan allows one concurrent stream per account).
+const SHARED_EMAIL = __ENV.EMAIL || '';
+const SHARED = SHARED_EMAIL !== '';
 
 // The access token lives 30 minutes and this script does not refresh it.
 if (HOLD_SECONDS + RAMP_SECONDS > 1500) throw new Error('HOLD_SECONDS + RAMP_SECONDS must stay under 1500');
+// The master URL from POST /sessions lives PLAYBACK_URL_TTL_SECONDS (5 minutes): the last VU must read it before then.
+if (SHARED && RAMP_SECONDS > 240) throw new Error('With EMAIL (shared session) keep RAMP_SECONDS at 240 or less');
 
 const streamsOpened = new Counter('streams_opened');
 const streamStartOk = new Rate('stream_start_ok');
@@ -65,6 +71,15 @@ export const options = {
 /** Signs every account in once, slowly enough for the per-IP auth limit (RATE_LIMIT_AUTH_MAX). */
 export function setup() {
   if (!EPISODE_ID) fail('Set EPISODE_ID to an episode every test account can watch');
+  if (SHARED) {
+    const login = signIn('login', { email: SHARED_EMAIL, password: __ENV.PASSWORD || USER_PASSWORD });
+    if (!login) fail(`Could not sign in ${SHARED_EMAIL}`);
+    const deviceId = __ENV.DEVICE_ID || uuidv4();
+    const session = openSession(login.accessToken, deviceId, 'k6 shared viewer');
+    if (!session) fail('Could not open the shared session: see the warning above');
+    console.log(`Shared session ${session.sessionId} on device ${deviceId}`);
+    return { shared: { email: SHARED_EMAIL, token: login.accessToken, deviceId, session } };
+  }
   const accounts = [];
   for (let i = 1; i <= VUS; i++) {
     const email = `${USER_PREFIX}+${i}@${USER_DOMAIN}`;
@@ -86,26 +101,19 @@ export function setup() {
 }
 
 export default function (data) {
-  const account = data.accounts[exec.vu.idInTest - 1];
+  const account = data.shared || data.accounts[exec.vu.idInTest - 1];
   // Spread session openings over the ramp so the start looks like real viewers arriving.
   sleep((RAMP_SECONDS * (exec.vu.idInTest - 1)) / Math.max(VUS, 1));
 
-  const deviceId = uuidv4();
+  const deviceId = data.shared ? data.shared.deviceId : uuidv4();
   const auth = { Authorization: `Bearer ${account.token}`, 'Content-Type': 'application/json' };
   const started = Date.now();
 
-  const open = http.post(
-    `${API}/playback/sessions`,
-    JSON.stringify({ episodeId: EPISODE_ID, deviceName: `k6 viewer ${exec.vu.idInTest}`, devicePlatform: PLATFORM }),
-    { headers: { ...auth, 'X-Device-Id': deviceId, 'Idempotency-Key': uuidv4() }, tags: { name: 'session_open' } },
-  );
-  const opened = check(open, { 'session opened (2xx)': (r) => r.status >= 200 && r.status < 300 });
-  if (!opened) {
+  const session = data.shared ? data.shared.session : openSession(account.token, deviceId, `k6 viewer ${exec.vu.idInTest}`);
+  if (!session) {
     streamStartOk.add(false);
-    console.warn(`${account.email}: open session ${open.status} ${open.body}`);
     return;
   }
-  const session = open.json();
   const device = { 'X-Device-Id': deviceId };
 
   const master = http.get(session.stream.masterUrl, { headers: device, tags: { name: 'master_playlist' } });
@@ -169,6 +177,33 @@ function play(sessionId, segments, auth, device, started) {
     }
   }
 
+  // The shared session stays open for the other VUs; teardown() stops it.
+  if (!SHARED) stopSession(sessionId, auth, device, position);
+}
+
+/** Shared mode: free the account's only stream slot once every VU is done. */
+export function teardown(data) {
+  if (!data || !data.shared) return;
+  const { token, deviceId, session } = data.shared;
+  const auth = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
+  stopSession(session.sessionId, auth, { 'X-Device-Id': deviceId }, 0);
+}
+
+function openSession(token, deviceId, deviceName) {
+  const res = http.post(
+    `${API}/playback/sessions`,
+    JSON.stringify({ episodeId: EPISODE_ID, deviceName, devicePlatform: PLATFORM }),
+    {
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', 'X-Device-Id': deviceId, 'Idempotency-Key': uuidv4() },
+      tags: { name: 'session_open' },
+    },
+  );
+  if (check(res, { 'session opened (2xx)': (r) => r.status >= 200 && r.status < 300 })) return res.json();
+  console.warn(`${deviceName}: open session ${res.status} ${res.body}`);
+  return null;
+}
+
+function stopSession(sessionId, auth, device, position) {
   const stop = http.post(
     `${API}/playback/sessions/${sessionId}/stop`,
     JSON.stringify({ positionSeconds: Math.floor(position) }),
