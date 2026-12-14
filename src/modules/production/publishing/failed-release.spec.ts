@@ -51,13 +51,13 @@ describe('withdrawFailedRelease', () => {
   });
 
   it('withdraws the schedule, hands the episode back and tells the Content Manager', async () => {
-    await withdrawFailedRelease(tx as unknown as PrismaTx, publication, 'BR-19 gate', deps);
+    await withdrawFailedRelease(tx as unknown as PrismaTx, publication, 'BR-16 gate', deps);
 
     expect(tx.publication.updateMany).toHaveBeenCalledWith({
       where: { id: 'pub-1', publishedAt: null, unpublishedAt: null },
       data: expect.objectContaining({
         unpublishReason: 'MANUAL',
-        unpublishNote: 'Scheduled release failed: BR-19 gate',
+        unpublishNote: 'Scheduled release failed: BR-16 gate',
       }),
     });
     expect(tx.episode.updateMany).toHaveBeenCalledWith({

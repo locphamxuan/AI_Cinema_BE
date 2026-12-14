@@ -13,7 +13,6 @@ const EPISODE = {
   episodeNumber: 3,
   movieId: 'p1',
   coinPrice: 10,
-  isFreeForMember: false,
   movie: { title: 'Phim' },
   project: { status: ProjectStatus.IN_PRODUCTION, managerId: 'rev' },
 };
@@ -39,7 +38,7 @@ describe('PricingService', () => {
     settings.get.mockResolvedValue({ episodeCoinPriceMin: 5, episodeCoinPriceMax: 50 });
   });
 
-  it('saves a price inside the range and takes the free tick off', async () => {
+  it('saves a price inside the range', async () => {
     await expect(service.setPrice('e1', 20, ADMIN)).resolves.toEqual({
       episodeId: 'e1',
       coinPrice: 20,
@@ -51,7 +50,7 @@ describe('PricingService', () => {
     expect(access.episode).toHaveBeenCalledWith('e1', ADMIN, 'manager');
     expect(db.episode.update).toHaveBeenCalledWith({
       where: { id: 'e1' },
-      data: { coinPrice: 20, isFreeForMember: false },
+      data: { coinPrice: 20 },
     });
     expect(auditLog.record).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -62,7 +61,7 @@ describe('PricingService', () => {
     );
   });
 
-  it('refuses a price outside the Admin range and saves nothing (BR-47)', async () => {
+  it('refuses a price outside the Admin range and saves nothing (BR-42)', async () => {
     for (const price of [4, 80]) {
       await expect(service.setPrice('e1', price, ADMIN)).rejects.toMatchObject({
         response: { details: { reason: 'PRICE_OUT_OF_RANGE', rangeMin: 5, rangeMax: 50 } },
@@ -82,56 +81,18 @@ describe('PricingService', () => {
     expect(db.episode.update).not.toHaveBeenCalled();
   });
 
-  it('makes an episode free for members and clears its price (owner, 2026-12-01)', async () => {
-    await expect(service.setAccessFlags('e1', { isFreeForMember: true }, ADMIN)).resolves.toEqual({
-      episodeId: 'e1',
-      isFreeForMember: true,
-      coinPrice: 0,
+  it('never prices an episode at zero, even when the Admin range starts at zero (14/12/2026)', async () => {
+    settings.get.mockResolvedValueOnce({ episodeCoinPriceMin: 0, episodeCoinPriceMax: 50 });
+    await expect(service.setPrice('e1', 0, ADMIN)).rejects.toMatchObject({
+      response: { details: { reason: 'PRICE_OUT_OF_RANGE' } },
     });
-    expect(db.episode.update).toHaveBeenCalledWith({
-      where: { id: 'e1' },
-      data: { isFreeForMember: true, coinPrice: 0 },
-    });
-    expect(auditLog.record).toHaveBeenCalledWith(
-      expect.objectContaining({ action: CONTENT_EVENT.EPISODE_FLAGS_SET, actorId: 'admin' }),
-      db,
-    );
-  });
-
-  it('makes an episode paid again, waiting for a price before it can be released', async () => {
-    access.episode.mockResolvedValue({ ...EPISODE, coinPrice: 0, isFreeForMember: true });
-    await expect(service.setAccessFlags('e1', { isFreeForMember: false }, ADMIN)).resolves.toEqual({
-      episodeId: 'e1',
-      isFreeForMember: false,
-      coinPrice: null,
-    });
-  });
-
-  it('takes the free tick off an episode that gets a price', async () => {
-    access.episode.mockResolvedValue({ ...EPISODE, coinPrice: 0, isFreeForMember: true });
-    await service.setPrice('e1', 20, ADMIN);
-    expect(db.episode.update).toHaveBeenCalledWith({
-      where: { id: 'e1' },
-      data: { coinPrice: 20, isFreeForMember: false },
-    });
-  });
-
-  it('refuses to flag an episode of a stopped project', async () => {
-    access.episode.mockResolvedValue({ ...EPISODE, project: { ...EPISODE.project, status: ProjectStatus.STOPPED } });
-    await expect(service.setAccessFlags('e1', { isFreeForMember: true }, ADMIN)).rejects.toBeInstanceOf(
-      ConflictException,
-    );
     expect(db.episode.update).not.toHaveBeenCalled();
   });
 
-  it('lets the Admin reprice a released episode from the film list, and never leaves a released one without a price', async () => {
+  it('lets the Admin reprice a released episode from the film list', async () => {
     access.episode.mockResolvedValue({ ...EPISODE, status: 'PUBLISHED', coinPrice: 5 });
     await service.setPrice('e1', 8, ADMIN, 'read');
     expect(access.episode).toHaveBeenLastCalledWith('e1', ADMIN, 'read');
-
-    access.episode.mockResolvedValue({ ...EPISODE, status: 'PUBLISHED', coinPrice: 0, isFreeForMember: true });
-    await expect(service.setAccessFlags('e1', { isFreeForMember: false }, ADMIN)).rejects.toMatchObject({
-      response: expect.objectContaining({ details: { reason: 'PRICE_REQUIRED' } }),
-    });
+    expect(db.episode.update).toHaveBeenCalledWith({ where: { id: 'e1' }, data: { coinPrice: 8 } });
   });
 });

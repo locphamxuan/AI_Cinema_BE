@@ -6,7 +6,7 @@ import { AuditLogService } from 'src/modules/platform/audit-log/audit-log.servic
 import { CONTENT_EVENT } from 'src/modules/platform/audit-log/content-events';
 import type { CreateStudioRequestDto, UpdateStudioRequestDto } from './dto/studio.request.dto';
 
-/** The catalog of partner studios (BR-59); each logs in with STUDIO accounts (StudioAccountService). */
+/** The catalog of partner studios (BR-52); each logs in with STUDIO accounts (StudioAccountService). */
 
 @Injectable()
 export class StudioService {
@@ -50,13 +50,16 @@ export class StudioService {
   }
 
   /**
-   * Only a studio never used can go: one that took a project stays in the catalog for its contracts (BR-59).
+   * Only a studio never used can go: one that took a project stays in the catalog for its contracts (BR-52).
    * 04/12/2026: the Admin no longer deactivates studios, so every studio in the catalog stays active.
    */
   async remove(studioId: string, user: AuthenticatedUser): Promise<void> {
     const studio = await this.detail(studioId);
     if (studio._count.projects || studio._count.handoffs) {
-      throw new ConflictException('The studio took a project; it stays in the catalog');
+      throw new ConflictException({
+        message: 'The studio took a project; it stays in the catalog',
+        details: { reason: 'STUDIO_HAS_ACTIVE_PROJECTS' },
+      });
     }
     await this.prisma.$transaction(async (tx) => {
       await tx.studio.delete({ where: { id: studioId } });

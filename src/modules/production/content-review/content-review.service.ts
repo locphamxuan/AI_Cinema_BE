@@ -40,13 +40,13 @@ function notCurrentVersion(): ConflictException {
   });
 }
 
-/** BR-31: an actual length this far from the target is flagged on the review sheet. */
+/** BR-28: an actual length this far from the target is flagged on the review sheet. */
 const DURATION_WARNING_RATIO = 0.2;
 
 /** A delivered version with its episode, the episode's catalog movie and its project. */
 export type ReviewedAsset = MediaAsset & { episode: Episode & { movie: Movie; project: MovieProject } };
 
-/** MF-1 §5: the Content Manager approves a delivered version or asks the studio for changes directly (BR-16, BR-18). */
+/** MF-1 §5: the Content Manager approves a delivered version or asks the studio for changes directly (BR-14, BR-15). */
 @Injectable()
 export class ContentReviewService {
   constructor(
@@ -74,8 +74,8 @@ export class ContentReviewService {
 
   /**
    * Sends the version back: the episode waits for a new delivery and loses its approved version,
-   * so a later delivery is reviewed, labeled and checked again (BR-18). Also used by a failed
-   * compliance check (BR-42) and by a published episode taken down to be fixed (BR-56). The studio is told
+   * so a later delivery is reviewed, labeled and checked again (BR-15). Also used by a failed
+   * compliance check (BR-37) and by a published episode taken down to be fixed (BR-49). The studio is told
    * in the app only.
    */
   async requestChanges(tx: PrismaTx, asset: ReviewedAsset, reviewerId: string, comments: string): Promise<void> {
@@ -228,7 +228,7 @@ export class ContentReviewService {
   }
 }
 
-/** BR-31: no limit on length, only a warning when the delivery strays far from the target. */
+/** BR-28: no limit on length, only a warning when the delivery strays far from the target. */
 export function durationCheck(targetSeconds: number, actualSeconds: number | null) {
   if (actualSeconds === null) return { targetSeconds, actualSeconds, deviationSeconds: null, warning: false };
   const deviationSeconds = actualSeconds - targetSeconds;

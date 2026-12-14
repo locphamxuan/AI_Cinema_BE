@@ -8,12 +8,6 @@ export class AccessRequired {
   coinPrice: number;
 
   @ApiPropertyOptional({
-    example: true,
-    description: 'The episode is free for Members without a Monthly plan and without Coins (BR-03)',
-  })
-  isFreeForMember?: boolean;
-
-  @ApiPropertyOptional({
     example: 900,
     description: 'Coin price of one cycle of the cheapest running plan',
   })

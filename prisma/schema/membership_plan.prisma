@@ -1,12 +1,10 @@
 enum PlanPeriod {
-  WEEKLY
   MONTHLY
-  YEARLY
 }
 
 /// The plan the Membership & Billing Admin configures. isFree marks the Free Plan every account
-/// starts on: that plan has no price row and no subscription, the free rules of the access check
-/// (Free Starter episode, or an episode priced at 0) grant access instead.
+/// starts on: that plan has no price row and no subscription, and it unlocks nothing: every episode
+/// is unlocked with Coins or covered by the Monthly Plan.
 model MembershipPlan {
   id           String     @id @default(uuid()) @db.Uuid
   code         String     @unique @db.VarChar(50)
@@ -20,7 +18,7 @@ model MembershipPlan {
   /// Order on the plan screen; the recommended plan is flagged separately.
   sortOrder    Int        @default(0) @map("sort_order")
   isFeatured   Boolean    @default(false) @map("is_featured")
-  /// What the plan allows (BR-34), e.g.
+  /// What the plan allows (BR-29), e.g.
   /// {"maxRegisteredDevices":4,"maxConcurrentStreams":2,"maxQuality":"1080p"}.
   features     Json?      @db.JsonB
   createdById  String     @map("created_by_id") @db.Uuid

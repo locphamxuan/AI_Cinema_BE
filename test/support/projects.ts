@@ -20,14 +20,14 @@ export const HANDOFF = { offeredFeeVnd: HANDOFF_FEE_VND };
 
 const ADMIN_EMAIL = 'admin@aicinema.com';
 
-/** The Content Manager of a project sets its production budget (BR-46). */
+/** The Content Manager of a project sets its production budget (BR-41). */
 export async function fundProject(manager: Actor, projectId: string, amountVnd = PROJECT_BUDGET_VND): Promise<void> {
   await manager.post(`/projects/${projectId}/costs/entries`, { entryType: 'BUDGET', amountVnd });
 }
 
 const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
 
-/** A studio of the catalog (BR-59) with a unique email and one login account; only the Admin manages studios (12/11/2026). */
+/** A studio of the catalog (BR-52) with a unique email and one login account; only the Admin manages studios (12/11/2026). */
 export async function newStudio(anyActor: Actor, name = 'Studio Ánh Trăng'): Promise<Row> {
   admins.set(anyActor, admins.get(anyActor) ?? anyActor.signInAs(ADMIN_EMAIL));
   const admin = await admins.get(anyActor)!;

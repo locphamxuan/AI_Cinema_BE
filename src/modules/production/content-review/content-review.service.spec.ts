@@ -1,7 +1,7 @@
 import { ContentReviewDecision } from '@prisma/client';
 import { ContentReviewService, durationCheck } from './content-review.service';
 
-describe('Episode length check (BR-31)', () => {
+describe('Episode length check (BR-28)', () => {
   it('warns only beyond 20% of the target, in either direction', () => {
     expect(durationCheck(600, 700)).toMatchObject({ deviationSeconds: 100, warning: false });
     expect(durationCheck(600, 721)).toMatchObject({ deviationSeconds: 121, warning: true });

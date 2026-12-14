@@ -1,6 +1,6 @@
 import { PAUSED_RELEASE_SECONDS, releasedByPause } from './playing-streams';
 
-describe('playing streams (BR-34: only a playing stream holds a slot)', () => {
+describe('playing streams (BR-29: only a playing stream holds a slot)', () => {
   const now = new Date('2026-12-02T10:00:00Z');
   const ago = (seconds: number) => new Date(now.getTime() - seconds * 1000);
 

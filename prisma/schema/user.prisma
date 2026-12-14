@@ -14,7 +14,7 @@ model User {
   passwordHash    String?   @map("password_hash") @db.VarChar(255)
   googleId        String?   @unique @map("google_id") @db.VarChar(255)
   fullName        String    @map("full_name") @db.VarChar(255)
-  /// BR-54: required for members, who must be 18 or older; staff accounts may leave it empty.
+  /// BR-48: required for members, who must be 18 or older; staff accounts may leave it empty.
   dateOfBirth     DateTime? @map("date_of_birth") @db.Date
   phoneNumber     String?   @map("phone_number") @db.VarChar(20)
   role            UserRole  @default(MEMBER)

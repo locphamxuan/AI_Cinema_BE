@@ -35,7 +35,7 @@ export class PolicyDto {
 
   @ApiProperty({
     example: 'Mọi tập có phần do AI tạo phải gắn nhãn.\n- Nhãn hiện trên màn hình ở mọi tập.',
-    description: 'Plain text the Reviewer reads; line breaks and "- " bullets are kept.',
+    description: 'Plain text the Content Manager reads; line breaks and "- " bullets are kept.',
   })
   content: string;
 

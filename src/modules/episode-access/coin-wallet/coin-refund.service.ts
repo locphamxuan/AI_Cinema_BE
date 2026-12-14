@@ -30,7 +30,7 @@ const notRefundable = (entryType: CoinEntryType) =>
   });
 
 /**
- * The one way a Coin payment is paid back, for the Admin and for the system (BR-52) alike. A payment is
+ * The one way a Coin payment is paid back, for the Admin and for the system (BR-46) alike. A payment is
  * every ledger row sharing one payment id - the main part and one row per bonus lot - and it is refunded
  * as a whole, once: the check runs under the wallet lock, a partial unique index backs it, and a second
  * attempt finds the first refund. Main Coins go back as main Coins and bonus Coins as a REFUND lot

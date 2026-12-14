@@ -22,7 +22,7 @@ describe('Auth (e2e)', () => {
     await app.close();
   });
 
-  it('signs up an adult member and refuses a minor (BR-54)', async () => {
+  it('signs up an adult member and refuses a minor (BR-48)', async () => {
     const res = await api()
       .post('/api/auth/register')
       .send({ email, password, fullName: 'Nguyễn Minh Anh', dateOfBirth: '2001-02-03', acceptedTerms: true })

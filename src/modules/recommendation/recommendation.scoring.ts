@@ -23,6 +23,18 @@ export function behaviorSimilarity(
   return Math.max(0, Math.min(1, (best + worst) / taste.positiveGenre));
 }
 
+/**
+ * Relevance gate of "Dành cho bạn": the movie shares a genre the member declared or one they watch. The total
+ * score cannot tell, since popularity and recency alone already give an unrelated movie up to 0.30.
+ */
+export function hasPersonalizedSignal(
+  movieGenres: string[],
+  preferences: GenrePreferenceMap,
+  taste: { genre: Map<string, number>; positiveGenre: number },
+): boolean {
+  return genreSimilarity(movieGenres, preferences) > 0 || behaviorSimilarity(movieGenres, taste) > 0;
+}
+
 export function recencyScore(releaseYear: number | null): number {
   if (!releaseYear) return 0;
   const age = new Date().getFullYear() - releaseYear;

@@ -1,4 +1,3 @@
-import { type FreeTierEpisode, freeTierOf } from 'src/modules/catalog/episode-free-tier';
 import { ConflictException, Injectable } from '@nestjs/common';
 import { AccessSource, CoinEntryType, CoinReferenceType, EpisodeStatus } from '@prisma/client';
 import type { AuthenticatedUser } from 'src/common/auth/authenticated-user';
@@ -39,7 +38,6 @@ export class EpisodePurchaseService {
         movieId: true,
         episodeNumber: true,
         coinPrice: true,
-        isFreeForMember: true,
       },
     });
     if (!episode) {
@@ -48,13 +46,12 @@ export class EpisodePurchaseService {
         details: { reason: 'EPISODE_NOT_PUBLISHED' },
       });
     }
-    if (episode.coinPrice === null) {
+    if (!episode.coinPrice) {
       throw new ConflictException({
         message: 'The episode has no Coin price',
         details: { reason: 'EPISODE_NOT_PRICED' },
       });
     }
-    this.assertNotFree(episode);
 
     const wallet = await this.wallets.walletOf(user.id);
     const { coinRateVnd } = await this.settings.get();
@@ -107,16 +104,6 @@ export class EpisodePurchaseService {
         accessGranted: true,
       };
     });
-  }
-
-  /** An episode free for members (BR-03 flags) or priced at zero needs no purchase at all. */
-  private assertNotFree(episode: FreeTierEpisode) {
-    if (freeTierOf(episode).forMember) {
-      throw new ConflictException({
-        message: 'The episode is free, it needs no purchase',
-        details: { reason: 'ACCESS_ALREADY_OWNED' },
-      });
-    }
   }
 
   /** The same request sent twice returns the first result instead of charging again. */

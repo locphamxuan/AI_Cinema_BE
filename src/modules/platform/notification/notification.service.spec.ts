@@ -113,7 +113,7 @@ describe('NotificationService', () => {
     expect(calls[1][0].data.map((row) => row.userId)).toEqual(['m1']);
   });
 
-  it('tells the Admins when a project is stopped, as when one is cancelled (BR-102)', async () => {
+  it('tells the Admins when a project is stopped, as when one is cancelled (BR-34)', async () => {
     prisma.user.findMany.mockResolvedValue([{ id: 'admin-1' }]);
     await service.notify(['manager', 'studio-1'], {
       type: NOTIFICATION_TYPE.PROJECT_STOPPED,

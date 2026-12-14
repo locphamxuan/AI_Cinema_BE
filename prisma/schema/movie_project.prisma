@@ -2,7 +2,7 @@ enum ProjectStatus {
   DRAFT
   IN_PRODUCTION
   COMPLETED
-  /// BR-56: a completed project with episodes taken down to be fixed
+  /// BR-49: a completed project with episodes taken down to be fixed
   UNDER_REVISION
   /// Project stopped early by its Content Manager or the Admin, with a reason, before or after the contract was signed
   /// (05/12/2026: CANCELLED was merged into it)
@@ -21,7 +21,7 @@ enum MovieProjectType {
 
 /// The production side of one movie (§4.1.1, §4.1.2): who orders it, from which studio, how far it
 /// got. Its catalog face is the `movies` row sharing its id. The production budget is not stored
-/// here: it is the sum of production_cost_entries (BR-46).
+/// here: it is the sum of production_cost_entries (BR-41).
 model MovieProject {
   /// The id of its catalog movie (1:1).
   id              String        @id @db.Uuid
@@ -31,7 +31,7 @@ model MovieProject {
   status          ProjectStatus @default(DRAFT)
   /// The Content Manager who owns the project end to end (2026-11-28).
   managerId       String        @map("manager_id") @db.Uuid
-  /// The one studio of the project (BR-59), chosen by the Admin; it logs in with STUDIO accounts.
+  /// The one studio of the project (BR-52), chosen by the Admin; it logs in with STUDIO accounts.
   studioId        String?       @map("studio_id") @db.Uuid
   handedOffAt     DateTime?     @map("handed_off_at") @db.Timestamptz(6)
   completedAt     DateTime?     @map("completed_at") @db.Timestamptz(6)

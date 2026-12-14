@@ -32,7 +32,6 @@ describe('AccessDecisionService.decide', () => {
       ingestStatus: MediaIngestStatus.READY,
       streamUrl: 'https://cdn.example/hls/ep-1/master.m3u8',
     },
-    isFreeForMember: false,
     ...overrides,
   });
 
@@ -64,7 +63,7 @@ describe('AccessDecisionService.decide', () => {
     );
   });
 
-  it('answers UNDER_REVISION for an episode under maintenance, without handoff or prices (BR-56)', async () => {
+  it('answers UNDER_REVISION for an episode under maintenance, without handoff or prices (BR-49)', async () => {
     prisma.episode.findFirst.mockResolvedValue(episode({ revisionStartedAt: new Date(), approvedMediaAsset: null }));
 
     await expect(service.decide('ep-1', 'u1')).resolves.toMatchObject({
@@ -99,61 +98,24 @@ describe('AccessDecisionService.decide', () => {
     });
   });
 
-  it('opens a Member-free episode before checking plans or purchases', async () => {
-    prisma.episode.findFirst.mockResolvedValue(episode({ isFreeForMember: true }));
-
-    await expect(service.decide('ep-1', 'u1')).resolves.toMatchObject({
-      accessGranted: true,
-      availability: EPISODE_AVAILABILITY.AVAILABLE,
-      notice: null,
-      source: ACCESS_SOURCE.FREE_MEMBER,
-      actorType: ACTOR_TYPE.MEMBER,
-      nextAction: NEXT_ACTION.HANDOFF_TO_PLAYBACK,
-    });
-    expect(prisma.subscription.findFirst).not.toHaveBeenCalled();
-  });
-
   it('never hands out the origin stream URL, granted or not', async () => {
-    prisma.episode.findFirst.mockResolvedValue(episode({ isFreeForMember: true }));
+    prisma.episodeAccess.findFirst.mockResolvedValue({ source: 'EPISODE_PURCHASE' });
     const granted = await service.decide('ep-1', 'u1');
     expect(granted.accessGranted).toBe(true);
     expect(granted).not.toHaveProperty('streamUrl');
 
-    prisma.episode.findFirst.mockResolvedValue(episode());
+    prisma.episodeAccess.findFirst.mockResolvedValue(null);
     const refused = await service.decide('ep-1', 'u1');
     expect(refused.accessGranted).toBe(false);
     expect(refused).not.toHaveProperty('streamUrl');
   });
 
-  it('opens an episode priced at zero', async () => {
-    prisma.episode.findFirst.mockResolvedValue(episode({ coinPrice: 0 }));
+  it('opens no episode for free: a zero price falls back to the lowest price (14/12/2026)', async () => {
+    prisma.episode.findFirst.mockResolvedValue(episode({ coinPrice: 0, episodeNumber: 1 }));
 
-    await expect(service.decide('ep-1', 'u1')).resolves.toMatchObject({
-      accessGranted: true,
-      source: ACCESS_SOURCE.FREE,
-    });
-  });
-
-  it("follows the Admin's per-episode flags, not the episode number (BR-03)", async () => {
-    // Episode 1 is no longer free just by being first.
-    prisma.episode.findFirst.mockResolvedValue(episode({ episodeNumber: 1 }));
-    await expect(service.decide('ep-1', 'u1')).resolves.toMatchObject({ accessGranted: false });
-
-    prisma.episode.findFirst.mockResolvedValue(episode({ episodeNumber: 5, isFreeForMember: true }));
-    await expect(service.decide('ep-1', 'u1')).resolves.toMatchObject({
-      accessGranted: true,
-      source: ACCESS_SOURCE.FREE_MEMBER,
-      required: { isFreeForMember: true },
-    });
-  });
-
-  it('opens a Member-free episode without requiring a plan or purchase', async () => {
-    prisma.episode.findFirst.mockResolvedValue(episode({ isFreeForMember: true }));
-    await expect(service.decide('ep-1', 'u1')).resolves.toMatchObject({
-      accessGranted: true,
-      source: ACCESS_SOURCE.FREE_MEMBER,
-    });
-    expect(prisma.episodeAccess.findFirst).not.toHaveBeenCalled();
+    const decision = await service.decide('ep-1', 'u1');
+    expect(decision.accessGranted).toBe(false);
+    expect(decision.required.coinPrice).toBeGreaterThan(0);
   });
 
   it('offers only Member unlock options for a paid episode without access', async () => {
@@ -179,7 +141,7 @@ describe('AccessDecisionService.decide', () => {
     });
   });
 
-  it('only counts a plan whose paid period has not ended (BR-11)', async () => {
+  it('only counts a plan whose paid period has not ended (BR-09)', async () => {
     await service.decide('ep-1', 'u1');
 
     expect(prisma.subscription.findFirst).toHaveBeenCalledWith(
@@ -199,11 +161,11 @@ describe('AccessDecisionService.decide', () => {
     });
   });
 
-  it('maps a legacy free-starter entitlement to the Member-free response source', async () => {
+  it('reads a legacy free-starter entitlement row as an unlock', async () => {
     prisma.episodeAccess.findFirst.mockResolvedValue({ source: 'FREE_STARTER' });
     await expect(service.decide('ep-1', 'u1')).resolves.toMatchObject({
       accessGranted: true,
-      source: ACCESS_SOURCE.FREE_MEMBER,
+      source: ACCESS_SOURCE.EPISODE_PURCHASE,
     });
   });
 

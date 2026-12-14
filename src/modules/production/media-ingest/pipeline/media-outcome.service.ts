@@ -34,7 +34,7 @@ export interface ReadyResult {
 
 /**
  * MF-1 step 7 (Media Ready?): READY sends the episode to review, FAILED gives it back to the
- * studio (BR-16). Both are written with their content event and notification in one transaction.
+ * studio (BR-14). Both are written with their content event and notification in one transaction.
  */
 @Injectable()
 export class MediaOutcomeService {
@@ -115,7 +115,7 @@ export class MediaOutcomeService {
     });
   }
 
-  /** Marks the delivery FAILED and gives the episode back to the studio (BR-16). */
+  /** Marks the delivery FAILED and gives the episode back to the studio (BR-14). */
   async fail(mediaAssetId: string, reason: string): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
       const asset = await tx.mediaAsset.findUnique({
@@ -190,7 +190,7 @@ function formatDuration(seconds: number): string {
 
 /**
  * A failure reason as the notification may quote it: the pipeline explains in English for the logs and the version
- * history (where the apps word it in Vietnamese, BR-87), so only a reason already in Vietnamese is quoted.
+ * history (where the apps word it in Vietnamese, BR-77), so only a reason already in Vietnamese is quoted.
  */
 export function readableReason(reason: string): string {
   return /[àáảãạăắằẳẵặâấầẩẫậđèéẻẽẹêếềểễệìíỉĩịòóỏõọôốồổỗộơớờởỡợùúủũụưứừửữựỳýỷỹỵ]/i.test(reason)

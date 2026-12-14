@@ -3,7 +3,7 @@ import { UserRole } from '@prisma/client';
 import type { AuthenticatedUser } from 'src/common/auth/authenticated-user';
 
 /**
- * Hearts and the saved list are a viewer's own taste (BR-07, BR-63): they feed the ranking and the
+ * Hearts and the saved list are a viewer's own taste (BR-55): they feed the ranking and the
  * recommendations, so a staff or Studio account testing the catalog must not move them.
  */
 export function assertMember(user: Pick<AuthenticatedUser, 'role'>): void {

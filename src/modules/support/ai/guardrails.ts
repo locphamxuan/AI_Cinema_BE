@@ -10,7 +10,7 @@ export interface GuardrailVerdict {
  * Output checks of plan §8.2: nothing sensitive or over-promising leaves the AI.
  *
  * Audit 2026-11-12: the refund rule used to block any reply containing "hoàn Coin", so the AI
- * could not even explain BR-52 ("tập bị gỡ vĩnh viễn thì Coin được hoàn tự động") that the
+ * could not even explain BR-46 ("tập bị gỡ vĩnh viễn thì Coin được hoàn tự động") that the
  * knowledge base itself documents. Only a promise in the AI's own voice is blocked now.
  */
 @Injectable()

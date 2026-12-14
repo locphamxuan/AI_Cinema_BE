@@ -17,7 +17,7 @@ export function assertFeeFits(cost: Pick<CostSummary, 'remainingVnd'>, feeVnd: n
 
 /**
  * Spreads what the replaced studio kept over the hand-offs being replaced, each up to its own offered fee
- * (BR-59). A scope usually has one live hand-off.
+ * (BR-52). A scope usually has one live hand-off.
  */
 export function splitForfeit(
   replaced: { id: string; offeredFeeVnd: bigint }[],

@@ -42,7 +42,7 @@ describe('StreamingSessionService.create', () => {
     );
   });
 
-  it('registers the member device before the session transaction and pins it on the row (MF-4, BR-36)', async () => {
+  it('registers the member device before the session transaction and pins it on the row (MF-4, BR-31)', async () => {
     const device = { key: '0f9c8e2a-2f1b-4a53-9d4f-6f0b6a1d2c33', name: 'iPhone 15', platform: 'IOS' };
     await service.create({ episodeId: 'ep-1', userId: 'u-1', device });
 
@@ -70,7 +70,7 @@ describe('StreamingSessionService.create', () => {
     expect(devices.check).toHaveBeenCalledWith('u-1', runningPlan, tx, 'dev-1');
   });
 
-  it("applies the Free plan's limits to a member with no running plan (BR-34)", async () => {
+  it("applies the Free plan's limits to a member with no running plan (BR-29)", async () => {
     const freePlan = { code: 'free', features: { maxConcurrentStreams: 1 } };
     access.runningPlanOf.mockResolvedValue(null);
     access.freePlanOf.mockResolvedValue(freePlan);

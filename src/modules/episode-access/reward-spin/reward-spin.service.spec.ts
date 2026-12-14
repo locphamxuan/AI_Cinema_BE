@@ -6,7 +6,6 @@ import type { AuditLogService } from 'src/modules/platform/audit-log/audit-log.s
 import type { NotificationService } from 'src/modules/platform/notification/notification.service';
 import type { CoinSpendService } from '../coin-wallet/coin-spend.service';
 import type { WalletService } from '../coin-wallet/wallet.service';
-import type { PlanDaysGrantService } from '../subscription/plan-days-grant.service';
 import { chancePercent, drawPrize, RewardSpinService, SPIN_REASON } from './reward-spin.service';
 
 describe('drawPrize', () => {
@@ -35,17 +34,7 @@ describe('RewardSpinService', () => {
     name: '50 Xu thưởng',
     type: RewardPrizeType.BONUS_COIN,
     bonusCoins: 50,
-    planDays: null,
     weight: 1,
-  };
-  const daysPrize = {
-    ...bonusPrize,
-    id: 'p-days',
-    code: 'plan_3',
-    name: '3 ngày',
-    type: RewardPrizeType.PLAN_DAYS,
-    bonusCoins: null,
-    planDays: 3,
   };
   const available = { id: 'spin-1', userId: 'u1', status: RewardSpinStatus.AVAILABLE, grantedAt: new Date() };
 
@@ -62,14 +51,12 @@ describe('RewardSpinService', () => {
   };
   const coins = { credit: jest.fn() };
   const wallets = { walletOf: jest.fn() };
-  const planDays = { openPlan: jest.fn(), giftPlan: jest.fn(), grant: jest.fn() };
   const notifications = { notify: jest.fn() };
   const auditLog = { record: jest.fn() };
   const service = new RewardSpinService(
     prisma as unknown as PrismaService,
     coins as unknown as CoinSpendService,
     wallets as unknown as WalletService,
-    planDays as unknown as PlanDaysGrantService,
     notifications as unknown as NotificationService,
     auditLog as unknown as AuditLogService,
   );
@@ -86,18 +73,15 @@ describe('RewardSpinService', () => {
       status: RewardSpinStatus.USED,
       spunAt: new Date(),
       bonusCoins: null,
-      planDays: null,
       subscriptionId: null,
       promoValueCoins: null,
-      prizeId: data.planDays ? 'p-days' : 'p-bonus',
-      prizeName: data.planDays ? '3 ngày' : '50 Xu thưởng',
-      prizeType: data.planDays ? RewardPrizeType.PLAN_DAYS : RewardPrizeType.BONUS_COIN,
+      prizeId: 'p-bonus',
+      prizeName: '50 Xu thưởng',
+      prizeType: RewardPrizeType.BONUS_COIN,
       ...data,
     }));
     wallets.walletOf.mockResolvedValue({ id: 'w1', mainBalance: 0, bonusBalance: 50 });
     coins.credit.mockResolvedValue({ transactionId: 'tx-1', mainCoins: 0, bonusCoins: 50 });
-    planDays.openPlan.mockResolvedValue(null);
-    planDays.giftPlan.mockResolvedValue({ planId: 'monthly', priceCoins: 900 });
   });
 
   it('pays a bonus-Coin prize into a new bonus lot', async () => {
@@ -150,30 +134,16 @@ describe('RewardSpinService', () => {
     expect(tx.rewardSpin.updateMany).not.toHaveBeenCalled();
   });
 
-  it('gives plan days through the plan service and keeps their promotion value', async () => {
-    tx.rewardPrize.findMany.mockResolvedValue([daysPrize]);
-    planDays.grant.mockResolvedValue({
-      subscriptionId: 'sub-1',
-      extended: false,
-      currentPeriodEnd: new Date(),
-      promoValueCoins: 90,
-    });
+  it('offers and draws bonus-Coin prizes only (BR-92)', async () => {
+    const onWheel = { isActive: true, type: RewardPrizeType.BONUS_COIN };
+    prisma.rewardPrize.findMany.mockResolvedValue([bonusPrize]);
+    prisma.rewardSpin.findMany.mockResolvedValue([]);
+
+    await service.mine('u1');
+    expect(prisma.rewardPrize.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: onWheel }));
 
     await service.spin('u1');
-
-    expect(planDays.grant).toHaveBeenCalledWith(tx, 'u1', 3, expect.any(Date));
-    expect(tx.rewardSpin.update).toHaveBeenCalledWith(
-      expect.objectContaining({ data: { planDays: 3, subscriptionId: 'sub-1', promoValueCoins: 90 } }),
-    );
-    expect(coins.credit).not.toHaveBeenCalled();
-  });
-
-  it('leaves plan days off the wheel when no plan could be given', async () => {
-    tx.rewardPrize.findMany.mockResolvedValue([daysPrize]);
-    planDays.giftPlan.mockResolvedValue(null);
-
-    await expect(service.spin('u1')).rejects.toMatchObject({ response: { details: { reason: SPIN_REASON.NO_PRIZE } } });
-    expect(tx.rewardSpin.updateMany).not.toHaveBeenCalled();
+    expect(tx.rewardPrize.findMany).toHaveBeenCalledWith({ where: { id: { in: ['p-bonus'] }, ...onWheel } });
   });
 
   it('refuses when the member has no spin left', async () => {
@@ -236,7 +206,6 @@ describe('RewardSpinService', () => {
         prizeName: '50 Xu thưởng',
         prizeType: RewardPrizeType.BONUS_COIN,
         bonusCoins: 50,
-        planDays: null,
       },
     ]);
 
@@ -247,7 +216,6 @@ describe('RewardSpinService', () => {
       name: '50 Xu thưởng',
       type: 'BONUS_COIN',
       bonusCoins: 50,
-      planDays: null,
     });
   });
 

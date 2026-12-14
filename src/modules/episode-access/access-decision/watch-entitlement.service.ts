@@ -4,7 +4,7 @@ import { AccessDecisionService } from 'src/modules/episode-access/access-decisio
 
 /**
  * A shared entitlement check for features that hand out a stream URL to a member: the watch room
- * is one of them (BR-69). It reuses the same decision as Main Flow 2 so a room never hands out a
+ * is one of them (BR-60). It reuses the same decision as Main Flow 2 so a room never hands out a
  * stream the member could not get on their own.
  */
 @Injectable()

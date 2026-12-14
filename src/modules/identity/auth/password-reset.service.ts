@@ -62,7 +62,6 @@ export class PasswordResetService {
         text:
           `Mã OTP đặt lại mật khẩu của bạn là ${otp}. Mã có hiệu lực trong ${OTP_TTL_MINUTES} phút. ` +
           'Không chia sẻ mã này với bất kỳ ai. Nếu bạn không yêu cầu đặt lại mật khẩu, hãy bỏ qua email này.',
-        attachments: [],
       });
     });
     await this.emails.dispatch(emailId);

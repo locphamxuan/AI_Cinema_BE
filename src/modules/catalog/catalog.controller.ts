@@ -55,7 +55,7 @@ export class CatalogController {
   }
 
   @Get('episodes/:episodeId')
-  @ApiOperation({ summary: 'A released episode, or one under maintenance (BR-56)' })
+  @ApiOperation({ summary: 'A released episode, or one under maintenance (BR-49)' })
   episode(@Param('episodeId', ID) episodeId: string) {
     return this.catalog.episode(episodeId);
   }

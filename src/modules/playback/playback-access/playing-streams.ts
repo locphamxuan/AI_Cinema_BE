@@ -1,7 +1,7 @@
 import { type Prisma, StreamingSessionStatus } from '@prisma/client';
 
 /**
- * A stream counts as "watching at the same time" (BR-34) only while it really plays: alive (beating within the
+ * A stream counts as "watching at the same time" (BR-29) only while it really plays: alive (beating within the
  * heartbeat timeout) and with playback in the last two minutes. A player left paused longer frees its slot but keeps
  * its session, so pressing play again resumes it when a slot is free.
  */

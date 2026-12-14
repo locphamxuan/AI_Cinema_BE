@@ -75,16 +75,6 @@ describe('purchasablePlan', () => {
       },
     });
   });
-
-  it('does not sell a paid non-monthly plan', async () => {
-    tx.membershipPlan.findUnique.mockResolvedValue({ ...plan, period: PlanPeriod.WEEKLY });
-
-    await expect(purchasablePlan(tx as unknown as PrismaTx, 'p1')).rejects.toMatchObject({
-      status: 422,
-      response: { details: { reason: PLAN_REASON.UNSUPPORTED_PERIOD, period: PlanPeriod.WEEKLY } },
-    });
-    expect(tx.membershipPlanPrice.findFirst).not.toHaveBeenCalled();
-  });
 });
 
 describe('currentPrice', () => {
@@ -250,7 +240,7 @@ describe('MembershipPlanService lists', () => {
   });
 });
 
-describe('assertPlanFeatures (BR-34)', () => {
+describe('assertPlanFeatures (BR-29)', () => {
   it('lets a plan stream on as many devices as it registers, or fewer', () => {
     expect(() => assertPlanFeatures({ maxRegisteredDevices: 4, maxConcurrentStreams: 2 })).not.toThrow();
     expect(() => assertPlanFeatures({ maxRegisteredDevices: 2, maxConcurrentStreams: 2 })).not.toThrow();

@@ -19,7 +19,7 @@ function setup(milestoneStatus: Milestone | null, updated = 1) {
 }
 
 describe('deliverOnSubmission', () => {
-  it.each([Milestone.BRIEF_SENT, Milestone.STUDIO_ACCEPTED, Milestone.IN_PROGRESS])(
+  it.each([Milestone.BRIEF_SENT, Milestone.IN_PROGRESS])(
     'moves a hand-off at %s to DELIVERED with the Submission',
     async (from) => {
       const { tx, auditLog, run } = setup(from);
@@ -42,18 +42,15 @@ describe('deliverOnSubmission', () => {
     },
   );
 
-  it.each([Milestone.DELIVERED, Milestone.STUDIO_DECLINED, Milestone.SUPERSEDED])(
-    'leaves a hand-off at %s alone',
-    async (from) => {
-      const { tx, auditLog, run } = setup(from);
+  it.each([Milestone.DELIVERED, Milestone.SUPERSEDED])('leaves a hand-off at %s alone', async (from) => {
+    const { tx, auditLog, run } = setup(from);
 
-      await expect(run()).resolves.toBeNull();
+    await expect(run()).resolves.toBeNull();
 
-      expect(tx.studioHandoff.updateMany).not.toHaveBeenCalled();
-      expect(tx.studioMilestoneEvent.create).not.toHaveBeenCalled();
-      expect(auditLog.record).not.toHaveBeenCalled();
-    },
-  );
+    expect(tx.studioHandoff.updateMany).not.toHaveBeenCalled();
+    expect(tx.studioMilestoneEvent.create).not.toHaveBeenCalled();
+    expect(auditLog.record).not.toHaveBeenCalled();
+  });
 
   it('records nothing when the hand-off changed meanwhile', async () => {
     const { tx, run } = setup(Milestone.IN_PROGRESS, 0);

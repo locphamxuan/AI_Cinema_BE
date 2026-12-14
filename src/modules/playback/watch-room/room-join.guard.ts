@@ -9,7 +9,7 @@ import { deviceLimitsOf } from '../playback-access/device-eligibility.port';
 import { ROOM_CAPACITY } from './room-events';
 
 /**
- * The room gate (BR-69): require a running Monthly plan before checking episode entitlement, age,
+ * The room gate (BR-60): require a running Monthly plan before checking episode entitlement, age,
  * capacity, concurrent devices and blocks. Each refusal carries a `reason` the clients can explain.
  */
 @Injectable()

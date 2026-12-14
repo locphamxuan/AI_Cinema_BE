@@ -57,7 +57,7 @@ export function mediaPlaylistDuration(text: string): number {
 }
 
 /**
- * BR-17: the playlist is reachable, has at least one rendition and a readable duration. Every
+ * BR-14: the playlist is reachable, has at least one rendition and a readable duration. Every
  * playlist is fetched through the SSRF policy, so variants cannot point inside the network.
  */
 export async function probeHls(masterUrl: string, policy: UrlPolicy): Promise<ProbedHls> {

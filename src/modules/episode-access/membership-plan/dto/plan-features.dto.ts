@@ -8,7 +8,7 @@ const MAX_PLAN_DEVICES = 10;
 const MAX_NEW_DEVICES = 30;
 
 /**
- * What a plan allows (BR-34), kept in `membership_plans.features`. MF-4 reads the device limits,
+ * What a plan allows (BR-29), kept in `membership_plans.features`. MF-4 reads the device limits,
  * playback reads `maxQuality`; a missing device or stream limit falls back to the platform default, a missing
  * new-device limit means none. The service also checks that streams never exceed devices and that the new-device
  * limit leaves room to fill every device slot.

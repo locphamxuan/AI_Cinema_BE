@@ -146,7 +146,7 @@ describe('WatchRoomService', () => {
     expect(res.currentPositionSeconds).toBeGreaterThanOrEqual(129);
   });
 
-  it('pushes the expiry 15 min past every Host sync so a room in play never expires (BR-69)', async () => {
+  it('pushes the expiry 15 min past every Host sync so a room in play never expires (BR-60)', async () => {
     prisma.watchRoom.findUnique.mockResolvedValue(room({ expiresAt: new Date(Date.now() - 1000) }));
     prisma.watchRoom.update.mockResolvedValue(room({ status: WatchRoomStatus.PAUSED }));
     const before = Date.now();

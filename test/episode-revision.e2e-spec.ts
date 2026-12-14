@@ -22,7 +22,7 @@ interface Publication {
 }
 type Bell = { data: { type: string; body: string; payload: { episodeId: string } }[] };
 
-describe('Episode taken down to be fixed (BR-56)', () => {
+describe('Episode taken down to be fixed (BR-49)', () => {
   let app: INestApplication<App>;
   let reviewer: Actor;
   let creator: Actor;
@@ -90,7 +90,7 @@ describe('Episode taken down to be fixed (BR-56)', () => {
       { decision: 'CHANGES_REQUESTED', comments: 'Mặt mới vẫn còn giống, nhờ làm lại lần nữa.' },
       200,
     );
-    // Not releasable until the fixed version passed review, label and compliance again (BR-19).
+    // Not releasable until the fixed version passed review, label and compliance again (BR-16).
     await release(reviewer, `/episodes/${episodeId(0)}/publications`, {}, 409);
     expect((await detail()).status).toBe('UNDER_REVISION');
   });
@@ -130,7 +130,7 @@ describe('Episode taken down to be fixed (BR-56)', () => {
     expect(episodeIn(d, 1)).toMatchObject({ status: 'UNPUBLISHED', revisionStartedAt: null });
     expect(d.status).toBe('COMPLETED');
 
-    // BR-52: main back as main, bonus back as bonus; the Admin cannot refund any row of it again.
+    // BR-46: main back as main, bonus back as bonus; the Admin cannot refund any row of it again.
     expect(await buyer.get('/wallet')).toMatchObject({ mainBalance: 4, bonusBalance: 6 });
     for (const row of rows) {
       const again = await admin.post<ApiErrorBody>(`/admin/coin-transactions/${row.id}/refund`, {}, 409);

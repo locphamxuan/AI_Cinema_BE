@@ -14,7 +14,7 @@ export class RewardSpinController {
   constructor(private readonly spins: RewardSpinService) {}
 
   @Get()
-  @ApiOperation({ summary: 'Spins left, the prizes on the wheel and my latest results (BR-09)' })
+  @ApiOperation({ summary: 'Spins left, the prizes on the wheel and my latest results (BR-07)' })
   mine(@CurrentUser('id') userId: string) {
     return this.spins.mine(userId);
   }

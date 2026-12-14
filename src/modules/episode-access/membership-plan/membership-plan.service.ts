@@ -9,7 +9,6 @@ import { firstFreeCode, planCodeFrom } from './plan-code';
 export const PLAN_REASON = {
   NOT_ACTIVE: 'PLAN_NOT_ACTIVE',
   NOT_PRICED: 'PLAN_NOT_PRICED',
-  UNSUPPORTED_PERIOD: 'UNSUPPORTED_PLAN_PERIOD',
   STREAMS_OVER_DEVICES: 'PLAN_STREAMS_OVER_DEVICES',
   NEW_DEVICES_UNDER_DEVICES: 'PLAN_NEW_DEVICES_UNDER_DEVICES',
   PRICE_IN_PAST: 'PLAN_PRICE_IN_PAST',
@@ -20,7 +19,7 @@ const PRICE_START_SLACK_MS = 5 * 60 * 1000;
 
 /**
  * A plan cannot let more devices play at once than it lets register, nor allow fewer new devices in 30 days than it
- * lets register, which would leave a new account unable to fill its own slots (BR-34).
+ * lets register, which would leave a new account unable to fill its own slots (BR-29).
  */
 export function assertPlanFeatures(features: PlanFeaturesDto | undefined): void {
   const { maxRegisteredDevices, maxConcurrentStreams, maxNewDevicesPer30Days } = features ?? {};
@@ -259,12 +258,6 @@ export async function purchasablePlan(
     throw new UnprocessableEntityException({
       message: 'The free plan needs no subscription',
       details: { reason: PLAN_REASON.NOT_PRICED },
-    });
-  }
-  if (plan.period !== PlanPeriod.MONTHLY) {
-    throw new UnprocessableEntityException({
-      message: 'Only monthly paid plans are available',
-      details: { reason: PLAN_REASON.UNSUPPORTED_PERIOD, period: plan.period },
     });
   }
   const price = await currentPrice(tx, planId);

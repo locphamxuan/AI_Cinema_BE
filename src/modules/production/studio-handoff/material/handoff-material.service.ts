@@ -4,7 +4,7 @@ import { PrismaService } from 'src/infrastructure/prisma/prisma.service';
 import { ObjectStorage } from 'src/infrastructure/storage/object-storage';
 import { ProjectAccessService } from 'src/modules/production/project-access/project-access.service';
 
-/** Files earlier hand-offs sent with their brief (BR-59). Since 08/11/2026 nothing is attached but the brief PDF. */
+/** Files earlier hand-offs sent with their brief (BR-52). Since 08/11/2026 nothing is attached but the brief PDF. */
 @Injectable()
 export class HandoffMaterialService {
   constructor(

@@ -80,7 +80,7 @@ export class UpdateMovieProjectRequestDto {
   @IsEnum(MovieProjectType)
   projectType?: MovieProjectType;
 
-  @ApiPropertyOptional({ description: 'Active studio from the catalog; only before the hand-off (BR-59).' })
+  @ApiPropertyOptional({ description: 'Active studio from the catalog; only before the hand-off (BR-52).' })
   @IfSent()
   @IsUUID('4')
   studioId?: string;

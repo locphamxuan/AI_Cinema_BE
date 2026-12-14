@@ -13,7 +13,7 @@ import { WatchRoomGateway } from './watch-room.gateway';
 import { WatchRoomService } from './watch-room.service';
 
 /**
- * Watch Party (BR-69, MF-3/MF-4): rooms, the Host-driven sync gateway and the door checks of the
+ * Watch Party (BR-60, MF-3/MF-4): rooms, the Host-driven sync gateway and the door checks of the
  * 2026-11-11 edge-case review. Publishing imports this to terminate rooms on a takedown (edge 1.4).
  */
 @Module({

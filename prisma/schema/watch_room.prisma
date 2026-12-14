@@ -38,7 +38,7 @@ enum WatchRoomStatus {
 }
 
 /// One member watching in a room. Every participant is entitlement-checked independently before
-/// the room hands out its own signed stream URL (BR-69).
+/// the room hands out its own signed stream URL (BR-60).
 model RoomParticipant {
     id            String    @id @default(uuid()) @db.Uuid
     roomId        String    @map("room_id") @db.Uuid

@@ -36,7 +36,6 @@ describe('EpisodePurchaseService.purchase', () => {
     movieId: 'm1',
     episodeNumber: 5,
     coinPrice: 25,
-    isFreeForMember: false,
   };
   const movement = { transactionId: 'tx-1', mainCoins: 10, bonusCoins: 15, mainBalance: 0, bonusBalance: 0 };
 
@@ -161,20 +160,12 @@ describe('EpisodePurchaseService.purchase', () => {
     });
   });
 
-  it.each([
-    ['an episode free for members', { ...episode, isFreeForMember: true }],
-    ['priced at zero', { ...episode, coinPrice: 0 }],
-  ])('refuses %s: there is nothing to buy', async (_label, row) => {
-    prisma.episode.findFirst.mockResolvedValue(row);
+  it('refuses an episode priced at zero as not priced: no episode is free (14/12/2026)', async () => {
+    prisma.episode.findFirst.mockResolvedValue({ ...episode, coinPrice: 0 });
 
     await expect(service.purchase('ep-1', user)).rejects.toMatchObject({
-      response: {
-        details: {
-          reason: 'ACCESS_ALREADY_OWNED',
-        },
-      },
+      response: { details: { reason: 'EPISODE_NOT_PRICED' } },
     });
-
     expect(coins.spend).not.toHaveBeenCalled();
   });
 

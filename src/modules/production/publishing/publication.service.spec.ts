@@ -113,7 +113,7 @@ describe('PublicationService', () => {
     revisions.sendBack.mockResolvedValue('mail-1');
   });
 
-  describe('missingForRelease (BR-19)', () => {
+  describe('missingForRelease (BR-16)', () => {
     it('is empty for an episode with everything in place', async () => {
       await expect(service.missingForRelease(episode() as never)).resolves.toEqual([]);
     });
@@ -127,8 +127,8 @@ describe('PublicationService', () => {
       });
       await expect(service.missingForRelease(bare as never)).resolves.toEqual([
         'an approved media version',
-        'the Final Film confirmation of the Reviewer',
-        'a Coin price (BR-29)',
+        'the Final Film confirmation of the Content Manager',
+        'a Coin price (BR-26)',
         'the movie synopsis',
       ]);
       expect(db.aiContentLabel.count).not.toHaveBeenCalled();
@@ -138,8 +138,8 @@ describe('PublicationService', () => {
       db.aiContentLabel.count.mockResolvedValue(0);
       db.complianceCheck.count.mockResolvedValue(3);
       await expect(service.missingForRelease(episode() as never)).resolves.toEqual([
-        'an AI label (BR-40)',
-        'a passed compliance check (BR-42)',
+        'an AI label (BR-35)',
+        'a passed compliance check (BR-37)',
       ]);
     });
 
@@ -176,7 +176,7 @@ describe('PublicationService', () => {
       expect(db.publication.create).not.toHaveBeenCalled();
     });
 
-    it('clears the maintenance flag once a fixed version is back out (BR-56)', async () => {
+    it('clears the maintenance flag once a fixed version is back out (BR-49)', async () => {
       db.episode.findUniqueOrThrow.mockResolvedValue(episode({ revisionStartedAt: new Date() }));
       await service.publish('e1', {}, ADMIN);
       expect(db.episode.update).toHaveBeenCalledWith({ where: { id: 'e1' }, data: { revisionStartedAt: null } });
@@ -221,7 +221,7 @@ describe('PublicationService', () => {
   describe('unpublish', () => {
     const dto = { reason: UnpublishReason.COMPLIANCE_ISSUE, note: ' Sai phụ đề ' };
 
-    it('sends a live episode back to be fixed and announces the mail after commit (BR-56)', async () => {
+    it('sends a live episode back to be fixed and announces the mail after commit (BR-49)', async () => {
       const live = publication({ publishedAt: new Date() });
       db.publication.findUnique.mockResolvedValue(live);
       access.episode.mockResolvedValue(episode({ status: EpisodeStatus.PUBLISHED }));
@@ -231,7 +231,7 @@ describe('PublicationService', () => {
       expect(entitlements.refundEpisodeRemoval).not.toHaveBeenCalled();
     });
 
-    it('takes an episode of a stopped project down only for good (BR-102)', async () => {
+    it('takes an episode of a stopped project down only for good (BR-91)', async () => {
       db.publication.findUnique.mockResolvedValue(publication({ publishedAt: new Date() }));
       const stopped = { ...PROJECT, status: ProjectStatus.STOPPED };
       access.episode.mockResolvedValue(episode({ status: EpisodeStatus.PUBLISHED, project: stopped }));
@@ -265,7 +265,7 @@ describe('PublicationService', () => {
       expect(notifications.notify).not.toHaveBeenCalled();
     });
 
-    it('takes a live episode down for good and refunds the unlocks (BR-52)', async () => {
+    it('takes a live episode down for good and refunds the unlocks (BR-46)', async () => {
       db.publication.findUnique.mockResolvedValue(publication({ publishedAt: new Date() }));
       access.episode.mockResolvedValue(episode({ status: EpisodeStatus.PUBLISHED }));
       await service.unpublish('pub1', { ...dto, mode: UnpublishMode.REMOVAL }, ADMIN);
@@ -274,7 +274,7 @@ describe('PublicationService', () => {
         data: { status: EpisodeStatus.UNPUBLISHED },
       });
       expect(entitlements.refundEpisodeRemoval).toHaveBeenCalledWith(db, 'e1', UnpublishReason.COMPLIANCE_ISSUE);
-      // Edge 1.4 (BR-69): every watch room on the episode is terminated after the commit.
+      // Edge 1.4 (BR-60): every watch room on the episode is terminated after the commit.
       expect(roomTermination.episodeTakenDown).toHaveBeenCalledWith('e1');
     });
 

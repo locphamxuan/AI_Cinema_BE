@@ -2,7 +2,6 @@ import { EmailStatus } from '@prisma/client';
 import type { MailerService } from 'src/infrastructure/mailer/mailer.service';
 import type { PrismaService } from 'src/infrastructure/prisma/prisma.service';
 import type { JobQueue } from 'src/infrastructure/queue/job-queue.service';
-import type { ObjectStorage } from 'src/infrastructure/storage/object-storage';
 import { EMAIL_TEMPLATE, EmailOutboxService } from './email-outbox.service';
 
 type Handler = (data: { emailMessageId: string }) => Promise<void>;
@@ -10,7 +9,6 @@ type Handler = (data: { emailMessageId: string }) => Promise<void>;
 describe('EmailOutboxService', () => {
   const prisma = { emailMessage: { findUnique: jest.fn(), update: jest.fn() } };
   const mailer = { send: jest.fn() };
-  const storage = { read: jest.fn() };
   let handler: Handler;
   let onFailed: (data: { emailMessageId: string }, error: Error) => Promise<void>;
   const queue = {
@@ -23,36 +21,32 @@ describe('EmailOutboxService', () => {
   const service = new EmailOutboxService(
     prisma as unknown as PrismaService,
     mailer as unknown as MailerService,
-    storage as unknown as ObjectStorage,
     queue as unknown as JobQueue,
   );
   const stored = {
     id: 'e1',
-    toEmail: 'studio@example.com',
-    subject: 'Brief',
+    toEmail: 'member@example.com',
+    subject: 'Reset code',
     status: EmailStatus.QUEUED,
-    attachmentKeys: ['movies/m1/brief.pdf'],
-    payload: {
-      text: 'Hello studio',
-      attachments: [{ fileName: 'brief.pdf', contentType: 'application/pdf' }],
-    },
+    payload: { text: 'Your code is 123456' },
   };
 
   beforeAll(() => service.onModuleInit());
   beforeEach(() => jest.clearAllMocks());
 
-  it('stores the message in the caller transaction with its private attachments', async () => {
+  it('stores the message in the caller transaction', async () => {
     const tx = { emailMessage: { create: jest.fn().mockResolvedValue({ id: 'e1' }) } };
     const id = await service.create(tx as never, {
-      to: 'studio@example.com',
+      to: 'member@example.com',
       template: EMAIL_TEMPLATE.PASSWORD_RESET_OTP,
-      subject: 'Brief',
-      text: 'Hello studio',
-      attachments: [{ key: 'movies/m1/brief.pdf', fileName: 'brief.pdf', contentType: 'application/pdf' }],
+      subject: 'Reset code',
+      text: 'Your code is 123456',
     });
     expect(id).toBe('e1');
     expect(tx.emailMessage.create).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ attachmentKeys: ['movies/m1/brief.pdf'] }) }),
+      expect.objectContaining({
+        data: expect.objectContaining({ toEmail: 'member@example.com', payload: { text: 'Your code is 123456' } }),
+      }),
     );
   });
 
@@ -61,35 +55,18 @@ describe('EmailOutboxService', () => {
     expect(queue.add).toHaveBeenCalledWith('email.send', { emailMessageId: 'e1' }, 'e1');
   });
 
-  it('sends with the attachments read from private storage and marks the message SENT', async () => {
+  it('sends the message and marks it SENT', async () => {
     prisma.emailMessage.findUnique.mockResolvedValue(stored);
-    storage.read.mockResolvedValue(Buffer.from('%PDF'));
 
     await handler({ emailMessageId: 'e1' });
 
-    expect(storage.read).toHaveBeenCalledWith('movies/m1/brief.pdf', 'private');
-    expect(mailer.send).toHaveBeenCalledWith(
-      expect.objectContaining({
-        to: 'studio@example.com',
-        attachments: [expect.objectContaining({ filename: 'brief.pdf' })],
-      }),
-    );
+    expect(mailer.send).toHaveBeenCalledWith({
+      to: 'member@example.com',
+      subject: 'Reset code',
+      text: 'Your code is 123456',
+    });
     expect(prisma.emailMessage.update).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ status: EmailStatus.SENT }) }),
-    );
-  });
-
-  it('sends under the given display name and reply-to address', async () => {
-    prisma.emailMessage.findUnique.mockResolvedValue({
-      ...stored,
-      payload: { ...stored.payload, fromName: 'Creator Test', replyTo: 'creator@gmail.com' },
-    });
-    storage.read.mockResolvedValue(Buffer.from('%PDF'));
-
-    await handler({ emailMessageId: 'e1' });
-
-    expect(mailer.send).toHaveBeenCalledWith(
-      expect.objectContaining({ fromName: 'Creator Test', replyTo: 'creator@gmail.com' }),
     );
   });
 
@@ -101,7 +78,6 @@ describe('EmailOutboxService', () => {
 
   it('records a failed attempt and lets the queue retry', async () => {
     prisma.emailMessage.findUnique.mockResolvedValue(stored);
-    storage.read.mockResolvedValue(Buffer.from('%PDF'));
     mailer.send.mockRejectedValueOnce(new Error('SMTP down'));
 
     await expect(handler({ emailMessageId: 'e1' })).rejects.toThrow('SMTP down');

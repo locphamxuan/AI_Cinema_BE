@@ -7,7 +7,6 @@ import {
   VISIBLE_EPISODE,
   type EpisodeAvailability,
 } from 'src/modules/catalog/episode-visibility';
-import { freeTierOf } from 'src/modules/catalog/episode-free-tier';
 import { PlatformSettingService } from 'src/modules/platform/platform-setting/platform-setting.service';
 import { WalletService } from '../coin-wallet/wallet.service';
 import { runningPlanWhere } from '../subscription/running-plan';
@@ -38,8 +37,7 @@ interface DecisionBase {
 /**
  * Step 6 and 7 of the flow: may this caller watch this episode, and if not, what is left to do.
  * The order of the checks is the order of the flow — whether the episode can be played at all
- * (BR-56 maintenance, an approved version that still streams), a Member-free episode, an episode
- * priced at zero, a running plan (the whole movie, BR-02), the episode bought, and only then the
+ * (BR-49 maintenance, an approved version that still streams), a running plan (the whole movie, BR-02), the episode bought, and only then the
  * ways left.
  *
  * A running plan grants every episode without writing a row per episode, which is what keeps
@@ -74,19 +72,17 @@ export class AccessDecisionService {
     const settings = await this.settings.get();
     // A published episode always carries a price (the release gate insists on one); the lowest
     // price of the platform stands in while a row predates the column.
-    const coinPrice = episode.coinPrice ?? settings.episodeCoinPriceMin;
-    // BR-03/BR-19: the Admin flags each episode before publish.
-    const tier = freeTierOf(episode);
+    const coinPrice = episode.coinPrice || settings.episodeCoinPriceMin;
     const base: DecisionBase = {
       episodeId: episode.id,
       movieId: episode.movieId,
       availability: EPISODE_AVAILABILITY.AVAILABLE,
       notice: null,
-      required: { coinPrice, isFreeForMember: tier.forMember },
+      required: { coinPrice },
     };
     const actor = ACTOR_TYPE.MEMBER;
 
-    // Playability comes before any rule about who may watch: an episode under maintenance (BR-56)
+    // Playability comes before any rule about who may watch: an episode under maintenance (BR-49)
     // or without a streamable version cannot be handed off (Main Flow 3 re-checks and answers 409),
     // so saying it here keeps the caller out of that dead end, and nothing unplayable goes on sale.
     // The entitlement — a running plan or a bought row — is untouched and answers again once the
@@ -99,8 +95,6 @@ export class AccessDecisionService {
       return notPlayable(base, actor, EPISODE_AVAILABILITY.MEDIA_NOT_READY, MEDIA_NOT_READY_NOTICE);
     }
 
-    if (episode.coinPrice === 0) return granted(base, ACCESS_SOURCE.FREE, actor);
-    if (episode.isFreeForMember) return granted(base, ACCESS_SOURCE.FREE_MEMBER, actor);
     return this.forMember(episode.id, userId, base);
   }
 
@@ -218,7 +212,6 @@ function notPlayable(
 function accessSourceOf(source: AccessSource): AccessSourceName {
   switch (source) {
     case AccessSource.FREE_STARTER:
-      return ACCESS_SOURCE.FREE_MEMBER;
     case AccessSource.EPISODE_PURCHASE:
       return ACCESS_SOURCE.EPISODE_PURCHASE;
     case AccessSource.ADMIN_GRANT:

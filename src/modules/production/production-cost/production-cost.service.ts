@@ -14,7 +14,7 @@ import type { AddCostEntryRequestDto } from './dto/add-cost-entry.request.dto';
 const vnd = (amount: number) => `${new Intl.NumberFormat('vi-VN').format(amount)} VND`;
 
 /**
- * Production cost of a movie in VND (BR-45, BR-46): an append-only ledger whose sum is the budget. The Content
+ * Production cost of a movie in VND (BR-40, BR-41): an append-only ledger whose sum is the budget. The Content
  * Manager sets the budget when the project is created and corrects it with a reason until the contract is signed
  * (then it is locked). Hand-offs commit their offered fee against the budget, so a new fee can
  * never exceed what is left. Every write locks the project row, so two fees cannot both take the last VND.
@@ -40,7 +40,7 @@ export class ProductionCostService {
     return summariseCost(Number(entries._sum.amountVnd ?? 0n), handoffs);
   }
 
-  /** True once the Content Manager set the budget (BR-12). */
+  /** True once the Content Manager set the budget (BR-10). */
   async isFunded(projectId: string, tx?: PrismaTx): Promise<boolean> {
     const budgets = await (tx ?? this.prisma).productionCostEntry.count({
       where: { projectId, entryType: ProductionCostEntryType.BUDGET },
@@ -166,7 +166,7 @@ export class ProductionCostService {
       return reason;
     }
     if (!funded) throw new ConflictException('Set the budget first');
-    if (!reason) throw new BadRequestException('A correction needs a reason (BR-46)');
+    if (!reason) throw new BadRequestException('A correction needs a reason (BR-41)');
     if (dto.amountVnd === 0) throw new BadRequestException('A correction must change the budget');
     const { budgetVnd, committedVnd } = await this.summary(projectId, tx);
     const next = budgetVnd + dto.amountVnd;

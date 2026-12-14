@@ -26,8 +26,7 @@ export interface PreparedBrief {
 
 /**
  * Builds the brief a new studio receives when the Admin changes the studio: the Admin is its contact. The PDF is
- * generated from the project as it is now and stored privately; the new studio reads it on Studio Web, since no
- * email goes to studios any more (03/12/2026).
+ * generated from the project as it is now and stored privately; the new studio reads it on Studio Web.
  */
 @Injectable()
 export class BriefService {

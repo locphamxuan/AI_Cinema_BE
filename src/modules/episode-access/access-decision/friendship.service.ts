@@ -6,7 +6,7 @@ import { NOTIFICATION_TYPE } from 'src/modules/platform/notification/notificatio
 import { CreateFriendshipDto } from './dto/create-friendship.dto';
 import { FriendshipResponseDto } from './dto/friendship-response.dto';
 
-/** 60 s cooldown between two invites to the same friend (BR-69). */
+/** 60 s cooldown between two invites to the same friend (BR-60). */
 const INVITE_COOLDOWN_MS = 60_000;
 
 @Injectable()

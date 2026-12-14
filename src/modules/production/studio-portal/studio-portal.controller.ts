@@ -172,7 +172,7 @@ export class StudioPortalController {
   }
 
   @Post('episodes/:episodeId/media')
-  @ApiOperation({ summary: 'Send the film of an episode to the Reviewer by link, with the AI Disclosure' })
+  @ApiOperation({ summary: 'Send the film of an episode to the Content Manager by link, with the AI Disclosure' })
   submitLink(
     @Param('episodeId', ID) episodeId: string,
     @Body() dto: SubmitMediaLinkRequestDto,
@@ -184,7 +184,7 @@ export class StudioPortalController {
   @Post('episodes/:episodeId/media/upload')
   @UseInterceptors(FileInterceptor('file'), RemoveTempUploadInterceptor)
   @ApiConsumes('multipart/form-data')
-  @ApiOperation({ summary: 'Send the film of an episode to the Reviewer as an MP4/MOV file' })
+  @ApiOperation({ summary: 'Send the film of an episode to the Content Manager as an MP4/MOV file' })
   submitUpload(
     @Param('episodeId', ID) episodeId: string,
     @UploadedFile() file: Express.Multer.File | undefined,
@@ -208,7 +208,7 @@ export class StudioPortalController {
   }
 
   @Post('episodes/:episodeId/media/uploads/complete')
-  @ApiOperation({ summary: 'Finish a direct upload: checks the stored film and sends it to the Reviewer' })
+  @ApiOperation({ summary: 'Finish a direct upload: checks the stored film and sends it to the Content Manager' })
   completeUpload(
     @Param('episodeId', ID) episodeId: string,
     @Body() dto: CompleteDirectUploadRequestDto,

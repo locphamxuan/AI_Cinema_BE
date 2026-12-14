@@ -188,7 +188,7 @@ describe('CoinSpendService.spend', () => {
     expect(tx.coinTransaction.createMany).not.toHaveBeenCalled();
   });
 
-  it('refuses a payment of nothing (BR-45)', async () => {
+  it('refuses a payment of nothing (BR-40)', async () => {
     await expect(service.spend(tx as unknown as PrismaTx, 'w1', spendRequest(0))).rejects.toThrow(ConflictException);
   });
 });

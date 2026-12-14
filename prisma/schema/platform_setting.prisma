@@ -1,18 +1,18 @@
 /// One row (id = 'default') holding the platform policies only the Admin configures.
 model PlatformSetting {
   id                              String   @id @default("default") @db.VarChar(32)
-  /// BR-45: VND value of one main Coin (revenue).
+  /// BR-40: VND value of one main Coin (revenue).
   coinRateVnd                     Int      @default(1000) @map("coin_rate_vnd")
-  /// BR-47: valid Coin price of one episode; a price outside it alerts the Admin.
+  /// BR-42: valid Coin price of one episode; a price outside it alerts the Admin.
   episodeCoinPriceMin             Int      @default(1) @map("episode_coin_price_min")
   episodeCoinPriceMax             Int      @default(50) @map("episode_coin_price_max")
-  /// BR-36
+  /// BR-31
   playbackHeartbeatTimeoutSeconds Int      @default(90) @map("playback_heartbeat_timeout_seconds")
   /// Hours before the renewal date a member may still stop auto-renew; a later request is
   /// refused and the renewal goes through.
   subscriptionCancelWindowHours   Int      @default(24) @map("subscription_cancel_window_hours")
   /// Hours a failed renewal stays PAST_DUE while the sweeper retries it automatically; no access
-  /// meanwhile. 0 = no grace, the plan ends at once (BR-30).
+  /// meanwhile. 0 = no grace, the plan ends at once (BR-27).
   planRenewalGraceHours           Int      @default(48) @map("plan_renewal_grace_hours")
   /// Bonus Coins a new account is given; 0 = none.
   newMemberBonusCoins             Int      @default(0) @map("new_member_bonus_coins")

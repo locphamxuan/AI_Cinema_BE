@@ -32,7 +32,7 @@ export class ProjectStructureController {
   }
 
   @Patch('seasons/:seasonId')
-  @ApiOperation({ summary: 'Edit the season title and its release window (BR-60)' })
+  @ApiOperation({ summary: 'Edit the season title and its release window (BR-53)' })
   updateSeason(
     @Param('seasonId', ID) seasonId: string,
     @Body() dto: UpdateSeasonRequestDto,
@@ -51,7 +51,7 @@ export class ProjectStructureController {
   }
 
   @Patch('episodes/:episodeId')
-  @ApiOperation({ summary: 'Edit an episode; the target duration only until it is approved (BR-31)' })
+  @ApiOperation({ summary: 'Edit an episode; the target duration only until it is approved (BR-28)' })
   updateEpisode(
     @Param('episodeId', ID) episodeId: string,
     @Body() dto: UpdateEpisodeRequestDto,

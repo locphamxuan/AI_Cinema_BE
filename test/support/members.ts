@@ -30,7 +30,7 @@ export async function fundWallet(
   userId: string,
   mainAmount: number,
   bonusLots: number[] = [],
-  entryType: CoinEntryType = CoinEntryType.ADJUSTMENT,
+  entryType: CoinEntryType = CoinEntryType.TOP_UP,
 ): Promise<void> {
   const prisma = app.get(PrismaService);
   const coins = app.get(CoinSpendService);
@@ -38,12 +38,18 @@ export async function fundWallet(
   const credits = [...(mainAmount ? [{ mainAmount }] : []), ...bonusLots.map((bonusAmount) => ({ bonusAmount }))];
   for (const credit of credits) {
     await prisma.$transaction((tx) =>
-      coins.credit(tx, wallet.id, { entryType, lotSource: CoinLotSource.ADJUSTMENT, description: 'e2e', ...credit }),
+      coins.credit(tx, wallet.id, { entryType, lotSource: CoinLotSource.TOP_UP_PROMO, description: 'e2e', ...credit }),
     );
   }
 }
 
-/** A running Monthly plan, e.g. for watch rooms (BR-69), written straight to the database. */
+/** The member buys each episode with main Coins put in the wallet for it (BR-24), as a member would. */
+export async function unlockEpisodes(app: INestApplication<App>, member: Actor, episodeIds: string[], price: number) {
+  await fundWallet(app, member.id, price * episodeIds.length);
+  for (const id of episodeIds) await member.post(`/episodes/${id}/purchase`, {}, 201);
+}
+
+/** A running Monthly plan, e.g. for watch rooms (BR-60), written straight to the database. */
 export async function giveMonthlyPlan(app: INestApplication<App>, userId: string): Promise<void> {
   const prisma = app.get(PrismaService);
   const now = new Date();

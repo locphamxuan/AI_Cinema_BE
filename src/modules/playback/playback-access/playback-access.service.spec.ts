@@ -37,7 +37,6 @@ describe('PlaybackAccessService.verify', () => {
     episodeNumber: 5,
     coinPrice: 25,
     revisionStartedAt: null,
-    isFreeForMember: false,
     movie: { ageRating: null },
     approvedMediaAsset: media(),
     ...overrides,
@@ -51,7 +50,7 @@ describe('PlaybackAccessService.verify', () => {
     prisma.episodeAccess.findFirst.mockResolvedValue(null);
   });
 
-  it("reads the Admin's active Free plan for members with no running plan (BR-34)", async () => {
+  it("reads the Admin's active Free plan for members with no running plan (BR-29)", async () => {
     prisma.membershipPlan.findFirst.mockResolvedValue({ code: 'free', features: { maxConcurrentStreams: 1 } });
     await expect(service.freePlanOf()).resolves.toEqual({ code: 'free', features: { maxConcurrentStreams: 1 } });
     expect(prisma.membershipPlan.findFirst).toHaveBeenCalledWith(
@@ -69,7 +68,7 @@ describe('PlaybackAccessService.verify', () => {
     );
   });
 
-  it('refuses an episode under revision with its reason, not a 404 (step 7, BR-56)', async () => {
+  it('refuses an episode under revision with its reason, not a 404 (step 7, BR-49)', async () => {
     prisma.episode.findFirst.mockResolvedValue(episode({ revisionStartedAt: new Date() }));
     await expect(service.verify('ep-1', 'u-1')).rejects.toMatchObject({
       name: 'ConflictException',
@@ -84,24 +83,11 @@ describe('PlaybackAccessService.verify', () => {
     });
   });
 
-  it('opens a Member-free episode without requiring a plan', async () => {
-    prisma.episode.findFirst.mockResolvedValue(episode({ isFreeForMember: true }));
-    await expect(service.verify('ep-1', 'u-1')).resolves.toMatchObject({
-      episodeId: 'ep-1',
-      accessType: PlaybackAccessType.FREE_STARTER,
-      planCode: null,
-    });
-    expect(prisma.subscription.findFirst).not.toHaveBeenCalled();
-  });
-
-  it("follows the Admin's per-episode flags like Main Flow 2, not the episode number (BR-03)", async () => {
-    // Episode 1 is paid unless the Admin freed it.
+  it('opens no episode without a plan or an unlock, whatever its number or price (14/12/2026)', async () => {
     prisma.episode.findFirst.mockResolvedValue(episode({ episodeNumber: 1 }));
     await expect(service.verify('ep-1', 'u-1')).rejects.toThrow(ForbiddenException);
-
-    // The explicit Member flag grants access without inferring from episode order.
-    prisma.episode.findFirst.mockResolvedValue(episode({ isFreeForMember: true }));
-    await expect(service.verify('ep-1', 'u-1')).resolves.toMatchObject({ accessType: PlaybackAccessType.FREE_STARTER });
+    prisma.episode.findFirst.mockResolvedValue(episode({ coinPrice: 0 }));
+    await expect(service.verify('ep-1', 'u-1')).rejects.toThrow(ForbiddenException);
   });
 
   it('hands out no stream URL at all when access is refused (nothing to sign)', async () => {
@@ -111,7 +97,7 @@ describe('PlaybackAccessService.verify', () => {
     await expect(service.verify('ep-1', 'u-1')).rejects.toThrow(ForbiddenException);
   });
 
-  it('sends a Member without free access, a plan or an unlock back to Main Flow 2', async () => {
+  it('sends a Member without a plan or an unlock back to Main Flow 2', async () => {
     await expect(service.verify('ep-1', 'u-1')).rejects.toThrow(ForbiddenException);
     await expect(service.verify('ep-1', 'u-1')).rejects.toMatchObject({
       response: expect.objectContaining({ details: expect.objectContaining({ reason: 'PLAYBACK_ACCESS_REQUIRED' }) }),
@@ -200,11 +186,12 @@ describe('PlaybackAccessService.verify', () => {
       }),
     );
   });
-  it('refuses T18 without an adult birth date and opens it for an adult (BR-68)', async () => {
-    prisma.episode.findFirst.mockResolvedValue(episode({ isFreeForMember: true, movie: { ageRating: 'T18' } }));
+  it('refuses T18 without an adult birth date and opens it for an adult (BR-59)', async () => {
+    prisma.episode.findFirst.mockResolvedValue(episode({ movie: { ageRating: 'T18' } }));
     prisma.user.findUnique.mockResolvedValue({ dateOfBirth: null });
     await expect(service.verify('ep-1', 'u-1')).rejects.toBeInstanceOf(ForbiddenException);
     prisma.user.findUnique.mockResolvedValue({ dateOfBirth: new Date('1990-01-01') });
+    prisma.subscription.findFirst.mockResolvedValue({ plan: { code: 'MONTHLY' } });
     await expect(service.verify('ep-1', 'u-1')).resolves.toBeDefined();
   });
 });
@@ -226,12 +213,10 @@ describe('PlaybackAccessService.stillEntitled', () => {
     prisma.episodeAccess.findFirst.mockResolvedValue(null);
   });
 
-  it('does not re-check entitlement for a Member-free session', async () => {
+  it('ends a free-starter session of an older release: no episode is free any more', async () => {
     await expect(
       service.stillEntitled({ userId: 'u-1', episodeId: 'ep-1', accessType: PlaybackAccessType.FREE_STARTER }),
-    ).resolves.toBe(true);
-    expect(prisma.subscription.findFirst).not.toHaveBeenCalled();
-    expect(prisma.episodeAccess.findFirst).not.toHaveBeenCalled();
+    ).resolves.toBe(false);
   });
 
   it('keeps a plan session alive while the plan runs, with one read', async () => {

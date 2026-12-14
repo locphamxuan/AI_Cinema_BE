@@ -19,7 +19,7 @@ export function changedDay(value: string | null | undefined, current: Date | nul
   return day === undefined ? current : day;
 }
 
-/** BR-60 (2026-12-02): a season is released on one day the Content Manager may set; no window, no per-episode day. */
+/** BR-53 (2026-12-02): a season is released on one day the Content Manager may set; no window, no per-episode day. */
 export function seasonRelease(season: { releaseStartDate?: string | null }): { releaseStartDate: Date | null } {
   return { releaseStartDate: optionalDay(season.releaseStartDate) ?? null };
 }

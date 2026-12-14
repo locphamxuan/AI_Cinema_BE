@@ -68,7 +68,7 @@ export class ContractService {
   }
 
   /**
-   * BR-59 studio change: the rounds still being negotiated are SUPERSEDED (a SIGNED one stays as history) and
+   * BR-52 studio change: the rounds still being negotiated are SUPERSEDED (a SIGNED one stays as history) and
    * the new studio gets a template for the hand-off waiting on it. The studio reads the brief on Studio Web.
    */
   async sendForStudioChange(
@@ -207,12 +207,6 @@ export class ContractService {
   /** The commission a new contract prints, for the counter-offer form. */
   async defaultCommission() {
     return defaultCommission(await this.settings.get());
-  }
-
-  /** Whether the hand-off has a fully signed round — the gate before it may move to IN_PROGRESS. */
-  async isSigned(handoffId: string, tx?: PrismaTx): Promise<boolean> {
-    const signed = await (tx ?? this.prisma).contract.count({ where: { handoffId, status: ContractStatus.SIGNED } });
-    return signed > 0;
   }
 
   /** The round as the Content Manager sees it, before anything is stored: 404 unless the caller may read the project. */

@@ -44,7 +44,7 @@ export class ReleaseAllService {
     }
     if (blocked.length) {
       throw new ConflictException({
-        message: 'Some episodes cannot be released yet (BR-19)',
+        message: 'Some episodes cannot be released yet (BR-16)',
         details: { reason: 'EPISODES_NOT_READY', episodes: blocked },
       });
     }

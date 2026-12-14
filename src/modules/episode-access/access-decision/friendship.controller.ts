@@ -20,7 +20,7 @@ export class FriendshipController {
 
   @Post()
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
-  @ApiOperation({ summary: 'Send a friend request (BR-69)' })
+  @ApiOperation({ summary: 'Send a friend request (BR-60)' })
   @ApiOkResponse({ type: FriendshipResponseDto })
   create(@CurrentUser() user: AuthenticatedUser, @Body() dto: CreateFriendshipDto) {
     return this.friendships.create(user.id, dto);

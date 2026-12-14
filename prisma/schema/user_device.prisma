@@ -1,4 +1,4 @@
-/// A device a Member registered to watch on (MF-4, BR-34). deviceKey is the UUID v4 the app keeps
+/// A device a Member registered to watch on (MF-4, BR-29). deviceKey is the UUID v4 the app keeps
 /// for its install and sends as X-Device-Id; the plan's maxRegisteredDevices caps how many rows
 /// one account may hold. Removing a device deletes the row and ends its live sessions.
 model UserDevice {

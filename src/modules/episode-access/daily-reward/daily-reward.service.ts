@@ -10,7 +10,7 @@ const DAY_MS = 86_400_000;
 
 export const CHECKIN_REASON = { ALREADY_TODAY: 'ALREADY_CHECKED_IN_TODAY' } as const;
 
-/** What one streak day pays (bonus Coins only, BR-05) and whether it is the spin milestone (BR-09). */
+/** What one streak day pays (bonus Coins only, BR-04) and whether it is the spin milestone (BR-07). */
 interface Reward {
   bonusCoins: number;
   grantsSpin: boolean;
@@ -18,8 +18,8 @@ interface Reward {
 
 /**
  * Step 12: the daily check-in. One reward per business day, counted on the Vietnam date rather
- * than the client's clock. The reward is bonus Coins only (BR-05), so it runs out with its lot and
- * never counts as revenue; the milestone day of the ladder also earns a reward spin (BR-09).
+ * than the client's clock. The reward is bonus Coins only (BR-04), so it runs out with its lot and
+ * never counts as revenue; the milestone day of the ladder also earns a reward spin (BR-07).
  */
 @Injectable()
 export class DailyRewardService {
@@ -112,7 +112,7 @@ export class DailyRewardService {
             ruleId: reward.ruleId,
           },
         });
-        // The milestone day also earns one spin of the reward wheel (BR-09).
+        // The milestone day also earns one spin of the reward wheel (BR-07).
         if (reward.grantsSpin) await tx.rewardSpin.create({ data: { userId, checkInId: checkIn.id } });
         return {
           checkInDate: checkIn.checkInDate,

@@ -51,7 +51,7 @@ export class FinalFilmService {
     const episode = await this.access.episode(episodeId, admin, 'read');
     assertProjectStatus(episode.project.status, DELIVERY_PROJECT_STATUSES, 'send the Final Film back');
     assertEpisodeStatus(episode.status, [EpisodeStatus.COMPLIANCE_PASSED], 'send the Final Film back');
-    if (!episode.finalConfirmedAt) throw new ConflictException('The Reviewer has not confirmed this Final Film');
+    if (!episode.finalConfirmedAt) throw new ConflictException('The Content Manager has not confirmed this Final Film');
     const note = reason.trim();
     return this.prisma.$transaction(async (tx) => {
       await this.move(tx, episodeId, true, {

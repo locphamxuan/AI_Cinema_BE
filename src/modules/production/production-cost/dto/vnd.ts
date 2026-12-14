@@ -6,7 +6,7 @@ import { IsDivisibleBy, IsInt, Max, Min } from 'class-validator';
 export const MAX_VND = 100_000_000_000;
 
 /**
- * A VND amount in whole thousands (BR-45). `min` defaults to 1,000; a correction passes -MAX_VND.
+ * A VND amount in whole thousands (BR-40). `min` defaults to 1,000; a correction passes -MAX_VND.
  * Numbers sent as multipart text are converted first.
  */
 export function IsVnd(min = 1000) {

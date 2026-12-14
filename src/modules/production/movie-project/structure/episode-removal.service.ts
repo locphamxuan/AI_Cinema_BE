@@ -15,7 +15,7 @@ import {
 /**
  * 04/12/2026: an episode added by mistake (5 planned where the season has 4) is removed while the structure is still
  * being planned, that is before the script is completed and the contract sent. The episodes after it move up one
- * number, so the movie keeps numbering 1, 2, 3… without a gap (BR-37). Its script files go with it.
+ * number, so the movie keeps numbering 1, 2, 3… without a gap (BR-32). Its script files go with it.
  */
 @Injectable()
 export class EpisodeRemovalService {

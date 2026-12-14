@@ -30,7 +30,7 @@ describe('Studio catalog (e2e)', () => {
 
   afterAll(() => app.close());
 
-  it('is kept by the Admin and read by the Content Managers, who pick studios (BR-59, 2026-11-28)', async () => {
+  it('is kept by the Admin and read by the Content Managers, who pick studios (BR-52, 2026-11-28)', async () => {
     await creator.post('/studios', { name: 'Studio X', email }, 403);
     await member.get('/studios', 403);
     await creator.get('/studios');

@@ -84,7 +84,7 @@ describe('SubscriptionAutoRenewService', () => {
       where: { id: 'sub-1' },
       data: expect.objectContaining({ autoRenew: true, nextRenewalAt: active.currentPeriodEnd }),
     });
-    // The member is told at once how long the new cycle can still be stopped (BR-05).
+    // The member is told at once how long the new cycle can still be stopped (BR-04).
     expect(result).toMatchObject({
       autoRenew: true,
       cancelDeadline: new Date(active.currentPeriodEnd.getTime() - 24 * 3_600_000),

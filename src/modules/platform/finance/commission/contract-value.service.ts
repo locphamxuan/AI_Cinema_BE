@@ -8,7 +8,7 @@ export const LEFT_FINANCE = [ProjectStatus.REMOVED, ProjectStatus.DELETED];
 const HANDOFF = { select: { milestoneStatus: true, forfeitedVnd: true } } as const;
 
 /**
- * What the studio earns from a signed contract: its value, or, once its studio was replaced (BR-59), only what the
+ * What the studio earns from a signed contract: its value, or, once its studio was replaced (BR-52), only what the
  * Admin entered as spent on that studio when replacing it; the rest went back to the budget.
  */
 export function earnedValueOf(contract: {

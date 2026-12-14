@@ -18,7 +18,7 @@ const row = (movie: TasteMovie, positionSeconds: number, completed = false, dura
   episode: { targetDurationSeconds: duration, movie },
 });
 
-describe('engagementOf (BR-68 viewing behavior)', () => {
+describe('engagementOf (BR-59 viewing behavior)', () => {
   const m = film('m', 'Drama');
   it.each([
     ['FINISHED', [row(m, 1000, true), row(m, 950, true)]],

@@ -93,7 +93,7 @@ describe('ProjectStructureService', () => {
     });
   });
 
-  it('refuses a 21st season with a stable reason (BR-37)', async () => {
+  it('refuses a 21st season with a stable reason (BR-32)', async () => {
     db.season.aggregate.mockResolvedValue({ _max: { seasonNumber: 20 } });
     await expect(service.addSeason('p1', { episodes: [NEW_EPISODE] }, REVIEWER)).rejects.toMatchObject({
       response: { details: { reason: 'SEASON_LIMIT_REACHED' } },
@@ -203,7 +203,7 @@ describe('ProjectStructureService', () => {
       await expect(service.addEpisode('x', NEW_EPISODE, REVIEWER)).rejects.toBeInstanceOf(NotFoundException);
     });
 
-    it('refuses a 101st episode in the season (BR-37)', async () => {
+    it('refuses a 101st episode in the season (BR-32)', async () => {
       db.season.findUnique.mockResolvedValue(SEASON);
       db.episode.count.mockResolvedValue(100);
       await expect(service.addEpisode('s1', NEW_EPISODE, REVIEWER)).rejects.toMatchObject({

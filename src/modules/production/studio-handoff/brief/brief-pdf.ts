@@ -29,7 +29,7 @@ export const formatVnd = (amount: number) => `${new Intl.NumberFormat('vi-VN').f
 const minutes = (seconds: number) => `${Math.round((seconds / 60) * 10) / 10} phút`;
 const day = (date: Date | null) => (date ? date.toISOString().slice(0, 10) : '-');
 
-/** The brief PDF sent to the studio (BR-13): the order, its fee in VND, and every episode deadline. */
+/** The brief PDF sent to the studio (BR-11): the order, its fee in VND, and every episode deadline. */
 export function renderBriefPdf(brief: BriefContent, fontPath: string | null): Promise<Buffer> {
   const text = pdfText(fontPath);
   const doc = new PDFDocument({ size: 'A4', margin: 50, info: { Title: `Brief - ${brief.movieTitle}` } });

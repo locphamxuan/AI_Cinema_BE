@@ -18,7 +18,7 @@ seg_002.ts
 #EXT-X-ENDLIST
 `;
 
-describe('HLS playlist checks (BR-17)', () => {
+describe('HLS playlist checks (BR-14)', () => {
   it('reads every variant of a master playlist with absolute URIs and heights', () => {
     expect(parseMasterPlaylist(MASTER, 'https://studio.example/ep1/master.m3u8')).toEqual([
       { uri: 'https://studio.example/ep1/1080p/index.m3u8', height: 1080, bandwidth: 5000000 },
