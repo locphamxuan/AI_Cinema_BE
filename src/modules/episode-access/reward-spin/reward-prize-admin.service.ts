@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { RewardPrizeType, RewardSpinStatus, type RewardPrize } from '@prisma/client';
+import { RewardSpinStatus, type RewardPrize } from '@prisma/client';
 import { PrismaService, type PrismaTx } from 'src/infrastructure/prisma/prisma.service';
 import { AuditLogService } from 'src/modules/platform/audit-log/audit-log.service';
 import { CONTENT_EVENT, type ContentEvent } from 'src/modules/platform/audit-log/content-events';
@@ -12,17 +12,10 @@ export const PRIZE_REASON = {
   NOT_FOUND: 'REWARD_PRIZE_NOT_FOUND',
   LAST_ACTIVE: 'REWARD_PRIZE_LAST_ACTIVE',
   LISTED_TWICE: 'REWARD_PRIZE_LISTED_TWICE',
-  COIN_ONLY: 'REWARD_PRIZE_COIN_ONLY',
 } as const;
 
 const notFound = () =>
   new NotFoundException({ message: 'Reward prize not found', details: { reason: PRIZE_REASON.NOT_FOUND } });
-
-const coinOnly = () =>
-  new BadRequestException({
-    message: 'The reward wheel only gives bonus Coins',
-    details: { reason: PRIZE_REASON.COIN_ONLY },
-  });
 
 /**
  * The Admin's reward wheel: what a spin can win and its chance in basis points (`weight`, 10 000 = 100 %).
@@ -42,8 +35,6 @@ export class RewardPrizeAdminService {
   }
 
   async create(actorId: string, dto: CreateRewardPrizeRequestDto) {
-    // BR-92: plan days stay in the enum only for the spins already won.
-    if (dto.type !== RewardPrizeType.BONUS_COIN) throw coinOnly();
     const isActive = dto.isActive ?? true;
     return this.prisma.$transaction(async (tx) => {
       await lockWheel(tx);
@@ -60,7 +51,6 @@ export class RewardPrizeAdminService {
           name: dto.name,
           type: dto.type,
           bonusCoins: dto.bonusCoins,
-          planDays: null,
           weight: dto.weight,
           isActive,
           createdById: actorId,
@@ -70,7 +60,6 @@ export class RewardPrizeAdminService {
         code: prize.code,
         type: prize.type,
         bonusCoins: prize.bonusCoins,
-        planDays: prize.planDays,
         weight: prize.weight,
         isActive,
       });
@@ -81,16 +70,8 @@ export class RewardPrizeAdminService {
   async update(id: string, actorId: string, dto: UpdateRewardPrizeRequestDto) {
     return this.prisma.$transaction(async (tx) => {
       const current = await lockPrize(tx, id);
-      const bonus = current.type === RewardPrizeType.BONUS_COIN;
-      if (!bonus && dto.bonusCoins !== undefined) {
-        throw new BadRequestException({
-          message: `A ${current.type} prize does not take that amount`,
-          details: { reason: 'REWARD_PRIZE_AMOUNT_MISMATCH' },
-        });
-      }
       const isActive = dto.isActive ?? current.isActive;
       const weight = dto.weight ?? current.weight;
-      if (!bonus && isActive && !current.isActive) throw coinOnly();
       // Only a change of the chances on the wheel is checked: renaming a prize never is.
       if ((current.isActive || isActive) && (isActive !== current.isActive || weight !== current.weight)) {
         const others = await otherActiveWeights(tx, id);
@@ -117,10 +98,9 @@ export class RewardPrizeAdminService {
     }
     await this.prisma.$transaction(async (tx) => {
       await lockWheel(tx);
-      const prizes = await tx.rewardPrize.findMany({ select: { id: true, isActive: true, type: true } });
+      const prizes = await tx.rewardPrize.findMany({ select: { id: true, isActive: true } });
       const known = new Set(prizes.map((prize) => prize.id));
       if (ids.some((prizeId) => !known.has(prizeId))) throw notFound();
-      if (prizes.some((p) => ids.includes(p.id) && p.type !== RewardPrizeType.BONUS_COIN)) throw coinOnly();
       assertWheelAddsUp(dto.prizes.map((prize) => prize.weight));
       const switchedOff = prizes.filter((prize) => prize.isActive && !ids.includes(prize.id)).map((p) => p.id);
       for (const { id, weight } of dto.prizes) {
@@ -167,7 +147,6 @@ export class RewardPrizeAdminService {
         name: current.name,
         type: current.type,
         bonusCoins: current.bonusCoins,
-        planDays: current.planDays,
         weight: current.weight,
         wasActive: current.isActive,
       });

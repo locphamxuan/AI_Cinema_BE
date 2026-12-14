@@ -34,7 +34,6 @@ describe('RewardSpinService', () => {
     name: '50 Xu thưởng',
     type: RewardPrizeType.BONUS_COIN,
     bonusCoins: 50,
-    planDays: null,
     weight: 1,
   };
   const available = { id: 'spin-1', userId: 'u1', status: RewardSpinStatus.AVAILABLE, grantedAt: new Date() };
@@ -74,7 +73,6 @@ describe('RewardSpinService', () => {
       status: RewardSpinStatus.USED,
       spunAt: new Date(),
       bonusCoins: null,
-      planDays: null,
       subscriptionId: null,
       promoValueCoins: null,
       prizeId: 'p-bonus',
@@ -216,7 +214,6 @@ describe('RewardSpinService', () => {
         prizeName: '50 Xu thưởng',
         prizeType: RewardPrizeType.BONUS_COIN,
         bonusCoins: 50,
-        planDays: null,
       },
     ]);
 
@@ -227,7 +224,6 @@ describe('RewardSpinService', () => {
       name: '50 Xu thưởng',
       type: 'BONUS_COIN',
       bonusCoins: 50,
-      planDays: null,
     });
   });
 

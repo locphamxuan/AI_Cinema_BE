@@ -8,11 +8,9 @@ enum SubscriptionStatus {
   EXPIRED
 }
 
-/// How a subscription started: bought with Coins, or given by a reward spin (BR-07) - the latter
-/// never auto-renews unless the member turns auto-renew on.
+/// How a subscription started: always bought with Coins (the reward wheel pays only Bonus Coins).
 enum SubscriptionSource {
   PURCHASE
-  REWARD
 }
 
 enum SubscriptionEndReason {
@@ -53,10 +51,9 @@ model Subscription {
   createdAt          DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt          DateTime               @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  user        User                @relation(fields: [userId], references: [id], onDelete: Restrict)
-  plan        MembershipPlan      @relation(fields: [planId], references: [id], onDelete: Restrict)
-  cycles      SubscriptionCycle[]
-  rewardSpins RewardSpin[]
+  user   User                @relation(fields: [userId], references: [id], onDelete: Restrict)
+  plan   MembershipPlan      @relation(fields: [planId], references: [id], onDelete: Restrict)
+  cycles SubscriptionCycle[]
 
   @@index([userId, status])
   @@index([status, nextRenewalAt])

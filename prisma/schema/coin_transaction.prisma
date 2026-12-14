@@ -7,8 +7,6 @@ enum CoinEntryType {
   PLAN_PAYMENT
   PLAN_RENEWAL
   REFUND
-  BONUS_EXPIRY
-  ADJUSTMENT
 }
 
 /// What the entry was made for; reference_id points at that row.

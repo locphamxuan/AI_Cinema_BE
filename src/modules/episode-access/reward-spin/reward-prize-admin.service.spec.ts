@@ -38,12 +38,10 @@ describe('RewardPrizeAdminService', () => {
     name: '50 Coin',
     type: RewardPrizeType.BONUS_COIN,
     bonusCoins: 50,
-    planDays: null,
     weight: 2500,
     isActive: true,
   };
   /** A plan-days prize of an older wheel: still listed, never switched on again. */
-  const oldPlanPrize = { ...prize, type: RewardPrizeType.PLAN_DAYS, bonusCoins: null, planDays: 30, isActive: false };
   const create = (fields: object) =>
     service.create('admin-1', {
       code: 'bonus_99',
@@ -71,7 +69,6 @@ describe('RewardPrizeAdminService', () => {
       data: expect.objectContaining({
         type: 'BONUS_COIN',
         bonusCoins: 99,
-        planDays: null,
         weight: 2500,
         isActive: true,
       }),
@@ -80,13 +77,6 @@ describe('RewardPrizeAdminService', () => {
       expect.objectContaining({ action: CONTENT_EVENT.REWARD_PRIZE_CREATED }),
       tx,
     );
-  });
-
-  it('refuses a plan-days prize: the wheel gives bonus Coins only', async () => {
-    await expect(create({ type: RewardPrizeType.PLAN_DAYS, bonusCoins: undefined })).rejects.toMatchObject({
-      response: { details: { reason: 'REWARD_PRIZE_COIN_ONLY' } },
-    });
-    expect(tx.rewardPrize.create).not.toHaveBeenCalled();
   });
 
   it('refuses a new prize switched on that leaves the wheel short of or over 100 %, with the total', async () => {
@@ -111,26 +101,9 @@ describe('RewardPrizeAdminService', () => {
     await expect(create({})).rejects.toMatchObject({ status: 409 });
   });
 
-  it('refuses an amount the prize type does not use, and 404s an unknown prize', async () => {
-    tx.rewardPrize.findUnique.mockResolvedValueOnce(oldPlanPrize);
-    await expect(service.update('p1', 'admin-1', { bonusCoins: 3 })).rejects.toMatchObject({
-      response: { details: { reason: 'REWARD_PRIZE_AMOUNT_MISMATCH' } },
-    });
-
+  it('404s an unknown prize', async () => {
     tx.rewardPrize.findUnique.mockResolvedValueOnce(null);
     await expect(service.update('p9', 'admin-1', { weight: 2 })).rejects.toMatchObject({ status: 404 });
-  });
-
-  it('never switches a plan-days prize of an older wheel back on (BR-92)', async () => {
-    const coinOnly = { status: 400, response: { details: { reason: PRIZE_REASON.COIN_ONLY } } };
-    tx.rewardPrize.findUnique.mockResolvedValue(oldPlanPrize);
-    await expect(service.update('p1', 'admin-1', { isActive: true })).rejects.toMatchObject(coinOnly);
-
-    tx.rewardPrize.findMany.mockResolvedValue([{ id: 'p1', isActive: false, type: RewardPrizeType.PLAN_DAYS }]);
-    await expect(service.setChances('admin-1', { prizes: [{ id: 'p1', weight: 10_000 }] })).rejects.toMatchObject(
-      coinOnly,
-    );
-    expect(tx.rewardPrize.update).not.toHaveBeenCalled();
   });
 
   it('renames a prize without checking the chances, and logs it', async () => {

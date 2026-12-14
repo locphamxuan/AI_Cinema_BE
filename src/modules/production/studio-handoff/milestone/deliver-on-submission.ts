@@ -4,7 +4,7 @@ import type { AuditLogService } from 'src/modules/platform/audit-log/audit-log.s
 import { CONTENT_EVENT } from 'src/modules/platform/audit-log/content-events';
 
 /** Milestones a Submission moves straight to DELIVERED: the studio delivered its film on the Studio Web. */
-const AWAITING_FILM: Milestone[] = [Milestone.BRIEF_SENT, Milestone.STUDIO_ACCEPTED, Milestone.IN_PROGRESS];
+const AWAITING_FILM: Milestone[] = [Milestone.BRIEF_SENT, Milestone.IN_PROGRESS];
 
 export const AUTO_DELIVERED_NOTE = 'Tự chuyển sang "Hãng phim đã giao" khi Submission xử lý xong.';
 

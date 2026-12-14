@@ -12,7 +12,7 @@ export class UpdateRewardPrizeRequestDto {
   @IsOptional()
   name?: string;
 
-  @ApiPropertyOptional({ description: 'Only for a BONUS_COIN prize' })
+  @ApiPropertyOptional({ example: 50 })
   @IsInt()
   @Min(1)
   @Max(MAX_REWARD_BONUS_COINS)

@@ -174,7 +174,6 @@ describe('CoinRefundService', () => {
   it.each([
     { entryType: CoinEntryType.TOP_UP, mainAmount: 50, bonusAmount: 0 },
     { entryType: CoinEntryType.REFUND, mainAmount: 10, bonusAmount: 0 },
-    { entryType: CoinEntryType.ADJUSTMENT, mainAmount: -10, bonusAmount: 0 },
   ])('refuses to refund $entryType moving $mainAmount/$bonusAmount', async (row) => {
     ledger = [{ ...head, ...row, paymentId: null }];
 

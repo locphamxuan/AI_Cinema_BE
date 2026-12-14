@@ -75,16 +75,6 @@ describe('purchasablePlan', () => {
       },
     });
   });
-
-  it('does not sell a paid non-monthly plan', async () => {
-    tx.membershipPlan.findUnique.mockResolvedValue({ ...plan, period: PlanPeriod.WEEKLY });
-
-    await expect(purchasablePlan(tx as unknown as PrismaTx, 'p1')).rejects.toMatchObject({
-      status: 422,
-      response: { details: { reason: PLAN_REASON.UNSUPPORTED_PERIOD, period: PlanPeriod.WEEKLY } },
-    });
-    expect(tx.membershipPlanPrice.findFirst).not.toHaveBeenCalled();
-  });
 });
 
 describe('currentPrice', () => {

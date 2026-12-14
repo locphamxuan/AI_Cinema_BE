@@ -1,8 +1,6 @@
 enum ProductionCostEntryType {
   /// The budget the Admin set when the project was ideated; one per project.
   BUDGET
-  /// Granted by the Admin on a production cost request (feature removed 2026-11-28; kept for old rows).
-  ADDITIONAL
   /// The Admin fixes a mistake; may be negative.
   CORRECTION
 }
@@ -21,11 +19,9 @@ model ProductionCostEntry {
   createdById String                  @map("created_by_id") @db.Uuid
   createdAt   DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  project   MovieProject           @relation(fields: [projectId], references: [id], onDelete: Restrict)
-  createdBy User                   @relation("CostEntryCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  project   MovieProject @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  createdBy User         @relation("CostEntryCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
 
   @@index([projectId, createdAt])
   @@map("production_cost_entries")
 }
-
-

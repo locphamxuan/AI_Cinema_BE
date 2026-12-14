@@ -25,17 +25,16 @@ export const SPIN_REASON = {
 
 const HISTORY_LIMIT = 10;
 
-/** BR-92: the wheel pays bonus Coins only, so a plan-days prize of an older wheel is never offered again. */
+/** BR-92: the wheel pays bonus Coins only. */
 const ON_WHEEL = { isActive: true, type: RewardPrizeType.BONUS_COIN } as const;
 
 /** What a prize looks like to the member: never its weight, which is the Admin's business. */
-const prizeView = (prize: Pick<RewardPrize, 'id' | 'code' | 'name' | 'type' | 'bonusCoins' | 'planDays'>) => ({
+const prizeView = (prize: Pick<RewardPrize, 'id' | 'code' | 'name' | 'type' | 'bonusCoins'>) => ({
   id: prize.id,
   code: prize.code,
   name: prize.name,
   type: prize.type,
   bonusCoins: prize.bonusCoins,
-  planDays: prize.planDays,
 });
 
 /**
@@ -53,11 +52,9 @@ const spinView = (spin: RewardSpin) => ({
         name: spin.prizeName ?? '',
         type: spin.prizeType,
         bonusCoins: spin.bonusCoins,
-        planDays: spin.planDays,
       }
     : null,
   bonusCoins: spin.bonusCoins,
-  planDays: spin.planDays,
 });
 
 /** A weight's share of the active weights, in percent with two decimals (weights are basis points of 100 %). */
@@ -227,19 +224,12 @@ export class RewardSpinService {
   }
 
   private async resultOf(spin: RewardSpin) {
-    const [balance, plan, availableSpins] = await Promise.all([
+    const [balance, availableSpins] = await Promise.all([
       this.wallets.walletOf(spin.userId),
-      spin.subscriptionId
-        ? this.prisma.subscription.findUnique({
-            where: { id: spin.subscriptionId },
-            select: { currentPeriodEnd: true },
-          })
-        : null,
       this.prisma.rewardSpin.count({ where: { userId: spin.userId, status: RewardSpinStatus.AVAILABLE } }),
     ]);
     return {
       ...spinView(spin),
-      planActiveUntil: plan?.currentPeriodEnd ?? null,
       mainBalance: balance.mainBalance,
       bonusBalance: balance.bonusBalance,
       availableSpins,

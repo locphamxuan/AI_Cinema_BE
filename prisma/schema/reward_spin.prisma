@@ -1,10 +1,7 @@
 /// What a reward spin can win (BR-07).
 enum RewardPrizeType {
-  /// Bonus Coins.
+  /// Bonus Coins, the only prize the wheel pays.
   BONUS_COIN
-  /// Days of the monthly plan: added to a running plan, or a plan of that many days that does not
-  /// auto-renew. Their value is a promotion cost, never revenue (BR-44).
-  PLAN_DAYS
 }
 
 /// One slot of the reward wheel; the Admin sets the prizes and their weights. A prize is drawn
@@ -14,10 +11,7 @@ model RewardPrize {
   code        String          @unique @db.VarChar(50)
   name        String          @db.VarChar(255)
   type        RewardPrizeType
-  /// Set for BONUS_COIN only.
   bonusCoins  Int?            @map("bonus_coins")
-  /// Set for PLAN_DAYS only.
-  planDays    Int?            @map("plan_days")
   /// Chance in basis points (1 = 0.01 %, 10 000 = 100 %); the prizes switched on add up to 10 000.
   /// CHECK reward_prizes_weight_range_check (1..10 000) is hand-written in its migration.
   weight      Int
@@ -54,13 +48,8 @@ model RewardSpin {
   prizeName         String?          @map("prize_name") @db.VarChar(255)
   prizeType         RewardPrizeType? @map("prize_type")
   bonusCoins        Int?             @map("bonus_coins")
-  planDays          Int?             @map("plan_days")
-  /// BR-44: plan days valued at days x monthly price / 30, a promotion cost.
-  promoValueCoins   Int?             @map("promo_value_coins")
-  /// The ledger entry of a BONUS_COIN prize.
+  /// The ledger entry of the Bonus Coins paid.
   coinTransactionId String?          @unique @map("coin_transaction_id") @db.Uuid
-  /// The plan a PLAN_DAYS prize extended or started.
-  subscriptionId    String?          @map("subscription_id") @db.Uuid
   /// Replaying a spin with the same key answers the first result.
   idempotencyKey    String?          @unique @map("idempotency_key") @db.VarChar(100)
 
@@ -68,7 +57,6 @@ model RewardSpin {
   checkIn         DailyCheckIn     @relation(fields: [checkInId], references: [id], onDelete: Cascade)
   prize           RewardPrize?     @relation(fields: [prizeId], references: [id], onDelete: SetNull)
   coinTransaction CoinTransaction? @relation(fields: [coinTransactionId], references: [id], onDelete: Restrict)
-  subscription    Subscription?    @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
 
   @@index([userId, status])
   @@map("reward_spins")

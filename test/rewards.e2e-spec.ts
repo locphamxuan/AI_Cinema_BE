@@ -1,6 +1,5 @@
 import { INestApplication } from '@nestjs/common';
 import type { App } from 'supertest/types';
-import { RewardPrizeType } from '@prisma/client';
 import { PrismaService } from 'src/infrastructure/prisma/prisma.service';
 import { businessDay } from 'src/common/time/business-day';
 import { type Actor, bootApp, type Row, signIn } from './support/api';
@@ -20,8 +19,6 @@ interface CheckIn {
 interface Spin {
   status: string;
   bonusCoins: number | null;
-  planDays: number | null;
-  planActiveUntil: string | null;
   availableSpins: number;
   prize: { id: string; type: string } | null;
 }
@@ -123,30 +120,6 @@ describe('Daily check-in and the reward wheel (e2e)', () => {
     expect(spin).toMatchObject({ status: 'USED', bonusCoins: 40, availableSpins: 0, prize: { type: 'BONUS_COIN' } });
     expect(await member.get<Wallet>('/wallet')).toMatchObject({ mainBalance: 0, bonusBalance: 70 });
     await member.post('/rewards/spins', {}, 422);
-  });
-
-  it('refuses a new plan-days prize and never draws one left on the wheel from before (BR-92)', async () => {
-    const legacy = {
-      code: `e2e_days_${stamp}`,
-      name: '3 ngày gói Tháng',
-      type: 'PLAN_DAYS',
-      planDays: 3,
-      weight: 10_000,
-    };
-    await prisma.rewardPrize.updateMany({ data: { isActive: false } });
-    await admin.post('/admin/reward-prizes', legacy, 400);
-    // A plan-days prize created before the wheel went Coin-only stays in the list but is never drawn.
-    const adminRow = await prisma.user.findUniqueOrThrow({ where: { email: 'admin@aicinema.com' } });
-    const old = await prisma.rewardPrize.create({
-      data: { ...legacy, type: RewardPrizeType.PLAN_DAYS, isActive: true, createdById: adminRow.id },
-    });
-    const member = await memberOnDaySix();
-    await member.post('/daily-rewards/check-in', {}, 201);
-
-    expect((await member.get<{ prizes: Row[] }>('/rewards/spins')).prizes).toEqual([]);
-    await member.post('/rewards/spins', {}, 422);
-    await prisma.rewardPrize.update({ where: { id: old.id }, data: { isActive: false } });
-    await admin.patch(`/admin/reward-prizes/${old.id}`, { isActive: true }, 400);
   });
 
   it('only allows monthly paid plans to be created or reconfigured', async () => {

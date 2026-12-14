@@ -30,7 +30,7 @@ export async function fundWallet(
   userId: string,
   mainAmount: number,
   bonusLots: number[] = [],
-  entryType: CoinEntryType = CoinEntryType.ADJUSTMENT,
+  entryType: CoinEntryType = CoinEntryType.TOP_UP,
 ): Promise<void> {
   const prisma = app.get(PrismaService);
   const coins = app.get(CoinSpendService);
@@ -38,7 +38,7 @@ export async function fundWallet(
   const credits = [...(mainAmount ? [{ mainAmount }] : []), ...bonusLots.map((bonusAmount) => ({ bonusAmount }))];
   for (const credit of credits) {
     await prisma.$transaction((tx) =>
-      coins.credit(tx, wallet.id, { entryType, lotSource: CoinLotSource.ADJUSTMENT, description: 'e2e', ...credit }),
+      coins.credit(tx, wallet.id, { entryType, lotSource: CoinLotSource.TOP_UP_PROMO, description: 'e2e', ...credit }),
     );
   }
 }
