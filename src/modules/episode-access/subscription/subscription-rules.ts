@@ -1,7 +1,6 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { SubscriptionStatus, type MembershipPlan, type Subscription } from '@prisma/client';
 import type { PrismaService } from 'src/infrastructure/prisma/prisma.service';
-import { currentPrice } from '../membership-plan/membership-plan.service';
 
 export const SUB_REASON = {
   EXISTS: 'SUBSCRIPTION_EXISTS',
@@ -40,19 +39,6 @@ export function assertRunning(subscription: Subscription): void {
       details: { reason: SUB_REASON.NOT_ACTIVE, status: subscription.status },
     });
   }
-}
-
-/**
- * The Coins the next cycle will take: the plan price in force when the period ends, exactly what the renewal charges.
- * `priceCoins` on the subscription is only what the running cycle paid, so it goes stale once the Admin sets a new price.
- */
-export async function nextPriceOf(
-  prisma: PrismaService,
-  subscription: Pick<Subscription, 'planId' | 'priceCoins' | 'currentPeriodEnd'>,
-  now = new Date(),
-): Promise<number> {
-  const at = subscription.currentPeriodEnd > now ? subscription.currentPeriodEnd : now;
-  return (await currentPrice(prisma, subscription.planId, at))?.priceCoins ?? subscription.priceCoins;
 }
 
 export const planOf = (plan: MembershipPlan) => ({

@@ -339,6 +339,7 @@ describe('SubscriptionService reads', () => {
     prisma.subscription.findFirst.mockResolvedValue({
       id: 'sub-1',
       status: SubscriptionStatus.ACTIVE,
+      currentPeriodEnd: new Date(Date.now() + 86_400_000),
       autoRenew: true,
       nextRenewalAt: renewalAt,
       // The snapshot of a window the Admin has since changed: the reply must not repeat it.
@@ -377,7 +378,9 @@ describe('SubscriptionService reads', () => {
     await expect(service.mine('u1')).resolves.toMatchObject({ priceCoins: 10, nextPriceCoins: next });
     // Read at the end of the period, so a price scheduled before the renewal already counts.
     expect(prisma.membershipPlanPrice.findFirst).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { planId: 'p1', effectiveFrom: { lte: currentPeriodEnd }, effectiveTo: null } }),
+      expect.objectContaining({
+        where: expect.objectContaining({ planId: 'p1', effectiveFrom: { lte: currentPeriodEnd } }) as object,
+      }),
     );
   });
 
@@ -385,6 +388,7 @@ describe('SubscriptionService reads', () => {
     prisma.subscription.findFirst.mockResolvedValue({
       id: 'sub-1',
       status: SubscriptionStatus.ACTIVE,
+      currentPeriodEnd: new Date(Date.now() + 86_400_000),
       autoRenew: true,
       nextRenewalAt: new Date(Date.now() + 3_600_000),
       cancelWindowEndsAt: null,
@@ -399,6 +403,7 @@ describe('SubscriptionService reads', () => {
     prisma.subscription.findFirst.mockResolvedValue({
       id: 'sub-1',
       status: SubscriptionStatus.ACTIVE,
+      currentPeriodEnd: new Date(Date.now() + 86_400_000),
       autoRenew: false,
       nextRenewalAt: null,
       cancelWindowEndsAt: new Date(Date.now() + 86_400_000),

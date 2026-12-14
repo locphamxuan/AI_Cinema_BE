@@ -15,7 +15,8 @@ import { PlatformSettingService } from 'src/modules/platform/platform-setting/pl
 import { CoinSpendService } from '../coin-wallet/coin-spend.service';
 import { WalletService } from '../coin-wallet/wallet.service';
 import { PLAN_REASON, purchasablePlan } from '../membership-plan/membership-plan.service';
-import { findOwnSubscription, nextPriceOf, OPEN_STATUSES, planOf, SUB_REASON, windowEndOf } from './subscription-rules';
+import { renewalPrice } from '../membership-plan/plan-price';
+import { findOwnSubscription, OPEN_STATUSES, planOf, SUB_REASON, windowEndOf } from './subscription-rules';
 import { businessDate } from 'src/common/time/business-day';
 
 const DAY_MS = 86_400_000;
@@ -219,15 +220,14 @@ export class SubscriptionService {
     });
     if (!subscription) return null;
     const { plan, cycles, ...row } = subscription;
-    // BR-27: the member must see the same deadline cancelAutoRenew enforces, so it is derived from
-    // nextRenewalAt and the window in force now, not from the snapshot written at the last renewal
-    // (which an Admin changing the window would leave stale).
+    // BR-27: derived from the window in force now, as cancelAutoRenew does, not from the snapshot of the last renewal.
     const { subscriptionCancelWindowHours } = await this.settings.get();
     const cancelWindowEndsAt =
       row.autoRenew && row.nextRenewalAt ? windowEndOf(row.nextRenewalAt, subscriptionCancelWindowHours) : null;
+    const priceDeadline = windowEndOf(row.currentPeriodEnd, subscriptionCancelWindowHours);
     return {
       ...row,
-      nextPriceCoins: await nextPriceOf(this.prisma, row),
+      nextPriceCoins: await renewalPrice(this.prisma, row, priceDeadline),
       cancelWindowEndsAt,
       cancelDeadline: cancelWindowEndsAt,
       canCancelNow: cancelWindowEndsAt !== null && cancelWindowEndsAt.getTime() > Date.now(),
