@@ -42,6 +42,8 @@ describe('RewardPrizeAdminService', () => {
     weight: 2500,
     isActive: true,
   };
+  /** A plan-days prize of an older wheel: still listed, never switched on again. */
+  const oldPlanPrize = { ...prize, type: RewardPrizeType.PLAN_DAYS, bonusCoins: null, planDays: 30, isActive: false };
   const create = (fields: object) =>
     service.create('admin-1', {
       code: 'bonus_99',
@@ -81,11 +83,9 @@ describe('RewardPrizeAdminService', () => {
   });
 
   it('refuses a plan-days prize: the wheel gives bonus Coins only', async () => {
-    await expect(create({ type: RewardPrizeType.PLAN_DAYS, bonusCoins: undefined, planDays: 3 })).rejects.toMatchObject(
-      {
-        response: { details: { reason: 'REWARD_PRIZE_COIN_ONLY' } },
-      },
-    );
+    await expect(create({ type: RewardPrizeType.PLAN_DAYS, bonusCoins: undefined })).rejects.toMatchObject({
+      response: { details: { reason: 'REWARD_PRIZE_COIN_ONLY' } },
+    });
     expect(tx.rewardPrize.create).not.toHaveBeenCalled();
   });
 
@@ -112,13 +112,25 @@ describe('RewardPrizeAdminService', () => {
   });
 
   it('refuses an amount the prize type does not use, and 404s an unknown prize', async () => {
-    tx.rewardPrize.findUnique.mockResolvedValueOnce(prize);
-    await expect(service.update('p1', 'admin-1', { planDays: 3 })).rejects.toMatchObject({
+    tx.rewardPrize.findUnique.mockResolvedValueOnce(oldPlanPrize);
+    await expect(service.update('p1', 'admin-1', { bonusCoins: 3 })).rejects.toMatchObject({
       response: { details: { reason: 'REWARD_PRIZE_AMOUNT_MISMATCH' } },
     });
 
     tx.rewardPrize.findUnique.mockResolvedValueOnce(null);
     await expect(service.update('p9', 'admin-1', { weight: 2 })).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('never switches a plan-days prize of an older wheel back on (BR-92)', async () => {
+    const coinOnly = { status: 400, response: { details: { reason: PRIZE_REASON.COIN_ONLY } } };
+    tx.rewardPrize.findUnique.mockResolvedValue(oldPlanPrize);
+    await expect(service.update('p1', 'admin-1', { isActive: true })).rejects.toMatchObject(coinOnly);
+
+    tx.rewardPrize.findMany.mockResolvedValue([{ id: 'p1', isActive: false, type: RewardPrizeType.PLAN_DAYS }]);
+    await expect(service.setChances('admin-1', { prizes: [{ id: 'p1', weight: 10_000 }] })).rejects.toMatchObject(
+      coinOnly,
+    );
+    expect(tx.rewardPrize.update).not.toHaveBeenCalled();
   });
 
   it('renames a prize without checking the chances, and logs it', async () => {
@@ -148,9 +160,9 @@ describe('RewardPrizeAdminService', () => {
 
   it('sets every chance in one save: listed prizes on, the rest off, one audit row each', async () => {
     tx.rewardPrize.findMany.mockResolvedValue([
-      { id: 'a', isActive: true },
-      { id: 'b', isActive: true },
-      { id: 'c', isActive: false },
+      { id: 'a', isActive: true, type: prize.type },
+      { id: 'b', isActive: true, type: prize.type },
+      { id: 'c', isActive: false, type: prize.type },
     ]);
     const body = {
       prizes: [
@@ -174,7 +186,7 @@ describe('RewardPrizeAdminService', () => {
   });
 
   it('refuses a rebalance that is not 100 %, lists a prize twice or names an unknown one', async () => {
-    tx.rewardPrize.findMany.mockResolvedValue([{ id: 'a', isActive: true }]);
+    tx.rewardPrize.findMany.mockResolvedValue([{ id: 'a', isActive: true, type: prize.type }]);
     await expect(service.setChances('admin-1', { prizes: [{ id: 'a', weight: 9999 }] })).rejects.toMatchObject(
       notOneHundred,
     );

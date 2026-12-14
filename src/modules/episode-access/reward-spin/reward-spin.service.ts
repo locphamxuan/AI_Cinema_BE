@@ -16,7 +16,6 @@ import { NotificationService } from 'src/modules/platform/notification/notificat
 import { NOTIFICATION_TYPE } from 'src/modules/platform/notification/notification-types';
 import { CoinSpendService } from '../coin-wallet/coin-spend.service';
 import { WalletService } from '../coin-wallet/wallet.service';
-import { PlanDaysGrantService } from '../subscription/plan-days-grant.service';
 
 export const SPIN_REASON = {
   NONE_AVAILABLE: 'NO_SPIN_AVAILABLE',
@@ -25,6 +24,9 @@ export const SPIN_REASON = {
 } as const;
 
 const HISTORY_LIMIT = 10;
+
+/** BR-92: the wheel pays bonus Coins only, so a plan-days prize of an older wheel is never offered again. */
+const ON_WHEEL = { isActive: true, type: RewardPrizeType.BONUS_COIN } as const;
 
 /** What a prize looks like to the member: never its weight, which is the Admin's business. */
 const prizeView = (prize: Pick<RewardPrize, 'id' | 'code' | 'name' | 'type' | 'bonusCoins' | 'planDays'>) => ({
@@ -75,9 +77,8 @@ export function drawPrize<T extends { weight: number }>(prizes: T[], pick = rand
 }
 
 /**
- * BR-09: the reward wheel. A milestone check-in earns a spin; spinning draws one of the Admin's
- * prizes - bonus Coins, or days of the monthly plan (added to a running plan, or a plan of that
- * many days without auto-renew). Plan days are a promotion cost, kept on the spin (BR-49).
+ * BR-07: the reward wheel. A milestone check-in earns a spin; spinning draws one of the Admin's
+ * prizes, always bonus Coins (BR-92). A spin won before that may still show the plan days it gave.
  */
 @Injectable()
 export class RewardSpinService {
@@ -85,7 +86,6 @@ export class RewardSpinService {
     private readonly prisma: PrismaService,
     private readonly coins: CoinSpendService,
     private readonly wallets: WalletService,
-    private readonly planDays: PlanDaysGrantService,
     private readonly notifications: NotificationService,
     private readonly auditLog: AuditLogService,
   ) {}
@@ -94,14 +94,14 @@ export class RewardSpinService {
   async mine(userId: string) {
     const [available, prizes, history] = await Promise.all([
       this.prisma.rewardSpin.count({ where: { userId, status: RewardSpinStatus.AVAILABLE } }),
-      this.prisma.rewardPrize.findMany({ where: { isActive: true }, orderBy: { createdAt: 'asc' } }),
+      this.prisma.rewardPrize.findMany({ where: ON_WHEEL, orderBy: { createdAt: 'asc' } }),
       this.prisma.rewardSpin.findMany({
         where: { userId, status: RewardSpinStatus.USED },
         orderBy: { spunAt: 'desc' },
         take: HISTORY_LIMIT,
       }),
     ]);
-    // The member may see the odds (BR-09 transparency), never the raw weights the Admin set.
+    // The member may see the odds (BR-07 transparency), never the raw weights the Admin set.
     const total = prizes.reduce((sum, prize) => sum + prize.weight, 0);
     return {
       availableSpins: available,
@@ -134,7 +134,7 @@ export class RewardSpinService {
     }
 
     const used = await this.prisma.$transaction(async (tx) => {
-      const prize = drawPrize(await this.eligiblePrizes(tx, userId));
+      const prize = drawPrize(await this.eligiblePrizes(tx));
       const now = new Date();
       // Claiming the row on its status makes a double tap use the spin once.
       const claimed = await tx.rewardSpin.updateMany({
@@ -160,74 +160,51 @@ export class RewardSpinService {
   }
 
   /**
-   * Active prizes; plan days only when the member could actually receive them. The rows are locked
+   * The prizes on the wheel. The rows are locked
    * FOR SHARE until the spin commits, so an Admin deleting or switching off the drawn prize waits
    * for it instead of breaking the payout; a prize deleted just before is simply not drawn.
    */
-  private async eligiblePrizes(tx: PrismaTx, userId: string): Promise<RewardPrize[]> {
+  private async eligiblePrizes(tx: PrismaTx): Promise<RewardPrize[]> {
     const locked = await tx.$queryRaw<{ id: string }[]>`
       SELECT "id" FROM "reward_prizes" WHERE "is_active" = true ORDER BY "id" FOR SHARE`;
     const prizes = locked.length
-      ? await tx.rewardPrize.findMany({ where: { id: { in: locked.map((row) => row.id) }, isActive: true } })
+      ? await tx.rewardPrize.findMany({ where: { id: { in: locked.map((row) => row.id) }, ...ON_WHEEL } })
       : [];
-    const planPossible =
-      prizes.some((p) => p.type === RewardPrizeType.PLAN_DAYS) &&
-      Boolean((await this.planDays.openPlan(tx, userId)) ?? (await this.planDays.giftPlan(tx)));
-    const eligible = prizes.filter((p) => p.type === RewardPrizeType.BONUS_COIN || planPossible);
-    if (!eligible.length) {
+    if (!prizes.length) {
       throw new UnprocessableEntityException({
         message: 'No prize is on the wheel yet',
         details: { reason: SPIN_REASON.NO_PRIZE },
       });
     }
-    return eligible;
+    return prizes;
   }
 
   private async payOut(tx: PrismaTx, userId: string, spinId: string, prize: RewardPrize, now: Date) {
-    if (prize.type === RewardPrizeType.BONUS_COIN) {
-      const wallet = await this.wallets.walletOf(userId, tx);
-      const movement = await this.coins.credit(
-        tx,
-        wallet.id,
-        {
-          entryType: CoinEntryType.REWARD_SPIN,
-          bonusAmount: prize.bonusCoins!,
-          lotSource: CoinLotSource.REWARD_SPIN,
-          referenceType: CoinReferenceType.REWARD_SPIN,
-          referenceId: spinId,
-          description: `Reward spin: ${prize.name}`,
-        },
-        now,
-      );
-      return { bonusCoins: movement.bonusCoins, coinTransactionId: movement.transactionId };
-    }
-    const granted = await this.planDays.grant(tx, userId, prize.planDays!, now);
-    // eligiblePrizes only offers plan days when a plan can be given, inside this transaction.
-    if (!granted) {
-      throw new UnprocessableEntityException({
-        message: 'No monthly plan is on sale',
-        details: { reason: SPIN_REASON.NO_PRIZE },
-      });
-    }
-    return {
-      planDays: prize.planDays,
-      subscriptionId: granted.subscriptionId,
-      promoValueCoins: granted.promoValueCoins,
-    };
+    const wallet = await this.wallets.walletOf(userId, tx);
+    const movement = await this.coins.credit(
+      tx,
+      wallet.id,
+      {
+        entryType: CoinEntryType.REWARD_SPIN,
+        bonusAmount: prize.bonusCoins!,
+        lotSource: CoinLotSource.REWARD_SPIN,
+        referenceType: CoinReferenceType.REWARD_SPIN,
+        referenceId: spinId,
+        description: `Reward spin: ${prize.name}`,
+      },
+      now,
+    );
+    return { bonusCoins: movement.bonusCoins, coinTransactionId: movement.transactionId };
   }
 
   private async record(tx: PrismaTx, userId: string, spin: RewardSpin, prize: RewardPrize) {
-    const won =
-      prize.type === RewardPrizeType.BONUS_COIN
-        ? `${spin.bonusCoins} Xu thưởng đã vào ví.`
-        : `${spin.planDays} ngày gói Tháng đã được cộng.`;
     await this.notifications.notify(
       [userId],
       {
         type: NOTIFICATION_TYPE.REWARD_SPIN_WON,
         title: `Vòng quay: ${prize.name}`,
-        body: won,
-        link: prize.type === RewardPrizeType.BONUS_COIN ? '/wallet' : '/membership',
+        body: `${spin.bonusCoins} Xu thưởng đã vào ví.`,
+        link: '/wallet',
         payload: { spinId: spin.id, prizeId: prize.id },
       },
       tx,
@@ -243,8 +220,6 @@ export class RewardSpinService {
           prizeId: prize.id,
           prizeType: prize.type,
           bonusCoins: spin.bonusCoins,
-          planDays: spin.planDays,
-          promoValueCoins: spin.promoValueCoins,
         },
       },
       tx,

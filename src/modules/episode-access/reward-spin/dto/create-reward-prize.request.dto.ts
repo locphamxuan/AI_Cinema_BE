@@ -4,7 +4,7 @@ import { IsBoolean, IsEnum, IsInt, IsOptional, IsString, Length, Max, Min, Valid
 import { Trim } from 'src/common/validation/trim';
 import { MAX_REWARD_BONUS_COINS } from '../../daily-reward/reward-ladder';
 
-/** One slot of the reward wheel (BR-09): bonus Coins, with its chance. */
+/** One slot of the reward wheel (BR-07): bonus Coins, with its chance. */
 export class CreateRewardPrizeRequestDto {
   @ApiProperty({ example: 'bonus_50', description: 'Short key of the prize, unique; the back office makes it up' })
   @Trim()

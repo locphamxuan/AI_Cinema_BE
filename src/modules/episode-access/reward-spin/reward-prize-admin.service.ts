@@ -18,6 +18,12 @@ export const PRIZE_REASON = {
 const notFound = () =>
   new NotFoundException({ message: 'Reward prize not found', details: { reason: PRIZE_REASON.NOT_FOUND } });
 
+const coinOnly = () =>
+  new BadRequestException({
+    message: 'The reward wheel only gives bonus Coins',
+    details: { reason: PRIZE_REASON.COIN_ONLY },
+  });
+
 /**
  * The Admin's reward wheel: what a spin can win and its chance in basis points (`weight`, 10 000 = 100 %).
  * The prizes switched on always add up to exactly 100 %: a create, edit, switch or delete that breaks it is
@@ -36,13 +42,8 @@ export class RewardPrizeAdminService {
   }
 
   async create(actorId: string, dto: CreateRewardPrizeRequestDto) {
-    // BR-09: the wheel gives bonus Coins only; plan days stay in the enum for the spins already won.
-    if (dto.type !== RewardPrizeType.BONUS_COIN) {
-      throw new BadRequestException({
-        message: 'The reward wheel only gives bonus Coins',
-        details: { reason: PRIZE_REASON.COIN_ONLY },
-      });
-    }
+    // BR-92: plan days stay in the enum only for the spins already won.
+    if (dto.type !== RewardPrizeType.BONUS_COIN) throw coinOnly();
     const isActive = dto.isActive ?? true;
     return this.prisma.$transaction(async (tx) => {
       await lockWheel(tx);
@@ -81,7 +82,7 @@ export class RewardPrizeAdminService {
     return this.prisma.$transaction(async (tx) => {
       const current = await lockPrize(tx, id);
       const bonus = current.type === RewardPrizeType.BONUS_COIN;
-      if ((bonus && dto.planDays !== undefined) || (!bonus && dto.bonusCoins !== undefined)) {
+      if (!bonus && dto.bonusCoins !== undefined) {
         throw new BadRequestException({
           message: `A ${current.type} prize does not take that amount`,
           details: { reason: 'REWARD_PRIZE_AMOUNT_MISMATCH' },
@@ -89,6 +90,7 @@ export class RewardPrizeAdminService {
       }
       const isActive = dto.isActive ?? current.isActive;
       const weight = dto.weight ?? current.weight;
+      if (!bonus && isActive && !current.isActive) throw coinOnly();
       // Only a change of the chances on the wheel is checked: renaming a prize never is.
       if ((current.isActive || isActive) && (isActive !== current.isActive || weight !== current.weight)) {
         const others = await otherActiveWeights(tx, id);
@@ -115,9 +117,10 @@ export class RewardPrizeAdminService {
     }
     await this.prisma.$transaction(async (tx) => {
       await lockWheel(tx);
-      const prizes = await tx.rewardPrize.findMany({ select: { id: true, isActive: true } });
+      const prizes = await tx.rewardPrize.findMany({ select: { id: true, isActive: true, type: true } });
       const known = new Set(prizes.map((prize) => prize.id));
       if (ids.some((prizeId) => !known.has(prizeId))) throw notFound();
+      if (prizes.some((p) => ids.includes(p.id) && p.type !== RewardPrizeType.BONUS_COIN)) throw coinOnly();
       assertWheelAddsUp(dto.prizes.map((prize) => prize.weight));
       const switchedOff = prizes.filter((prize) => prize.isActive && !ids.includes(prize.id)).map((p) => p.id);
       for (const { id, weight } of dto.prizes) {

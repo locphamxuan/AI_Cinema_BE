@@ -66,7 +66,7 @@ export class SubscriptionRenewalSweep implements OnModuleInit {
       if (pastDue.length < BATCH) break;
     }
 
-    // Plans whose auto-renew was stopped end with their paid period (BR-11).
+    // Plans whose auto-renew was stopped end with their paid period (BR-09).
     for (;;) {
       const over = await this.prisma.subscription.findMany({
         where: { status: SubscriptionStatus.ACTIVE, autoRenew: false, currentPeriodEnd: { lte: now } },

@@ -3,7 +3,7 @@ import { IsBoolean, IsInt, IsOptional, IsString, Length, Max, Min } from 'class-
 import { Trim } from 'src/common/validation/trim';
 import { MAX_REWARD_BONUS_COINS } from '../../daily-reward/reward-ladder';
 
-/** Edits a prize; its type stays, so the amount edited must be the one that type uses. */
+/** Edits a prize; its type stays. */
 export class UpdateRewardPrizeRequestDto {
   @ApiPropertyOptional({ example: '80 Xu thưởng' })
   @Trim()
@@ -18,13 +18,6 @@ export class UpdateRewardPrizeRequestDto {
   @Max(MAX_REWARD_BONUS_COINS)
   @IsOptional()
   bonusCoins?: number;
-
-  @ApiPropertyOptional({ description: 'Only for a PLAN_DAYS prize' })
-  @IsInt()
-  @Min(1)
-  @Max(30)
-  @IsOptional()
-  planDays?: number;
 
   @ApiPropertyOptional({ description: 'Chance in basis points (10 000 = 100 %); the wheel must still add up to 100 %' })
   @IsInt()

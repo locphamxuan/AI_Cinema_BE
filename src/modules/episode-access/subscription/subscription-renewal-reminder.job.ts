@@ -21,7 +21,7 @@ const viMoment = (at: Date) => `${clock.format(at)} ngày ${viDate(at)}`;
 
 /**
  * `subscription-renewal.reminder` (13/12/2026): a plan that renews itself within the next three days is announced to
- * its member once per period, while it can still be cancelled (BR-05), with the Coins it will take and whether the
+ * its member once per period, while it can still be cancelled (BR-27), with the Coins it will take and whether the
  * wallet holds them, so a member is never charged, or cut off, by surprise.
  */
 @Injectable()
