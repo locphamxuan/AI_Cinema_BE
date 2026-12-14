@@ -8,6 +8,7 @@ import { Actor, bootApp, type Row, signIn } from './support/api';
 import { readyEpisode, release } from './support/media';
 import { fundWallet } from './support/members';
 import { episodesOf, projectInProduction, type ProjectDetail } from './support/projects';
+import { SubscriptionRenewalService } from 'src/modules/episode-access/subscription/subscription-renewal.service';
 
 const HOUR_MS = 3_600_000;
 const DAY_MS = 24 * HOUR_MS;
@@ -411,6 +412,58 @@ describe('Coin purchases and the monthly plan (e2e)', () => {
       expect(refused.status).toBe(422);
       expect(refused.body.error.details).toMatchObject({ reason: 'CANCELLATION_WINDOW_CLOSED' });
       expect(await prisma.subscription.findUniqueOrThrow({ where: { id } })).toMatchObject({ autoRenew: true });
+    });
+
+    it('announces a new price, keeps the old one for a renewal nobody can refuse any more, and charges that', async () => {
+      const own = await admin.post(
+        '/admin/membership-plans',
+        { code: `e2e_price_${stamp}`, name: 'Gói đổi giá e2e', period: 'MONTHLY', durationDays: 30 },
+        201,
+      );
+      const setPrice = (priceCoins: number, effectiveFrom?: string) =>
+        admin.post(`/admin/membership-plans/${own.id}/prices`, { priceCoins, effectiveFrom }, 201);
+      const join = async (member: Member) => {
+        const intent = await member.actor.post('/subscriptions', { planId: own.id }, 201);
+        expect((await postWithKey(member, `/subscriptions/${intent.id}/activate`)).status).toBe(201);
+        return intent.id;
+      };
+      const noticesOf = (member: Member) =>
+        prisma.notification.findMany({ where: { userId: member.actor.id, type: 'SUB_PRICE_CHANGED' } });
+      await setPrice(30);
+      const [early, late, stopped] = [await newMember(), await newMember(), await newMember()];
+      for (const member of [early, late, stopped]) await fund(member, 200, 0);
+      await join(early);
+      const lateId = await join(late);
+      await stopped.actor.post(`/subscriptions/${await join(stopped)}/cancel-auto-renew`, {}, 201);
+      const renewalAt = new Date(Date.now() + 23 * HOUR_MS);
+      await prisma.subscription.update({
+        where: { id: lateId },
+        data: { currentPeriodEnd: renewalAt, nextRenewalAt: renewalAt },
+      });
+
+      // Scheduled: the old price stays on sale until the new one starts.
+      await setPrice(50, new Date(Date.now() + 5 * DAY_MS).toISOString());
+      expect(await early.actor.get('/subscriptions/me')).toMatchObject({ priceCoins: 30, nextPriceCoins: 50 });
+      expect(await late.actor.get('/subscriptions/me')).toMatchObject({ nextPriceCoins: 30 });
+      const buyer = await newMember();
+      expect(await buyer.actor.post('/subscriptions', { planId: own.id }, 201)).toMatchObject({ priceCoins: 30 });
+
+      await setPrice(40); // Set now: it replaces the scheduled one.
+      expect(await prisma.membershipPlanPrice.count({ where: { planId: own.id } })).toBe(2);
+      expect(await early.actor.get('/subscriptions/me')).toMatchObject({ priceCoins: 30, nextPriceCoins: 40 });
+      expect(await late.actor.get('/subscriptions/me')).toMatchObject({ priceCoins: 30, nextPriceCoins: 30 });
+      expect(await noticesOf(early)).toHaveLength(2);
+      expect((await noticesOf(late)).map((n) => n.body)).toContainEqual(expect.stringContaining('vẫn tính 30 Xu'));
+      expect(await noticesOf(stopped)).toHaveLength(0);
+
+      const renewals = app.get(SubscriptionRenewalService);
+      await expect(renewals.renew(lateId, new Date(renewalAt.getTime() + 60_000))).resolves.toMatchObject({
+        renewed: true,
+      });
+      expect(await wallet(late)).toMatchObject({ mainBalance: 140 });
+      // The cycle after takes the new price.
+      expect(await late.actor.get('/subscriptions/me')).toMatchObject({ priceCoins: 30, nextPriceCoins: 40 });
+      await admin.patch(`/admin/membership-plans/${own.id}`, { isActive: false });
     });
 
     it('still accepts the cancellation just before the 24 h mark', async () => {
