@@ -120,7 +120,6 @@ export type AuditEntity =
   | 'Movie'
   | 'Episode'
   | 'Season'
-  | 'ProjectCreatorAssignment'
   | 'MovieIdeaFile'
   | 'ProductionCostEntry'
   | 'Studio'

@@ -1,7 +1,7 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma, SupportConversation, SupportSenderType, SupportStatus } from '@prisma/client';
 import { PrismaService, type PrismaTx } from 'src/infrastructure/prisma/prisma.service';
-import { assertStatusTransition, OPEN_SUPPORT_STATUSES } from '../shared/support-status';
+import { assertStatusTransition } from '../shared/support-status';
 
 /** A member has at most one case that is not CLOSED (partial unique index in the migration). */
 const NOT_CLOSED = { status: { not: SupportStatus.CLOSED } } satisfies Prisma.SupportConversationWhereInput;
@@ -140,9 +140,5 @@ export class SupportConversationService {
       select: { aiFailureCount: true },
     });
     return conversation.aiFailureCount;
-  }
-
-  isOpen(status: SupportStatus): boolean {
-    return OPEN_SUPPORT_STATUSES.includes(status);
   }
 }

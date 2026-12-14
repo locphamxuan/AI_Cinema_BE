@@ -378,9 +378,4 @@ describe('ContractService', () => {
     expect(signatures.assertCounterpartSigned).toHaveBeenCalledWith(prisma, 'c1', ContractDocumentSide.ADMIN);
     expect(signatures.prepare).not.toHaveBeenCalled();
   });
-
-  it('tells whether a hand-off has a signed round', async () => {
-    db.contract.count.mockResolvedValue(1);
-    await expect(service.isSigned('h1')).resolves.toBe(true);
-  });
 });

@@ -209,12 +209,6 @@ export class ContractService {
     return defaultCommission(await this.settings.get());
   }
 
-  /** Whether the hand-off has a fully signed round — the gate before it may move to IN_PROGRESS. */
-  async isSigned(handoffId: string, tx?: PrismaTx): Promise<boolean> {
-    const signed = await (tx ?? this.prisma).contract.count({ where: { handoffId, status: ContractStatus.SIGNED } });
-    return signed > 0;
-  }
-
   /** The round as the Content Manager sees it, before anything is stored: 404 unless the caller may read the project. */
   private async readable(contractId: string, user: AuthenticatedUser): Promise<Detailed> {
     const contract = await this.prisma.contract.findUnique({ where: { id: contractId }, include: CONTRACT_DETAIL });

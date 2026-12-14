@@ -11,8 +11,8 @@ export interface AuditEntry {
   projectId: string | null;
   /** null for events the system raises on its own (queue worker, scheduler) or a studio raises. */
   actorId: string | null;
-  /** 'STUDIO' for a studio on its portal link, 'GUEST' for an unauthenticated viewer: neither has an account. */
-  actorType?: 'STUDIO' | 'GUEST';
+  /** 'STUDIO' when the action comes from a studio on Studio Web. */
+  actorType?: 'STUDIO';
   payload?: Record<string, unknown>;
 }
 

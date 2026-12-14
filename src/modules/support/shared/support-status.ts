@@ -23,14 +23,6 @@ export const SUPPORT_STATUS_TRANSITIONS: Record<SupportStatus, readonly SupportS
   [SupportStatus.CLOSED]: [],
 };
 
-/** Any case the member or Staff can still act on; used by queue and ownership queries. */
-export const OPEN_SUPPORT_STATUSES: readonly SupportStatus[] = [
-  SupportStatus.AI_HANDLING,
-  SupportStatus.WAITING_FOR_STAFF,
-  SupportStatus.STAFF_HANDLING,
-  SupportStatus.RESOLVED,
-];
-
 /** The quick replies the member app renders under an AI answer (plan §5.3). */
 export const SUPPORT_QUICK_REPLY = {
   CONFIRM_RESOLVED: 'CONFIRM_RESOLVED',
