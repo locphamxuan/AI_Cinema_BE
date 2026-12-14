@@ -4,22 +4,25 @@ const NOW = new Date('2026-12-13T03:00:00Z');
 const PLAN = {
   id: 'sub1',
   userId: 'u1',
+  planId: 'p1',
   priceCoins: 99,
+  currentPeriodEnd: new Date('2026-12-15T10:00:00Z'),
   nextRenewalAt: new Date('2026-12-15T10:00:00Z'),
   cancelWindowEndsAt: new Date('2026-12-14T10:00:00Z'),
 };
 
-function setup({ reminded = 0, enoughCoins = true, missingCoins = 0, noWallet = false } = {}) {
+function setup({ reminded = 0, enoughCoins = true, missingCoins = 0, noWallet = false, newPrice = 99 } = {}) {
   const prisma = {
     subscription: { findMany: jest.fn().mockResolvedValue([PLAN]) },
     notification: { count: jest.fn().mockResolvedValue(reminded) },
+    membershipPlanPrice: { findFirst: jest.fn().mockResolvedValue({ priceCoins: newPrice }) },
   };
   const wallets = {
     affordability: noWallet
       ? jest.fn().mockRejectedValue(new Error('no wallet'))
       : jest.fn().mockResolvedValue({ enoughCoins, missingCoins }),
   };
-  type Sent = { body: string; payload: { missingCoins: number } };
+  type Sent = { body: string; payload: { missingCoins: number; priceCoins: number } };
   const notifications = { notify: jest.fn<Promise<void>, [string[], Sent]>() };
   const job = new SubscriptionRenewalReminderJob(
     prisma as never,
@@ -28,7 +31,7 @@ function setup({ reminded = 0, enoughCoins = true, missingCoins = 0, noWallet = 
     notifications as never,
     {} as never,
   );
-  return { job, prisma, notifications };
+  return { job, prisma, wallets, notifications };
 }
 
 describe('SubscriptionRenewalReminderJob (13/12/2026)', () => {
@@ -57,6 +60,15 @@ describe('SubscriptionRenewalReminderJob (13/12/2026)', () => {
       link: '/membership',
       payload: { subscriptionId: 'sub1', renewalAt: '2026-12-15T10:00:00.000Z', priceCoins: 99, missingCoins: 0 },
     });
+  });
+
+  it('names the new price, not the one the running cycle paid, once the Admin raised it', async () => {
+    const { job, wallets, notifications } = setup({ newPrice: 299 });
+    await job.remind(NOW);
+    const [, content] = notifications.notify.mock.calls[0];
+    expect(wallets.affordability).toHaveBeenCalledWith('u1', 299);
+    expect(content.body).toContain('Kỳ mới cần 299 Xu.');
+    expect(content.payload.priceCoins).toBe(299);
   });
 
   it('names the missing Coins when the wallet cannot cover the renewal', async () => {
