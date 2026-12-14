@@ -1,12 +1,13 @@
 # AI Cinema — Backend
 
-[![CI/CD](https://github.com/locphamxuan/AI_Cinema_BE/actions/workflows/ci.yml/badge.svg)](https://github.com/locphamxuan/AI_Cinema_BE/actions/workflows/ci.yml)
+[![CI/CD](https://github.com/locphamxuan/AI_Cinema_BE/actions/workflows/ci-cd.yml/badge.svg)](https://github.com/locphamxuan/AI_Cinema_BE/actions/workflows/ci-cd.yml)
 
-NestJS 11 + Prisma 7 (PostgreSQL) API of AI Cinema. MF-1 — *Movie Project Management &
-Publishing* — is implemented end to end: movies are commissioned from studios outside the
-platform, delivered, reviewed, labeled as AI content, checked for compliance, priced in Coin,
-released and browsed in the public catalog. The business rules (BR-xx) live in the root
-`docs/PROJECT_OVERVIEW.md`.
+NestJS 11 + Prisma 7 (PostgreSQL) API of AI Cinema, serving the back office (AI_Cinema_FE), Studio Web and the
+mobile app. It covers the five main flows: movie projects commissioned from partner studios (contract, delivery,
+review, AI label, compliance, pricing, release), the Coin wallet and Monthly Plan, playback on registered devices,
+the Watch Party and recommendations, and AI customer support with Staff hand-off. Business rules are cited as
+BR-01…BR-99, numbered as in Report 3; database triggers written in earlier migrations keep the older numbers in
+their error texts.
 
 Phát HLS qua CDN (Cloudflare R2 + Cloudflare CDN, URL có chữ ký, purge cache khi gỡ tập):
 xem [`docs/cdn-cloudflare-r2.md`](docs/cdn-cloudflare-r2.md).
@@ -66,20 +67,20 @@ and the AI model for offline stand-ins (`test/support/test-doubles.ts`), so neit
 
 ## CI/CD
 
-`.github/workflows/ci.yml` runs on every push and pull request:
+`.github/workflows/ci-cd.yml` runs on every push and pull request:
 
 | Job | What it checks |
 | --- | --- |
 | Lint, typecheck, unit tests, build | ESLint + Prettier without autofix, `tsc`, unit tests with coverage, `nest build` |
-| E2E tests (Postgres) | the e2e suite with coverage against a Postgres service, then that `prisma/schema` matches the migrations |
+| E2E tests (Postgres, Redis) | the e2e suite with coverage against a Postgres service, then that `prisma/schema` matches the migrations |
 | Dependency audit | no high or critical vulnerability in production dependencies |
-| Docker image | builds the `runtime` image; on `main` or a `v*` tag, once everything above is green, pushes it to `ghcr.io/locphamxuan/ai_cinema_be` and calls the deploy hook |
+| Docker image | builds the `runtime` image; on `main` or a `v*` tag, once everything above is green, pushes it to Docker Hub and deploys it to the VPS over SSH |
 
 Repository settings (*Settings → Secrets and variables → Actions*):
 
-- `DEPLOY_HOOK_URL` (secret, optional) — e.g. a Render or Railway deploy hook, called after the
-  image is pushed. The deployed container runs `npx prisma migrate deploy` first if the host
-  allows a release command; otherwise run the `migrate` target of the Dockerfile.
+- `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN` — where the image is pushed.
+- `VPS_HOST`, `VPS_USER`, `VPS_SSH_PRIVATE_KEY` — the server that pulls and restarts it; the container runs
+  `npx prisma migrate deploy` before it starts.
 
 ## Code layout
 
@@ -90,13 +91,18 @@ src/
                      hls (playlist parsing and the quality ladder shared by ingest and playback)
   config/            typed configuration, checked at start-up
   infrastructure/    Prisma, object storage (local / S3-R2), job queue (BullMQ or in-process), mailer,
-                     media (FFmpeg/ffprobe processor used by media-ingest and ads)
+                     media (FFmpeg/ffprobe processor used by media-ingest), AI model client
   modules/
     identity/        auth, user, access-control (accounts, sessions, RBAC)
-    platform/        notification, audit-log, email outbox, genre, policy, platform-setting
-    production/      MF-1: movie-project, production-fee, project-access, studio-handoff,
-                     media-ingest, content-review, publishing
-    catalog/         public catalog (Guests and Members)
+    platform/        notification, audit-log, email outbox (password-reset codes), finance, genre, policy,
+                     platform-setting
+    production/      MF-1: movie-project, script, production-cost, project-access, studio, contract,
+                     studio-handoff, studio-portal, media-ingest, content-review, publishing
+    episode-access/  MF-2: Coin wallet, VNPay top-up, episode purchase, Monthly Plan, check-in, reward wheel
+    playback/        MF-3/MF-4: devices, playback access and signed HLS sessions, watch progress, watch rooms
+    catalog/, home-feed/, recommendation/, user-preference/, viewing-history/
+                     what Members browse, the home feed and the rule-based recommendations (BR-59)
+    support/         MF-5: AI chat over the knowledge base, Staff cases, AI console
 prisma/              schema/*.prisma (one file per area), migrations/
 test/                e2e suite (supertest against a real Postgres, plus Redis for the queue suite)
 ```
@@ -104,8 +110,8 @@ test/                e2e suite (supertest against a real Postgres, plus Redis fo
 A module keeps its controller (HTTP only), services (one transaction per write), `dto/` and unit
 specs (`<file>.spec.ts` next to the file they test) together; a large module splits into
 sub-folders by concern, e.g. `media-ingest/pipeline`, `media-ingest/hls`,
-`movie-project/change-request`. Imports inside a module are relative, across modules they start
-with `src/`. A new main flow (MF-2…MF-5) gets its own group under `modules/`.
+`media-ingest/pipeline`. Imports inside a module are relative, across modules they start
+with `src/`.
 
 ## MF-1 modules
 
@@ -113,12 +119,12 @@ All under `src/modules/production/` except `catalog`.
 
 | Module | Steps | What it does |
 | --- | --- | --- |
-| `movie-project`, `production-cost`, `cost-request` | 1–2 | projects, seasons, episodes, idea files, production budget in VND set by the Admin, Reviewer requests for more cost, Admin change proposals (BR-10) |
-| `studio-handoff` | 3–4 | hand-off to a studio with a brief PDF by email offering a fixed VND fee within the budget left, studio changes, deadlines and overdue alerts |
-| `media-ingest` | 5–7 | deliveries by upload, HLS link or import URL (SSRF-safe), FFmpeg HLS ladder, link checks |
+| `movie-project`, `production-cost`, `script` | 1–2 | projects owned by their Content Manager (BR-10), seasons, episodes, idea files, budget in VND (BR-40, BR-41), scripts per episode (BR-50) |
+| `studio`, `contract`, `studio-handoff`, `studio-portal` | 3–4 | studio catalog and STUDIO accounts, contract PDF filled from the project and signed with signature images (BR-65, BR-66, BR-78), hand-off and studio change (BR-51, BR-52), the API Studio Web calls |
+| `media-ingest` | 5–7 | direct upload of MP4/MOV to storage (BR-67), FFmpeg HLS ladder with AES-128, versions (BR-12) |
 | `content-review` | 8–11 | review, AI label (BR-35) and the four compliance items (BR-37) |
 | `publishing` | 12–16 | Coin price and price alerts (BR-42), scheduling, releases, take-downs to fix or for good (BR-49) |
-| `catalog` | — | public catalog for Guests and Members (BR-55) |
+| `catalog` | — | catalog, hearts and saved movies for signed-in Members (BR-55) |
 
 The publish gate (BR-16) is also enforced by database triggers, so no code path can release an
 episode without an approved, labeled, compliant and priced version.
@@ -130,4 +136,8 @@ episode without an approved, labeled, compliant and priced version.
 | Media processing | With `REDIS_URL` deliveries are queued (BullMQ, retries) and the client polls `GET /media-assets/:id`; without Redis they run inside the request. | `REDIS_URL`, `MEDIA_PIPELINE`, `MEDIA_CONCURRENCY` |
 | Scheduled releases | due releases are published every 30 s | `PUBLICATION_SWEEP_MS` (0 = off) |
 | Overdue episodes | episodes past their due date are flagged once | `OVERDUE_SWEEP_MS` |
-| External HLS links | links of approved episodes are re-checked; a dead link is reported | `HLS_CHECK_MS` |
+| External HLS links | links of approved episodes delivered before direct upload are re-checked | `HLS_CHECK_MS` |
+| Monthly Plan | renewals and retries, then the reminder 3 days before a renewal | `SUBSCRIPTION_RENEWAL_SWEEP_MS`, `SUBSCRIPTION_REMINDER_SWEEP_MS` |
+| Payments | pending VNPay top-ups are checked and reconciled | `COIN_TOPUP_SWEEP_MS`, `PAYMENT_RECONCILE_SWEEP_MS` |
+| Playback | timed-out sessions are closed and old ones purged | `STREAMING_SESSION_SWEEP_MS`, `STREAMING_SESSION_RETENTION_SWEEP_MS` |
+| Support | inactive resolved cases are closed | `SUPPORT_AUTO_CLOSE_SWEEP_MS` |
