@@ -36,7 +36,6 @@ model Episode {
     /// BR-26: null until the Content Manager prices the episode.
     coinPrice             Int?          @map("coin_price")
     /// Set by the Content Manager: free for Members without a plan; clears the Coin price.
-    isFreeForMember       Boolean       @default(false) @map("is_free_for_member")
     /// BR-49: taken down to be fixed; players show it as under maintenance. Null once released again.
     revisionStartedAt     DateTime?     @map("revision_started_at") @db.Timestamptz(6)
     /// MF-1 (07/11/2026): the Content Manager confirmed the approved, labeled and compliant version as the Final Film
