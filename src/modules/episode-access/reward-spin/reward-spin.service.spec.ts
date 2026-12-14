@@ -148,6 +148,14 @@ describe('RewardSpinService', () => {
     expect(tx.rewardPrize.findMany).toHaveBeenCalledWith({ where: { id: { in: ['p-bonus'] }, ...onWheel } });
   });
 
+  it('refuses a spin when only a plan-days prize of an older wheel is switched on (BR-92)', async () => {
+    tx.$queryRaw.mockResolvedValue([{ id: 'p-days' }]);
+    tx.rewardPrize.findMany.mockResolvedValue([]);
+
+    await expect(service.spin('u1')).rejects.toMatchObject({ response: { details: { reason: SPIN_REASON.NO_PRIZE } } });
+    expect(tx.rewardSpin.updateMany).not.toHaveBeenCalled();
+  });
+
   it('refuses when the member has no spin left', async () => {
     prisma.rewardSpin.findFirst.mockResolvedValue(null);
 
