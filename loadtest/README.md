@@ -50,6 +50,12 @@ Chạy trên máy cá nhân nhưng đẩy kết quả lên Grafana Cloud k6 (das
 k6 cloud run --local-execution -e BASE_URL=... -e EPISODE_ID=... -e VUS=50 loadtest/streaming.k6.js
 ```
 
+Phát tải từ máy chủ của Grafana (khi mạng của máy cá nhân không đủ băng thông: mỗi người xem 720p cần khoảng 3 Mbit/s). Bỏ `--local-execution`; các biến `-e`, gồm cả mật khẩu, sẽ được gửi lên Grafana Cloud:
+
+```bash
+k6 cloud run -e BASE_URL=... -e EPISODE_ID=... -e EMAIL=... -e PASSWORD=... -e DEVICE_ID=<uuid> -e VUS=50 loadtest/streaming.k6.js
+```
+
 | Biến | Mặc định | Ý nghĩa |
 |---|---|---|
 | `VUS` | 10 | Số người xem đồng thời (N) |
@@ -59,6 +65,7 @@ k6 cloud run --local-execution -e BASE_URL=... -e EPISODE_ID=... -e VUS=50 loadt
 | `QUALITY` | rendition đầu tiên | Ví dụ `720p` |
 | `USER_PREFIX`, `USER_DOMAIN`, `USER_PASSWORD` | `loadtest`, `aicinema.test`, `Loadtest@123` | Tài khoản test |
 | `REGISTER` | 0 | Đặt 1 để tự đăng ký tài khoản còn thiếu |
+| `LOAD_ZONE` | `amazon:sg:singapore` | Vùng phát tải, chỉ dùng với `k6 cloud run` |
 | `DEVICE_PLATFORM` | ANDROID | Phải nằm trong `DEVICE_ALLOWED_PLATFORMS` |
 
 ## Đọc kết quả (bằng chứng)

@@ -46,8 +46,15 @@ const timeToFirstSegment = new Trend('time_to_first_segment', true);
 const segmentStall = new Rate('segment_stall');
 const heartbeatOk = new Rate('heartbeat_ok');
 
+// Only read by `k6 cloud run`: where Grafana generates the load (near the viewers by default).
+const LOAD_ZONE = __ENV.LOAD_ZONE || 'amazon:sg:singapore';
+
 export const options = {
-  setupTimeout: '30m',
+  cloud: {
+    name: `AI Cinema streaming ${VUS} viewers${FETCH_SEGMENTS ? '' : ' (API only)'}`,
+    distribution: { viewers: { loadZone: LOAD_ZONE, percent: 100 } },
+  },
+  setupTimeout: SHARED ? '1m' : '30m', // Grafana Cloud allows 10m at most
   scenarios: {
     viewers: {
       executor: 'per-vu-iterations',
