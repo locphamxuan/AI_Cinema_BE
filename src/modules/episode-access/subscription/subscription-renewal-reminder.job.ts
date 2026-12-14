@@ -1,23 +1,16 @@
 import { Inject, Injectable, OnModuleInit } from '@nestjs/common';
 import { SubscriptionStatus } from '@prisma/client';
 import { APP_CONFIG, type AppConfig } from 'src/config/app-config';
-import { businessDate } from 'src/common/time/business-day';
+import { viDate, viMoment } from 'src/common/time/vi-moment';
 import { PrismaService } from 'src/infrastructure/prisma/prisma.service';
 import { JobQueue } from 'src/infrastructure/queue/job-queue.service';
 import { NotificationService } from 'src/modules/platform/notification/notification.service';
 import { NOTIFICATION_TYPE } from 'src/modules/platform/notification/notification-types';
 import { WalletService } from '../coin-wallet/wallet.service';
+import { renewalPrice } from '../membership-plan/plan-price';
 
 /** How long before the renewal the member is reminded (13/12/2026). */
 export const RENEWAL_REMINDER_LEAD_MS = 3 * 86_400_000;
-
-/** "2026-12-13" → "13/12/2026". */
-const viDate = (at: Date) => businessDate(at).split('-').reverse().join('/');
-
-const clock = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit' });
-
-/** "14:30 ngày 13/12/2026", Vietnam time. */
-const viMoment = (at: Date) => `${clock.format(at)} ngày ${viDate(at)}`;
 
 /**
  * `subscription-renewal.reminder` (13/12/2026): a plan that renews itself within the next three days is announced to
@@ -49,7 +42,15 @@ export class SubscriptionRenewalReminderJob implements OnModuleInit {
         nextRenewalAt: { gt: now, lte: new Date(now.getTime() + RENEWAL_REMINDER_LEAD_MS) },
         cancelWindowEndsAt: { gt: now },
       },
-      select: { id: true, userId: true, priceCoins: true, nextRenewalAt: true, cancelWindowEndsAt: true },
+      select: {
+        id: true,
+        userId: true,
+        planId: true,
+        priceCoins: true,
+        currentPeriodEnd: true,
+        nextRenewalAt: true,
+        cancelWindowEndsAt: true,
+      },
     });
 
     let reminded = 0;
@@ -66,7 +67,8 @@ export class SubscriptionRenewalReminderJob implements OnModuleInit {
         },
       });
       if (already) continue;
-      const wallet = await this.wallets.affordability(plan.userId, plan.priceCoins).catch(() => null);
+      const price = await renewalPrice(this.prisma, plan, plan.cancelWindowEndsAt!, now);
+      const wallet = await this.wallets.affordability(plan.userId, price).catch(() => null);
       const shortfall = wallet && !wallet.enoughCoins ? wallet.missingCoins : 0;
       // A wallet that cannot be read is left out of the message rather than guessed.
       const coins = !wallet
@@ -78,10 +80,10 @@ export class SubscriptionRenewalReminderJob implements OnModuleInit {
         type: NOTIFICATION_TYPE.SUB_RENEWAL_REMINDER,
         title: `Gói Tháng sẽ tự gia hạn ngày ${viDate(plan.nextRenewalAt!)}`,
         body:
-          `Kỳ mới cần ${plan.priceCoins} Xu.${coins}` +
+          `Kỳ mới cần ${price} Xu.${coins}` +
           ` Bạn vẫn có thể huỷ tự gia hạn trước ${viMoment(plan.cancelWindowEndsAt!)}.`,
         link: '/membership',
-        payload: { subscriptionId: plan.id, renewalAt, priceCoins: plan.priceCoins, missingCoins: shortfall },
+        payload: { subscriptionId: plan.id, renewalAt, priceCoins: price, missingCoins: shortfall },
       });
       reminded += 1;
     }
