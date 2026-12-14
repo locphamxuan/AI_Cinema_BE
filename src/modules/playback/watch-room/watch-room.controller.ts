@@ -28,7 +28,7 @@ export class WatchRoomController {
   ) {}
 
   @Post()
-  @ApiOperation({ summary: 'Create a watch room for an episode; the Host passes the paywall gate too (BR-69)' })
+  @ApiOperation({ summary: 'Create a watch room for an episode; the Host passes the paywall gate too (BR-60)' })
   @ApiOkResponse({ type: WatchRoomResponseDto })
   create(
     @CurrentUser() user: AuthenticatedUser,

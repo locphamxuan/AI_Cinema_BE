@@ -3,7 +3,7 @@ import { PolicyType, RewardPrizeType } from '@prisma/client';
 /** Data the e2e database needs; a real database gets it from the Admin through the platform. */
 export const E2E_GENRES = ['Hành động', 'Kinh dị', 'Tình cảm'];
 
-/** BR-05/BR-09: the default check-in ladder (bonus Coins only); day 7 is the spin milestone. */
+/** BR-04/BR-07: the default check-in ladder (bonus Coins only); day 7 is the spin milestone. */
 export const E2E_REWARD_RULES = [5, 5, 10, 10, 15, 15, 30].map((bonusCoins, index) => ({
   code: `streak_day_${index + 1}`,
   name: `Ngày thứ ${index + 1} trong chuỗi`,
@@ -12,7 +12,7 @@ export const E2E_REWARD_RULES = [5, 5, 10, 10, 15, 15, 30].map((bonusCoins, inde
   grantsSpin: index === 6,
 }));
 
-/** BR-09: the default reward wheel; each weight is a chance in basis points and they add up to 10 000 (100 %). */
+/** BR-07: the default reward wheel; each weight is a chance in basis points and they add up to 10 000 (100 %). */
 export const E2E_REWARD_PRIZES: {
   code: string;
   name: string;

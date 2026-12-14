@@ -50,7 +50,7 @@ export async function release<T = Row>(manager: Actor, path: string, body: objec
   return manager.post<T>(path, body, status);
 }
 
-/** 2026-11-28: the Content Manager of the project prices an episode (BR-29) and flags it free (BR-03). */
+/** 2026-11-28: the Content Manager of the project prices an episode (BR-26) and flags it free (BR-03). */
 export async function priceEpisode(
   manager: Actor,
   episodeId: string,

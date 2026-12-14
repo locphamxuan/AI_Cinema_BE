@@ -49,7 +49,7 @@ describe('Content review, AI label and compliance (e2e)', () => {
   // MF-1 §5: the Content Manager works with the studio directly; its account hears about every decision.
   const studioBell = async () => (await studioOf(project.id).get<Bell>('/notifications?limit=100')).data;
 
-  it('shows the Content Manager the disclosure and how far the length is from the target (BR-31)', async () => {
+  it('shows the Content Manager the disclosure and how far the length is from the target (BR-28)', async () => {
     const v1 = await deliver(creator, episodeId(0));
     const sheet = await reviewer.get<Sheet>(`/media-assets/${v1.id}/review-sheet`);
 
@@ -65,7 +65,7 @@ describe('Content review, AI label and compliance (e2e)', () => {
     await otherReviewer.get(`/media-assets/${v1.id}/review-sheet`, 404);
   });
 
-  it('is decided only by the Content Manager in charge; changes need feedback for the studio (BR-18)', async () => {
+  it('is decided only by the Content Manager in charge; changes need feedback for the studio (BR-15)', async () => {
     const [v1] = await reviewer.get<Sheet[]>(`/episodes/${episodeId(0)}/media`);
     const path = `/media-assets/${v1.id}/reviews`;
     await creator.post(path, { decision: 'APPROVED' }, 404);
@@ -103,7 +103,7 @@ describe('Content review, AI label and compliance (e2e)', () => {
     );
   });
 
-  it('labels the approved version under the Article 44 policy before any compliance check (BR-40)', async () => {
+  it('labels the approved version under the Article 44 policy before any compliance check (BR-35)', async () => {
     const [v2] = await reviewer.get<Sheet[]>(`/episodes/${episodeId(0)}/media`);
     await reviewer.post(`/media-assets/${v2.id}/compliance-checks`, ALL_CLEAR, 409);
     await creator.post(`/media-assets/${v2.id}/ai-content-labels`, LABEL, 404);
@@ -115,7 +115,7 @@ describe('Content review, AI label and compliance (e2e)', () => {
     expect(sheet.aiContentLabel!.policy.name).toBe('Quy định gắn nhãn nội dung do AI tạo');
   });
 
-  it('sends the version back when a compliance item fails (BR-42)', async () => {
+  it('sends the version back when a compliance item fails (BR-37)', async () => {
     const [v2] = await reviewer.get<Sheet[]>(`/episodes/${episodeId(0)}/media`);
     await reviewer.post(
       `/media-assets/${v2.id}/compliance-checks`,

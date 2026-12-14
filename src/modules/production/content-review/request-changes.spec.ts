@@ -32,7 +32,7 @@ function setup() {
   return { service, tx, notifications, asset };
 }
 
-describe('ContentReviewService.requestChanges (BR-18, MF-1 §5)', () => {
+describe('ContentReviewService.requestChanges (BR-15, MF-1 §5)', () => {
   it("tells the studio's accounts directly", async () => {
     const { service, tx, notifications, asset } = setup();
     await service.requestChanges(tx as never, asset, 'rev', 'Sửa cảnh 3');

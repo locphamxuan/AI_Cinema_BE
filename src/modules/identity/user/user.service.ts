@@ -21,7 +21,7 @@ export class UserService {
     private readonly sessions: SessionTokenService,
   ) {}
 
-  /** Staff holding only member:ops.read see members and nothing else (BR-20). */
+  /** Staff holding only member:ops.read see members and nothing else (BR-17). */
   async findAll(query: PaginateQuery, caller: AuthenticatedUser) {
     const canReadStaff = (await this.accessControl.permissionsOf(caller.role)).has(PERMISSION.USER_READ);
     return paginate(query, this.prisma.user, {

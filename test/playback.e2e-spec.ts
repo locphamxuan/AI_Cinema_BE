@@ -38,7 +38,7 @@ describe('Playback viewing experience (e2e)', () => {
     const { devices } = await member.get<{ devices: { id: string }[] }>('/devices');
     for (const device of devices) await member.call('delete', `/devices/${device.id}`, undefined, 204);
     project = await projectInProduction(reviewer, 3);
-    // The release gate asks for both before an episode goes out (BR-19).
+    // The release gate asks for both before an episode goes out (BR-16).
     await reviewer.patch(`/projects/${project.id}`, {
       synopsis: 'Một nhóm bạn đi tìm tín hiệu lạ phát ra từ trạm vũ trụ bỏ hoang.',
     });

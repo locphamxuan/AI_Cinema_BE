@@ -64,7 +64,7 @@ describe('AccessDecisionService.decide', () => {
     );
   });
 
-  it('answers UNDER_REVISION for an episode under maintenance, without handoff or prices (BR-56)', async () => {
+  it('answers UNDER_REVISION for an episode under maintenance, without handoff or prices (BR-49)', async () => {
     prisma.episode.findFirst.mockResolvedValue(episode({ revisionStartedAt: new Date(), approvedMediaAsset: null }));
 
     await expect(service.decide('ep-1', 'u1')).resolves.toMatchObject({
@@ -179,7 +179,7 @@ describe('AccessDecisionService.decide', () => {
     });
   });
 
-  it('only counts a plan whose paid period has not ended (BR-11)', async () => {
+  it('only counts a plan whose paid period has not ended (BR-09)', async () => {
     await service.decide('ep-1', 'u1');
 
     expect(prisma.subscription.findFirst).toHaveBeenCalledWith(

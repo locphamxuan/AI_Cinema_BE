@@ -23,7 +23,7 @@ const SEND_JOB = 'email.send';
 
 /**
  * Outbox of the emails the platform sends: only the password-reset codes members ask for
- * (BR-53; studios read their notices on Studio Web since 03/12/2026). The message is written with the
+ * (BR-47; studios read their notices on Studio Web since 03/12/2026). The message is written with the
  * change that causes it, then delivered by a background job with retries; a message that
  * still fails is marked FAILED (the member simply asks for a new code).
  */

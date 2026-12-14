@@ -186,7 +186,7 @@ describe('Studio contract and hand-off (e2e)', () => {
     await creator.post(path, swap, 404);
     await manager.post(path, { studioId: next.id, offeredFeeVnd: 70_000_000 }, 400);
     await manager.post(path, { ...swap, studioId: inactive.id }, 409);
-    // BR-59: the old studio keeps what it was paid; the rest of its 40M returns to the 60M left.
+    // BR-52: the old studio keeps what it was paid; the rest of its 40M returns to the 60M left.
     await manager.post(path, { ...swap, forfeitedVnd: 50_000_000 }, 400);
     await manager.post(path, { ...swap, forfeitedVnd: 31_000_000 }, 409);
     const history = await manager.post<Handoff[]>(path, { ...swap, forfeitedVnd: 30_000_000 });
@@ -204,7 +204,7 @@ describe('Studio contract and hand-off (e2e)', () => {
     expect(detail.studio?.id).toBe(next.id);
   });
 
-  it('flags an overdue episode once to the Content Manager and the studio (BR-38)', async () => {
+  it('flags an overdue episode once to the Content Manager and the studio (BR-33)', async () => {
     // The first episode was delivered; the second still waits for the studio.
     const [, second] = episodesOf(project);
     await app

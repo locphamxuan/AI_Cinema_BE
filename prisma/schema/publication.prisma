@@ -4,14 +4,14 @@ enum UnpublishReason {
   BROKEN_SOURCE
 }
 
-/// BR-56: REVISION = taken down to be fixed and released again; REMOVAL = taken down for good (BR-52 refund).
+/// BR-49: REVISION = taken down to be fixed and released again; REMOVAL = taken down for good (BR-46 refund).
 enum UnpublishMode {
   REVISION
   REMOVAL
 }
 
 
-/// Publishing of one episode with the reviewed media version (BR-14, BR-19).
+/// Publishing of one episode with the reviewed media version (BR-12, BR-16).
 model Publication {
   id              String           @id @default(uuid()) @db.Uuid
   episodeId       String           @map("episode_id") @db.Uuid

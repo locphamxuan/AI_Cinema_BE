@@ -26,7 +26,7 @@ interface Spin {
   prize: { id: string; type: string } | null;
 }
 
-/** Daily check-in pays bonus Coins only (BR-05); its milestone day earns a reward spin (BR-09). */
+/** Daily check-in pays bonus Coins only (BR-04); its milestone day earns a reward spin (BR-07). */
 describe('Daily check-in and the reward wheel (e2e)', () => {
   let app: INestApplication<App>;
   let prisma: PrismaService;
@@ -190,7 +190,7 @@ describe('Daily check-in and the reward wheel (e2e)', () => {
       { features: { maxRegisteredDevices: 1, maxConcurrentStreams: 2 } },
       400,
     );
-    // Nor lets an account add fewer new devices in 30 days than it registers (BR-34, 10/12/2026).
+    // Nor lets an account add fewer new devices in 30 days than it registers (BR-29, 10/12/2026).
     await admin.patch(
       `/admin/membership-plans/${plan.id}`,
       { features: { maxRegisteredDevices: 4, maxNewDevicesPer30Days: 3 } },

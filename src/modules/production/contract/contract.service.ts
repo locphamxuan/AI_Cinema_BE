@@ -68,7 +68,7 @@ export class ContractService {
   }
 
   /**
-   * BR-59 studio change: the rounds still being negotiated are SUPERSEDED (a SIGNED one stays as history) and
+   * BR-52 studio change: the rounds still being negotiated are SUPERSEDED (a SIGNED one stays as history) and
    * the new studio gets a template for the hand-off waiting on it. The studio reads the brief on Studio Web.
    */
   async sendForStudioChange(

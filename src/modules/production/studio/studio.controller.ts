@@ -23,7 +23,7 @@ import { StudioService } from './studio.service';
 
 const ID = new ParseUUIDPipe({ version: '4' });
 
-/** Catalog of partner studios (BR-59): the Admin keeps it and opens each studio's login accounts. */
+/** Catalog of partner studios (BR-52): the Admin keeps it and opens each studio's login accounts. */
 @ApiTags('studios')
 @ApiBearerAuth()
 @Controller('studios')

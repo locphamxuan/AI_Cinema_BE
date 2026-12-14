@@ -10,7 +10,7 @@ import { assertProjectStatus, OPEN_PROJECT_STATUSES } from 'src/modules/producti
 
 /**
  * MF-1 (2026-11-28): the Content Manager of the project prices each episode and flags which ones are free before
- * publishing (BR-29, BR-03/BR-19). The price must sit inside the Coin range the Admin sets (BR-47); a later change of
+ * publishing (BR-26, BR-03/BR-16). The price must sit inside the Coin range the Admin sets (BR-42); a later change of
  * the range leaves the prices already set alone. Free access is only defined for Members.
  */
 const RELEASED: EpisodeStatus[] = [EpisodeStatus.PUBLISHED, EpisodeStatus.SCHEDULED];

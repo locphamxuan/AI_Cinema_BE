@@ -22,7 +22,7 @@ interface Refund {
 
 /**
  * One Coin payment is refunded as a whole and once (24/11/2026): a purchase that took main Coins and
- * several bonus lots is paid back from any of its rows, main as main and bonus as bonus (BR-01, BR-52),
+ * several bonus lots is paid back from any of its rows, main as main and bonus as bonus (BR-24, BR-46),
  * a second or simultaneous refund is a 409, and what the payment bought is taken back with it.
  */
 describe('Refunding a Coin payment (e2e)', () => {

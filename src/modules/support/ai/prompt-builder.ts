@@ -9,7 +9,7 @@ export interface PromptHistoryLine {
 
 /**
  * Business rules that hold whatever the Knowledge Base says, so an article an Admin forgot to
- * update cannot bring an old rule back (BR-01, BR-27, BR-30, BR-52, BR-82, BR-83).
+ * update cannot bring an old rule back (BR-01, BR-24, BR-27, BR-46, BR-72, BR-73).
  */
 export const CURRENT_RULES: readonly string[] = [
   'QUY TẮC HIỆN HÀNH (luôn đúng):',

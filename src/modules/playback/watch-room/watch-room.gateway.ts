@@ -45,7 +45,7 @@ import {
 type SocketData = { userId?: string; roomId?: string };
 
 /**
- * Watch Party gateway (BR-69): the Host drives, everyone follows. Handshake = access JWT; one seat
+ * Watch Party gateway (BR-60): the Host drives, everyone follows. Handshake = access JWT; one seat
  * per member per room (5.2); 5 s heartbeat (2.2); 45 s Host grace (3.1); pause → vote (3.3).
  */
 @WebSocketGateway({ namespace: 'watch', cors: { origin: '*', credentials: true }, transports: ['websocket'] })
@@ -84,7 +84,7 @@ export class WatchRoomGateway implements OnGatewayInit, OnGatewayConnection, OnG
     );
   }
 
-  /** The member of a handshake token: a valid access token of an active Member account (BR-69), else it throws. */
+  /** The member of a handshake token: a valid access token of an active Member account (BR-60), else it throws. */
   private memberOf(token: string): Promise<string> {
     return memberOfToken(this.jwt, this.config.jwt, this.prisma, token);
   }

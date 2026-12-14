@@ -50,7 +50,7 @@ describe('Pricing and publishing (e2e)', () => {
   const bellOf = async (actor: Actor, type: string) =>
     (await actor.get<Bell>('/notifications?limit=100')).data.filter((n) => n.type === type);
 
-  it('lets only the Content Manager price an episode, inside the Admin range (BR-29, BR-47)', async () => {
+  it('lets only the Content Manager price an episode, inside the Admin range (BR-26, BR-42)', async () => {
     const path = `/episodes/${episodeId(0)}/coin-price`;
     await creator.patch(path, { coinPrice: 10 }, 404);
     await admin.patch(path, { coinPrice: 10 }, 403);
@@ -76,7 +76,7 @@ describe('Pricing and publishing (e2e)', () => {
     await reviewer.patch(`/episodes/${episodeId(0)}/coin-price`, { coinPrice: 10 });
   });
 
-  it('refuses to release an episode that misses anything of BR-19, and says what', async () => {
+  it('refuses to release an episode that misses anything of BR-16, and says what', async () => {
     type Refusal = { error: { message: string; details?: string[] } };
     const path = `/episodes/${episodeId(0)}/publications`;
     const early = await release<Refusal>(reviewer, path, {}, 409);
@@ -117,7 +117,7 @@ describe('Pricing and publishing (e2e)', () => {
     expect((await bellOf(admin, 'EPISODE_PUBLISHED')).some((n) => n.payload.publicationId === scheduled.id)).toBe(true);
   });
 
-  it('is blocked by the database too: no code path can publish around the gate (BR-19)', async () => {
+  it('is blocked by the database too: no code path can publish around the gate (BR-16)', async () => {
     // Episode 1 is ready (the project releases only when every episode is finished), so the write also drops its
     // Coin price: the trigger must still refuse it and leave the row as it was.
     const prisma = app.get(PrismaService);
@@ -157,7 +157,7 @@ describe('Pricing and publishing (e2e)', () => {
     expect(await statusOf(0)).toBe('PUBLISHED');
   });
 
-  it('cancels a scheduled release, and completes the project once every episode is out (BR-38)', async () => {
+  it('cancels a scheduled release, and completes the project once every episode is out (BR-33)', async () => {
     // MF-1 §5–6: the Content Manager publishes only a Final Film it confirmed, and may withdraw the confirmation.
     const path = `/episodes/${episodeId(1)}/publications`;
     await admin.post(path, {}, 403);

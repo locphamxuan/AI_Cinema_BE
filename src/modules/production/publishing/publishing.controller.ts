@@ -28,7 +28,7 @@ export class PublishingController {
 
   @Patch('episodes/:episodeId/coin-price')
   @RequirePermission(PERMISSION.EPISODE_PRICE)
-  @ApiOperation({ summary: 'Set the Coin price; outside the Admin range it is kept and flagged (BR-29, BR-47)' })
+  @ApiOperation({ summary: 'Set the Coin price; outside the Admin range it is kept and flagged (BR-26, BR-42)' })
   setPrice(
     @Param('episodeId', ID) episodeId: string,
     @Body() dto: SetCoinPriceRequestDto,
@@ -78,7 +78,7 @@ export class PublishingController {
 
   @Post('episodes/:episodeId/publications')
   @RequirePermission(PERMISSION.EPISODE_PUBLISH)
-  @ApiOperation({ summary: 'Publish now, or schedule (again) at scheduledAt (steps 12–14, BR-19)' })
+  @ApiOperation({ summary: 'Publish now, or schedule (again) at scheduledAt (steps 12–14, BR-16)' })
   publish(
     @Param('episodeId', ID) episodeId: string,
     @Body() dto: PublishEpisodeRequestDto,

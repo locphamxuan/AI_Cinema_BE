@@ -62,7 +62,7 @@ describe('PricingService', () => {
     );
   });
 
-  it('refuses a price outside the Admin range and saves nothing (BR-47)', async () => {
+  it('refuses a price outside the Admin range and saves nothing (BR-42)', async () => {
     for (const price of [4, 80]) {
       await expect(service.setPrice('e1', price, ADMIN)).rejects.toMatchObject({
         response: { details: { reason: 'PRICE_OUT_OF_RANGE', rangeMin: 5, rangeMax: 50 } },

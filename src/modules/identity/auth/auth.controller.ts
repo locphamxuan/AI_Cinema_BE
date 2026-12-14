@@ -34,7 +34,7 @@ export class AuthController {
   @Public()
   @Throttle(authRateLimit)
   @Post('register')
-  @ApiOperation({ summary: 'Create a member account (18+, BR-54) and sign it in' })
+  @ApiOperation({ summary: 'Create a member account (18+, BR-48) and sign it in' })
   @ApiOkResponse({ type: AuthSessionDto })
   register(@Body() dto: RegisterRequestDto, @Headers('x-device-id') device?: string) {
     return this.authService.register(dto, deviceKeyOf(device));

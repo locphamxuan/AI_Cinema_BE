@@ -25,7 +25,7 @@ const LIVE_SESSION_VIEW = {
 /**
  * MF-4 for the member managing their own devices: the registered devices and live streams
  * next to the limits of the plan they are on, removing a device and ending a stream elsewhere
- * to free a slot (BR-34). Ending a stream marks it KICKED; its player sees SESSION_NOT_ACTIVE
+ * to free a slot (BR-29). Ending a stream marks it KICKED; its player sees SESSION_NOT_ACTIVE
  * on the next heartbeat.
  */
 @Injectable()
@@ -41,7 +41,7 @@ export class DeviceService {
   ) {}
 
   /**
-   * Registers the install a member just signed in on (BR-34), so every phone of the account shows in the device list
+   * Registers the install a member just signed in on (BR-29), so every phone of the account shows in the device list
    * from the start, not only after its first play. Over the plan's limit it is refused with DEVICE_LIMIT_REACHED.
    */
   async registerThis(userId: string, device: DeviceIdentity | undefined) {

@@ -10,7 +10,7 @@ const trimmed = ({ value }: { value: unknown }) => (typeof value === 'string' ? 
  * studio already on record, named by `studioId`. A known email reuses that studio.
  */
 class StudioChoiceDto {
-  @ApiPropertyOptional({ description: "A studio already on record; defaults to the project's studio (BR-59)." })
+  @ApiPropertyOptional({ description: "A studio already on record; defaults to the project's studio (BR-52)." })
   @IsUUID('4')
   @IsOptional()
   studioId?: string;

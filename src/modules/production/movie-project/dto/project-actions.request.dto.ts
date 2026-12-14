@@ -37,7 +37,7 @@ export class UpdateEpisodeRequestDto {
   @IsOptional()
   script?: string | null;
 
-  @ApiPropertyOptional({ description: 'Can change until the episode is approved (BR-31).' })
+  @ApiPropertyOptional({ description: 'Can change until the episode is approved (BR-28).' })
   @IfSent()
   @IsInt()
   @Min(1)
@@ -64,7 +64,7 @@ export class UpdateSeasonRequestDto {
   @ApiPropertyOptional({
     example: '2026-12-01',
     nullable: true,
-    description: 'The day the season is released; null clears it (BR-60).',
+    description: 'The day the season is released; null clears it (BR-53).',
   })
   @IsCalendarDay()
   @IsOptional()

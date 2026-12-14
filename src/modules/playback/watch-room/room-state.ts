@@ -2,7 +2,7 @@ import { ConflictException } from '@nestjs/common';
 import { WatchRoomStatus } from '@prisma/client';
 import { WatchRoomResponseDto, type ParticipantDto } from './dto/watch-room.dto';
 
-/** The room closes 15 min after the episode ends or the Host leaves (BR-69); every Host sync extends it. */
+/** The room closes 15 min after the episode ends or the Host leaves (BR-60); every Host sync extends it. */
 export const ROOM_TTL_MS = 15 * 60 * 1000;
 
 export const OPEN_STATUSES: WatchRoomStatus[] = [

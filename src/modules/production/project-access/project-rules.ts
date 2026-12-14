@@ -6,11 +6,11 @@ export const OPEN_PROJECT_STATUSES: ProjectStatus[] = [ProjectStatus.DRAFT, Proj
 
 /**
  * The studio is working on the movie: deliveries, review, labels, compliance and releases happen
- * while it is IN_PRODUCTION, or UNDER_REVISION once a completed movie has episodes to fix (BR-56).
+ * while it is IN_PRODUCTION, or UNDER_REVISION once a completed movie has episodes to fix (BR-49).
  */
 export const DELIVERY_PROJECT_STATUSES: ProjectStatus[] = [ProjectStatus.IN_PRODUCTION, ProjectStatus.UNDER_REVISION];
 
-/** Before the Content Manager approves a delivery the studio can still be asked for another length (BR-31). */
+/** Before the Content Manager approves a delivery the studio can still be asked for another length (BR-28). */
 export const EPISODE_STATUSES_BEFORE_APPROVAL: EpisodeStatus[] = [
   EpisodeStatus.DRAFT,
   EpisodeStatus.AWAITING_MEDIA,

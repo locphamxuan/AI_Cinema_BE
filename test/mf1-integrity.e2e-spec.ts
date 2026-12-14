@@ -41,7 +41,7 @@ describe('MF-1 integrity (e2e)', () => {
 
   const episodeId = (i: number) => episodesOf(project)[i].id;
 
-  it('refuses an approved version delivered for another episode (BR-14)', async () => {
+  it('refuses an approved version delivered for another episode (BR-12)', async () => {
     scheduledAssetId = (await compliantEpisode(reviewer, creator, episodeId(0))).id;
     await deliver(creator, episodeId(1));
 
@@ -50,7 +50,7 @@ describe('MF-1 integrity (e2e)', () => {
     ).rejects.toThrow(/BR-14/);
   });
 
-  it('withdraws scheduled releases when the project is stopped, so the scheduler skips them (BR-39, BR-102)', async () => {
+  it('withdraws scheduled releases when the project is stopped, so the scheduler skips them (BR-34, BR-91)', async () => {
     await priceEpisode(reviewer, episodeId(0), 5);
     // Nothing goes out before every episode of the project is finished (03/12/2026).
     await readyEpisode(reviewer, creator, episodeId(1), 5);
@@ -66,7 +66,7 @@ describe('MF-1 integrity (e2e)', () => {
     expect((await prisma.episode.findUniqueOrThrow({ where: { id: episodeId(0) } })).status).toBe('COMPLIANCE_PASSED');
   });
 
-  it('never releases an episode of a stopped project, whatever writes it (BR-39)', async () => {
+  it('never releases an episode of a stopped project, whatever writes it (BR-34)', async () => {
     await expect(prisma.episode.update({ where: { id: episodeId(0) }, data: { status: 'PUBLISHED' } })).rejects.toThrow(
       /BR-39/,
     );

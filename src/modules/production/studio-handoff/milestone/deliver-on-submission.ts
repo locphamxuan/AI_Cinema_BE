@@ -9,7 +9,7 @@ const AWAITING_FILM: Milestone[] = [Milestone.BRIEF_SENT, Milestone.STUDIO_ACCEP
 export const AUTO_DELIVERED_NOTE = 'Tự chuyển sang "Hãng phim đã giao" khi Submission xử lý xong.';
 
 /**
- * BR-58: a Submission that is READY to review is what proves the studio delivered, so the hand-off is marked
+ * BR-51: a Submission that is READY to review is what proves the studio delivered, so the hand-off is marked
  * DELIVERED with that Submission. A
  * hand-off already DELIVERED, declined or superseded is left alone. Returns the milestone it moved from, or null.
  */

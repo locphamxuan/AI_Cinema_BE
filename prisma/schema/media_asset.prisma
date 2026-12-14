@@ -14,7 +14,7 @@ enum MediaIngestStatus {
     SUPERSEDED
 }
 
-/// One immutable version of an episode delivered by the studio (BR-14). ai_disclosure (BR-41):
+/// One immutable version of an episode delivered by the studio (BR-12). ai_disclosure (BR-36):
 /// {"aiGeneratedParts":["video"],"noRealPersonLikeness":true,"noCopyrightedMaterial":true}
 model MediaAsset {
     id                String            @id @default(uuid()) @db.Uuid
@@ -30,20 +30,20 @@ model MediaAsset {
     /// false for an external HLS_URL.
     isSelfHosted      Boolean           @default(true) @map("is_self_hosted")
     qualities         String[]          @default([])
-    /// Measured with ffprobe (BR-31).
+    /// Measured with ffprobe (BR-28).
     durationSeconds   Int?              @map("duration_seconds")
     fileSizeBytes     BigInt?           @map("file_size_bytes")
     ingestStatus      MediaIngestStatus @default(PENDING) @map("ingest_status")
     failureReason     String?           @map("failure_reason") @db.Text
     aiDisclosure      Json              @map("ai_disclosure") @db.JsonB
-    /// Proposed by the studio, decided by the Content Manager (BR-40).
+    /// Proposed by the studio, decided by the Content Manager (BR-35).
     proposedLabelType LabelType         @map("proposed_label_type")
     submissionNote    String?           @map("submission_note") @db.Text
-    /// The studio account that delivered the version on Studio Web (BR-15, BR-58).
+    /// The studio account that delivered the version on Studio Web (BR-13, BR-51).
     submittedById     String            @map("submitted_by_id") @db.Uuid
     /// The hand-off covering the episode when the Submission was uploaded.
     studioHandoffId   String?           @map("studio_handoff_id") @db.Uuid
-    /// Last check of an external HLS link (BR-17).
+    /// Last check of an external HLS link (BR-14).
     lastCheckedAt     DateTime?         @map("last_checked_at") @db.Timestamptz(6)
     createdAt         DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
     updatedAt         DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)

@@ -52,11 +52,11 @@ describe('ReleaseAllService', () => {
 
   it('releases nothing while one episode still misses something, and says which', async () => {
     prisma.episode.findMany.mockResolvedValue([episode('e1', 1), episode('e2', 2)]);
-    missing.mockResolvedValueOnce([]).mockResolvedValueOnce(['a Coin price (BR-29)']);
+    missing.mockResolvedValueOnce([]).mockResolvedValueOnce(['a Coin price (BR-26)']);
 
     await expect(service.releaseAll('p1', MANAGER)).rejects.toMatchObject({
       response: {
-        details: { reason: 'EPISODES_NOT_READY', episodes: [{ episodeNumber: 2, missing: ['a Coin price (BR-29)'] }] },
+        details: { reason: 'EPISODES_NOT_READY', episodes: [{ episodeNumber: 2, missing: ['a Coin price (BR-26)'] }] },
       },
     });
     expect(publications.publish).not.toHaveBeenCalled();

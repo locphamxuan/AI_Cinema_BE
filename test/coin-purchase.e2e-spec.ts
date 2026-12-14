@@ -47,8 +47,8 @@ interface Member {
 }
 
 /**
- * Paying with Coins: BR-01 (main Coins first, bonus lots cover the rest, an Idempotency-Key never
- * charges twice nor crosses flows) and BR-05 (a monthly plan bought with Coins, whose auto-renew can
+ * Paying with Coins: BR-24 (main Coins first, bonus lots cover the rest, an Idempotency-Key never
+ * charges twice nor crosses flows) and BR-27 (a monthly plan bought with Coins, whose auto-renew can
  * only be stopped until 24 h before the renewal).
  */
 describe('Coin purchases and the monthly plan (e2e)', () => {
@@ -315,7 +315,7 @@ describe('Coin purchases and the monthly plan (e2e)', () => {
     });
   });
 
-  describe('BR-05: the monthly plan paid with Coins', () => {
+  describe('BR-27: the monthly plan paid with Coins', () => {
     /** Quotes and pays the plan; returns the running subscription. */
     async function runningPlan(member: Member, key = randomUUID()) {
       const intent = await member.actor.post('/subscriptions', { planId }, 201);

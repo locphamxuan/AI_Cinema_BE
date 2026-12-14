@@ -44,7 +44,7 @@ import { MediaOutcomeService } from './pipeline/media-outcome.service';
 import { MEDIA_INGEST_JOB, type MediaIngestJobData, VIDEO_KINDS } from './pipeline/media-pipeline.service';
 import { assertPublicUrl, UnsafeUrlError } from 'src/common/security/safe-url';
 
-/** MF-1 step 5: the studio delivers an episode; every delivery is a new immutable version (BR-14). */
+/** MF-1 step 5: the studio delivers an episode; every delivery is a new immutable version (BR-12). */
 @Injectable()
 export class MediaIngestService {
   constructor(

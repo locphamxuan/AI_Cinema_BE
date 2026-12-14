@@ -5,21 +5,21 @@ import { ContractPartySettingsDto } from './contract-party-settings.dto';
 
 /** Only the fields sent are changed; the contract party of the platform (Bên A) is part of the settings. */
 export class UpdatePlatformSettingRequestDto extends ContractPartySettingsDto {
-  @ApiPropertyOptional({ example: 1000, description: 'VND value of one main Coin, the unit of revenue (BR-45).' })
+  @ApiPropertyOptional({ example: 1000, description: 'VND value of one main Coin, the unit of revenue (BR-40).' })
   @IsInt()
   @Min(1)
   @Max(1_000_000)
   @IsOptional()
   coinRateVnd?: number;
 
-  @ApiPropertyOptional({ example: 1, description: 'Lowest valid Coin price of an episode (BR-47).' })
+  @ApiPropertyOptional({ example: 1, description: 'Lowest valid Coin price of an episode (BR-42).' })
   @IsInt()
   @Min(0)
   @Max(1_000_000)
   @IsOptional()
   episodeCoinPriceMin?: number;
 
-  @ApiPropertyOptional({ example: 50, description: 'Highest valid Coin price of an episode (BR-47).' })
+  @ApiPropertyOptional({ example: 50, description: 'Highest valid Coin price of an episode (BR-42).' })
   @IsInt()
   @Min(0)
   @Max(1_000_000)
@@ -28,7 +28,7 @@ export class UpdatePlatformSettingRequestDto extends ContractPartySettingsDto {
 
   @ApiPropertyOptional({
     example: 90,
-    description: 'Seconds without a heartbeat before a playback session times out (BR-36).',
+    description: 'Seconds without a heartbeat before a playback session times out (BR-31).',
   })
   @IsInt()
   @Min(10)
@@ -48,7 +48,7 @@ export class UpdatePlatformSettingRequestDto extends ContractPartySettingsDto {
 
   @ApiPropertyOptional({
     example: 48,
-    description: 'Hours a failed renewal is retried automatically before the plan ends; 0 = ends at once (BR-30).',
+    description: 'Hours a failed renewal is retried automatically before the plan ends; 0 = ends at once (BR-27).',
   })
   @IsInt()
   @Min(0)

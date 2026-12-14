@@ -20,7 +20,7 @@ interface SocketData {
 }
 
 /**
- * The shared screen of a watch room (BR-69, 13/11/2026), on the same `/watch` namespace as
+ * The shared screen of a watch room (BR-60, 13/11/2026), on the same `/watch` namespace as
  * WatchRoomGateway, which authenticates the socket and puts the member id in `client.data`.
  * - Quality and speed: the Host picks them, every member's player follows.
  * - Chat: members still in the room talk beside the player (in memory, 50 latest lines).

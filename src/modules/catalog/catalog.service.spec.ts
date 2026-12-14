@@ -51,7 +51,7 @@ describe('Catalog episode view', () => {
     });
   });
 
-  it('shows an episode under revision with the notice, without the old version (BR-56)', () => {
+  it('shows an episode under revision with the notice, without the old version (BR-49)', () => {
     const view = episodeView({ ...base, revisionStartedAt: new Date() });
     expect(view).toMatchObject({
       availability: 'UNDER_REVISION',

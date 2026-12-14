@@ -18,11 +18,11 @@ import type { NewEpisodeDto, NewSeasonDto } from '../dto/create-movie-project.re
 import type { UpdateEpisodeRequestDto, UpdateSeasonRequestDto } from '../dto/project-actions.request.dto';
 import { assertDeliveredBeforeRelease, changedDay, deadlineDay, seasonRelease } from '../episode-schedule';
 
-/** BR-37: at most 100 episodes in a season and 20 seasons in a movie, as the create form allows. */
+/** BR-32: at most 100 episodes in a season and 20 seasons in a movie, as the create form allows. */
 export const MAX_EPISODES_PER_SEASON = 100;
 export const MAX_SEASONS_PER_MOVIE = 20;
 
-/** Seasons and episodes of a project; numbering goes on where the movie left off (BR-37). */
+/** Seasons and episodes of a project; numbering goes on where the movie left off (BR-32). */
 @Injectable()
 export class ProjectStructureService {
   constructor(
@@ -165,7 +165,7 @@ export class ProjectStructureService {
     return this.auditLog.record({ action, entityType, entityId, projectId, actorId, payload: { fields } }, tx);
   }
 
-  /** A moved deadline is also the studio due date once handed off: one deadline per episode (BR-38). */
+  /** A moved deadline is also the studio due date once handed off: one deadline per episode (BR-33). */
   private scheduleChange(episode: Episode, deadlineValue?: string) {
     if (deadlineValue === undefined) return {};
     assertEpisodeStatus(episode.status, EPISODE_STATUSES_BEFORE_APPROVAL, 'move the deadline');

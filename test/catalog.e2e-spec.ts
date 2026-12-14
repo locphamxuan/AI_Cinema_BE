@@ -131,7 +131,7 @@ describe('Catalog (e2e)', () => {
     await asMember(`/episodes/${episodeId(3)}`, 404);
   });
 
-  it('keeps an episode under maintenance listed with the notice (BR-56) and hides one removed for good', async () => {
+  it('keeps an episode under maintenance listed with the notice (BR-49) and hides one removed for good', async () => {
     const live = async (i: number) =>
       (await reviewer.get<{ id: string; publishedAt: string | null }[]>(`/episodes/${episodeId(i)}/publications`)).find(
         (p) => p.publishedAt,

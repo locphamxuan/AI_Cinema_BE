@@ -23,7 +23,7 @@ function fit(text: string, max: number): string {
   return text.length <= max ? text : `${text.slice(0, max - 1)}…`;
 }
 
-/** In-app notifications: every internal alert of the platform goes here, never by email (BR-53). */
+/** In-app notifications: every internal alert of the platform goes here, never by email (BR-47). */
 @Injectable()
 export class NotificationService {
   constructor(private readonly prisma: PrismaService) {}

@@ -38,7 +38,7 @@ interface DecisionBase {
 /**
  * Step 6 and 7 of the flow: may this caller watch this episode, and if not, what is left to do.
  * The order of the checks is the order of the flow — whether the episode can be played at all
- * (BR-56 maintenance, an approved version that still streams), a Member-free episode, an episode
+ * (BR-49 maintenance, an approved version that still streams), a Member-free episode, an episode
  * priced at zero, a running plan (the whole movie, BR-02), the episode bought, and only then the
  * ways left.
  *
@@ -75,7 +75,7 @@ export class AccessDecisionService {
     // A published episode always carries a price (the release gate insists on one); the lowest
     // price of the platform stands in while a row predates the column.
     const coinPrice = episode.coinPrice ?? settings.episodeCoinPriceMin;
-    // BR-03/BR-19: the Admin flags each episode before publish.
+    // BR-03/BR-16: the Admin flags each episode before publish.
     const tier = freeTierOf(episode);
     const base: DecisionBase = {
       episodeId: episode.id,
@@ -86,7 +86,7 @@ export class AccessDecisionService {
     };
     const actor = ACTOR_TYPE.MEMBER;
 
-    // Playability comes before any rule about who may watch: an episode under maintenance (BR-56)
+    // Playability comes before any rule about who may watch: an episode under maintenance (BR-49)
     // or without a streamable version cannot be handed off (Main Flow 3 re-checks and answers 409),
     // so saying it here keeps the caller out of that dead end, and nothing unplayable goes on sale.
     // The entitlement — a running plan or a bought row — is untouched and answers again once the

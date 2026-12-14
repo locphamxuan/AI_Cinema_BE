@@ -1,9 +1,9 @@
-/// What a reward spin can win (BR-09).
+/// What a reward spin can win (BR-07).
 enum RewardPrizeType {
   /// Bonus Coins.
   BONUS_COIN
   /// Days of the monthly plan: added to a running plan, or a plan of that many days that does not
-  /// auto-renew. Their value is a promotion cost, never revenue (BR-49).
+  /// auto-renew. Their value is a promotion cost, never revenue (BR-44).
   PLAN_DAYS
 }
 
@@ -38,7 +38,7 @@ enum RewardSpinStatus {
   USED
 }
 
-/// One spin a member earned on a milestone check-in (BR-09). Spinning draws a prize and keeps a
+/// One spin a member earned on a milestone check-in (BR-07). Spinning draws a prize and keeps a
 /// copy of what it paid (name, type, amount), so a later edit or deletion of the prize does not
 /// rewrite history: deleting a prize only clears `prizeId`.
 model RewardSpin {
@@ -55,7 +55,7 @@ model RewardSpin {
   prizeType         RewardPrizeType? @map("prize_type")
   bonusCoins        Int?             @map("bonus_coins")
   planDays          Int?             @map("plan_days")
-  /// BR-49: plan days valued at days x monthly price / 30, a promotion cost.
+  /// BR-44: plan days valued at days x monthly price / 30, a promotion cost.
   promoValueCoins   Int?             @map("promo_value_coins")
   /// The ledger entry of a BONUS_COIN prize.
   coinTransactionId String?          @unique @map("coin_transaction_id") @db.Uuid

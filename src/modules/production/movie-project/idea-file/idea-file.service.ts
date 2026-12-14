@@ -17,7 +17,7 @@ import {
 } from 'src/modules/production/project-access/project-rules';
 import { streamIdeaFile } from './idea-file.stream';
 
-/** BR-12: documents, UTF-8 TXT, images or video, at most 100 MB each. */
+/** BR-10: documents, UTF-8 TXT, images or video, at most 100 MB each. */
 export const IDEA_FILE_MAX_BYTES = 100 * 1024 * 1024;
 const IDEA_FILE_KINDS = [
   FILE_KINDS.pdf,

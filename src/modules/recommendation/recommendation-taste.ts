@@ -1,5 +1,5 @@
 /**
- * BR-68 — the member's taste read from what they actually do, not only from what they opened:
+ * BR-59 — the member's taste read from what they actually do, not only from what they opened:
  * a movie watched to the end counts fully, one dropped half-way a little, and one left in the
  * first minutes counts *against* its genres.
  */

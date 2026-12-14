@@ -12,7 +12,7 @@ export class UserDto implements UserProfile {
   @ApiProperty({ example: 'Nguyen Van A' })
   fullName: string;
 
-  @ApiProperty({ example: '2003-05-14T00:00:00.000Z', nullable: true, description: 'Members only (BR-54).' })
+  @ApiProperty({ example: '2003-05-14T00:00:00.000Z', nullable: true, description: 'Members only (BR-48).' })
   dateOfBirth: Date | null;
 
   @ApiProperty({ example: '0912345678', nullable: true })

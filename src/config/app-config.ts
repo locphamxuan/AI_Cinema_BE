@@ -100,7 +100,7 @@ export interface AppConfig {
      */
     sessionRetentionDays: number;
     /**
-     * Platforms a member account may be watched on (BR-83): Android phones only in production.
+     * Platforms a member account may be watched on (BR-73): Android phones only in production.
      * DEVICE_ALLOWED_PLATFORMS=ANDROID,WEB lets developers test the member app in a browser.
      */
     allowedDevicePlatforms: string[];

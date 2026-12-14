@@ -19,7 +19,7 @@ interface Room {
   serverTimestamp: number;
 }
 
-/** BR-69 Watch Party over REST (the gateway is covered by unit tests) and BR-68 recommendations. */
+/** BR-60 Watch Party over REST (the gateway is covered by unit tests) and BR-59 recommendations. */
 describe('Watch party and recommendations (e2e)', () => {
   let app: INestApplication<App>;
   let reviewer: Actor;
@@ -52,7 +52,7 @@ describe('Watch party and recommendations (e2e)', () => {
 
   afterAll(() => app.close());
 
-  it('refuses a room to a member without a running Monthly plan, to create or to join (BR-69)', async () => {
+  it('refuses a room to a member without a running Monthly plan, to create or to join (BR-60)', async () => {
     const host = await registerMember(app);
     await giveMonthlyPlan(app, host.id);
     const room = await host.post<Room>('/watch-rooms', { episodeId: episodeId(0) }, 201);
@@ -109,7 +109,7 @@ describe('Watch party and recommendations (e2e)', () => {
     await host.post(`/watch-rooms/${room.id}/join`, {}, 409);
   });
 
-  it('hands the room to the member the Host picks, who then controls it (BR-69)', async () => {
+  it('hands the room to the member the Host picks, who then controls it (BR-60)', async () => {
     const host = await registerMember(app);
     const first = await registerMember(app);
     const chosen = await registerMember(app);
@@ -132,7 +132,7 @@ describe('Watch party and recommendations (e2e)', () => {
     await chosen.post(leave, { action: 'DISBAND' }, 200);
   });
 
-  it('recommends to a member and shows trending titles (BR-68)', async () => {
+  it('recommends to a member and shows trending titles (BR-59)', async () => {
     const forYou = await member.get<{ movieId: string; source: string }[]>('/recommendations/for-you');
     expect(Array.isArray(forYou)).toBe(true);
     expect(forYou.every((r) => r.source === 'hybrid')).toBe(true);
@@ -148,7 +148,7 @@ describe('Watch party and recommendations (e2e)', () => {
     expect(rows.every((r) => r.ageRating !== 'T18' && r.source === 'trending')).toBe(true);
   });
 
-  it('reads viewing behavior: a movie watched to the end leaves the list and shapes the next picks (BR-68)', async () => {
+  it('reads viewing behavior: a movie watched to the end leaves the list and shapes the next picks (BR-59)', async () => {
     const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL! }) });
     try {
       await prisma.watchProgress.upsert({
@@ -183,7 +183,7 @@ describe('Watch party and recommendations (e2e)', () => {
     await member.get('/recommendations/similar/00000000-0000-4000-8000-000000000000', 404);
   });
 
-  it('adds, accepts, lists, blocks and unblocks a friend (BR-69 invites)', async () => {
+  it('adds, accepts, lists, blocks and unblocks a friend (BR-60 invites)', async () => {
     const friend = await registerMember(app);
     await member.post('/friends', {}, 400);
     const sent = await member.post<{ id: string; status: string }>('/friends', { receiverId: friend.id });

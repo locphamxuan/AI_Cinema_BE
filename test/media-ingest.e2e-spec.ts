@@ -87,7 +87,7 @@ describe('Media ingest (e2e)', () => {
     aiDisclosure: DISCLOSURE,
   });
 
-  it('takes deliveries only from the studio of the project, with the full AI Disclosure (BR-41)', async () => {
+  it('takes deliveries only from the studio of the project, with the full AI Disclosure (BR-36)', async () => {
     const path = `/studio-portal/episodes/${episode(0).id}/media`;
     // MF-1 (08/11/2026): the Content Manager does not deliver; another studio sees nothing.
     await creator.post(path, hlsLink(), 403);
@@ -100,7 +100,7 @@ describe('Media ingest (e2e)', () => {
     await studio.post(path, { ...hlsLink(), sourceUrl: 'file:///etc/passwd' }, 400);
   });
 
-  it('validates an external HLS link and sends the episode to review (BR-17)', async () => {
+  it('validates an external HLS link and sends the episode to review (BR-14)', async () => {
     const asset = await studio.post<MediaAsset>(`/studio-portal/episodes/${episode(0).id}/media`, hlsLink());
 
     expect(asset).toMatchObject({
@@ -120,7 +120,7 @@ describe('Media ingest (e2e)', () => {
     expect(bell.data.some((n) => n.type === 'MEDIA_READY' && n.payload.mediaAssetId === asset.id)).toBe(true);
   });
 
-  it('keeps every version: a new upload supersedes the one under review (BR-14)', async () => {
+  it('keeps every version: a new upload supersedes the one under review (BR-12)', async () => {
     const asset = await studio.upload<MediaAsset>(
       `/studio-portal/episodes/${episode(0).id}/media/upload`,
       { field: 'file', name: 'tap-1-v2.mp4', content: MP4 },
@@ -162,7 +162,7 @@ describe('Media ingest (e2e)', () => {
     expect(await tempFiles()).toBe(before);
   });
 
-  it('fails a live playlist, tells the studio, and lets it process it again once fixed (BR-16)', async () => {
+  it('fails a live playlist, tells the studio, and lets it process it again once fixed (BR-14)', async () => {
     const failed = await studio.post<MediaAsset>(
       `/studio-portal/episodes/${episode(1).id}/media`,
       hlsLink('/live/master.m3u8'),
@@ -200,7 +200,7 @@ describe('Media ingest (e2e)', () => {
     expect(asset.ingestJobs.map((job) => job.jobType)).toEqual(['DOWNLOAD', 'TRANSCODE']);
   });
 
-  it('reports a dead HLS link of an approved episode once (BR-17)', async () => {
+  it('reports a dead HLS link of an approved episode once (BR-14)', async () => {
     // Links left by earlier runs of the suite point at closed ports, so only this asset is looked at.
     const prisma = app.get(PrismaService);
     const [hls] = await reviewer.get<MediaAsset[]>(`/episodes/${episode(1).id}/media`);

@@ -67,7 +67,7 @@ type ListedRow = Prisma.MovieGetPayload<{ include: typeof LISTED_CARD }>;
 type EpisodeRow = Prisma.EpisodeGetPayload<{ include: typeof EPISODE_DETAIL }>;
 
 /**
- * The catalog Members browse (BR-07). Only catalog fields leave this
+ * The catalog Members browse (BR-55). Only catalog fields leave this
  * service: never the studio, the fee, the people in charge or the idea, and never a stream
  * URL, which playback hands out after checking access (MF-3).
  */
@@ -192,7 +192,7 @@ export function movieCard(movie: MovieRow) {
     ageRating: movie.ageRating,
     releaseYear: movie.releaseYear,
     posterUrl: movie.posterUrl,
-    // The whole catalog is AI-made; the per-episode label says how (BR-40).
+    // The whole catalog is AI-made; the per-episode label says how (BR-35).
     aiGenerated: movie.aiGenerated,
     projectType: movie.project?.projectType ?? null,
     genres: movie.genres.map(({ genre }) => genre),
@@ -201,7 +201,7 @@ export function movieCard(movie: MovieRow) {
 
 /**
  * What a viewer sees of an episode. Under revision it shows the notice and can't be played;
- * its AI label and length come back with the fixed version (BR-56).
+ * its AI label and length come back with the fixed version (BR-49).
  */
 export function episodeView(episode: EpisodeRow) {
   const underRevision = episode.revisionStartedAt !== null;

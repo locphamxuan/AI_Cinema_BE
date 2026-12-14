@@ -21,7 +21,7 @@ export class ProductionCostController {
 
   @Post('entries')
   @RequirePermission(PERMISSION.COST_ADJUST)
-  @ApiOperation({ summary: 'Admin: set the budget of the project (BUDGET, once) or correct it (BR-46)' })
+  @ApiOperation({ summary: 'Admin: set the budget of the project (BUDGET, once) or correct it (BR-41)' })
   addEntry(
     @Param('projectId', ParseUUIDPipe) projectId: string,
     @Body() dto: AddCostEntryRequestDto,

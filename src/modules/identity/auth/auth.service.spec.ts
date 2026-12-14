@@ -107,7 +107,7 @@ describe('AuthService', () => {
       expect(wallets.openForNewAccount).toHaveBeenCalledWith(tx, profile.id);
     });
 
-    it('turns away anyone under 18 (BR-54)', async () => {
+    it('turns away anyone under 18 (BR-48)', async () => {
       const youngster = { ...dto, dateOfBirth: `${new Date().getUTCFullYear() - 17}-01-01` };
       await expect(service.register(youngster)).rejects.toThrow(ForbiddenException);
       expect(prisma.user.create).not.toHaveBeenCalled();

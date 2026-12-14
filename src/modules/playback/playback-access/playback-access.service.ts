@@ -54,7 +54,7 @@ export class PlaybackAccessService {
   }
 
   /**
-   * BR-34: the plan whose limits apply to a member with no running plan — the Free plan every
+   * BR-29: the plan whose limits apply to a member with no running plan — the Free plan every
    * account starts on, as the Admin configured it. It has no subscription row, so it is read
    * from membership_plans; null when the Admin has not set one up.
    */
@@ -76,7 +76,7 @@ export class PlaybackAccessService {
      */
     runningPlan?: RunningPlanSnapshot | null,
   ): Promise<VerifiedPlayback> {
-    // The same visibility rule as the catalog and the Main Flow 2 decision (BR-56): an episode
+    // The same visibility rule as the catalog and the Main Flow 2 decision (BR-49): an episode
     // taken down to be fixed is found here and refused with its reason below, instead of the
     // caller hearing 404 about an episode the viewer can see listed.
     const episode = await this.prisma.episode.findFirst({
@@ -112,7 +112,7 @@ export class PlaybackAccessService {
         details: { reason: 'EPISODE_UNDER_REVISION' },
       });
     }
-    // BR-68: watching alone passes the same age gate as joining a watch room.
+    // BR-59: watching alone passes the same age gate as joining a watch room.
     await assertOldEnough(this.prisma, episode.movie.ageRating, userId);
     const media = episode.approvedMediaAsset;
     if (!media || media.ingestStatus !== MediaIngestStatus.READY || !media.streamUrl) {
@@ -177,7 +177,7 @@ export class PlaybackAccessService {
   /**
    * Hardening #11: the light re-check a heartbeat runs while the viewer is watching, because
    * access can disappear between beats — an episode taken down for good revokes the unlock
-   * and refunds it (BR-52), and a plan can lapse mid-episode. The session row says which
+   * and refunds it (BR-46), and a plan can lapse mid-episode. The session row says which
    * entitlement it was opened with, so one indexed read answers it; a Member-free session holds
    * nothing that can be revoked.
    *

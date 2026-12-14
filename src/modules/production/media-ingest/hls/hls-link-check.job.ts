@@ -13,7 +13,7 @@ export interface HlsCheckResult {
 }
 
 /**
- * BR-17: external HLS links of approved episodes (scheduled or published) are checked again
+ * BR-14: external HLS links of approved episodes (scheduled or published) are checked again
  * on a schedule. `last_checked_at` is the last time the link worked; a dead link is reported
  * once to the studio, the Content Manager and the Admins until it works again.
  */

@@ -39,7 +39,7 @@ npm run start:local         # http://localhost:3001/api, Swagger on /api/docs
 Nothing is seeded. On start the API syncs the permission catalog from code and gives each role without any grant
 its defaults. Accounts, policies, genres, plans, rewards, films and the support knowledge base are created on the
 platform; a new database only needs its first Admin account inserted once. Public registration always creates
-a `MEMBER` (18+, BR-54). The e2e suites create their own accounts and data in their own database
+a `MEMBER` (18+, BR-48). The e2e suites create their own accounts and data in their own database
 (`test/support/e2e-fixtures.ts`).
 
 With a pooled `DATABASE_URL` (Neon's `-pooler` host), set `DIRECT_DATABASE_URL` to the direct host: the
@@ -113,14 +113,14 @@ All under `src/modules/production/` except `catalog`.
 
 | Module | Steps | What it does |
 | --- | --- | --- |
-| `movie-project`, `production-cost`, `cost-request` | 1–2 | projects, seasons, episodes, idea files, production budget in VND set by the Admin, Reviewer requests for more cost, Admin change proposals (BR-55) |
+| `movie-project`, `production-cost`, `cost-request` | 1–2 | projects, seasons, episodes, idea files, production budget in VND set by the Admin, Reviewer requests for more cost, Admin change proposals (BR-10) |
 | `studio-handoff` | 3–4 | hand-off to a studio with a brief PDF by email offering a fixed VND fee within the budget left, studio changes, deadlines and overdue alerts |
 | `media-ingest` | 5–7 | deliveries by upload, HLS link or import URL (SSRF-safe), FFmpeg HLS ladder, link checks |
-| `content-review` | 8–11 | review, AI label (BR-40) and the four compliance items (BR-42) |
-| `publishing` | 12–16 | Coin price and price alerts (BR-47), scheduling, releases, take-downs to fix or for good (BR-56) |
-| `catalog` | — | public catalog for Guests and Members (BR-07) |
+| `content-review` | 8–11 | review, AI label (BR-35) and the four compliance items (BR-37) |
+| `publishing` | 12–16 | Coin price and price alerts (BR-42), scheduling, releases, take-downs to fix or for good (BR-49) |
+| `catalog` | — | public catalog for Guests and Members (BR-55) |
 
-The publish gate (BR-19) is also enforced by database triggers, so no code path can release an
+The publish gate (BR-16) is also enforced by database triggers, so no code path can release an
 episode without an approved, labeled, compliant and priced version.
 
 ## Background work

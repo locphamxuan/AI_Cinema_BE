@@ -46,7 +46,7 @@ export class ContentReviewController {
   @Post('ai-content-labels')
   @HttpCode(200)
   @RequirePermission(PERMISSION.CONTENT_REVIEW)
-  @ApiOperation({ summary: 'Set the final AI label of the approved version (step 10, BR-40)' })
+  @ApiOperation({ summary: 'Set the final AI label of the approved version (step 10, BR-35)' })
   label(
     @Param('mediaAssetId', ID) mediaAssetId: string,
     @Body() dto: ApplyAiLabelRequestDto,
@@ -58,7 +58,7 @@ export class ContentReviewController {
   @Post('compliance-checks')
   @HttpCode(200)
   @RequirePermission(PERMISSION.CONTENT_REVIEW)
-  @ApiOperation({ summary: 'Run the four compliance items; a failure sends the version back (step 11, BR-42)' })
+  @ApiOperation({ summary: 'Run the four compliance items; a failure sends the version back (step 11, BR-37)' })
   runCompliance(
     @Param('mediaAssetId', ID) mediaAssetId: string,
     @Body() dto: RunComplianceRequestDto,

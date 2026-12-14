@@ -15,7 +15,7 @@ describe('movie-project requests', () => {
     expect(await refused(ReasonRequestDto, { reason: '  Hãng phim đóng cửa  ' })).toEqual([]);
   });
 
-  it('takes calendar days only for deadlines and release dates (BR-38, BR-60)', async () => {
+  it('takes calendar days only for deadlines and release dates (BR-33, BR-53)', async () => {
     const episode = { title: 'Tập 1', targetDurationSeconds: 900 };
     expect(await refused(NewEpisodeDto, { ...episode, deliveryDeadline: '2099-01-10' })).toEqual([]);
     expect(await refused(NewEpisodeDto, { ...episode, deliveryDeadline: '2099-01-10T23:00:00Z' })).toEqual([

@@ -3,7 +3,7 @@ import { IsBoolean, IsInt, IsOptional, IsString, Length, Max, Min } from 'class-
 import { Trim } from 'src/common/validation/trim';
 import { MAX_LADDER_DAYS, MAX_REWARD_BONUS_COINS } from '../reward-ladder';
 
-/** A rung of the streak ladder: what streak day `streakDay` pays, in bonus Coins only (BR-05). */
+/** A rung of the streak ladder: what streak day `streakDay` pays, in bonus Coins only (BR-04). */
 export class CreateRewardRuleRequestDto {
   @ApiProperty({ example: 'streak_day_7', description: 'Short key of the rule, unique' })
   @Trim()
@@ -29,7 +29,7 @@ export class CreateRewardRuleRequestDto {
   @Max(MAX_REWARD_BONUS_COINS)
   bonusCoins: number;
 
-  @ApiPropertyOptional({ example: true, description: 'Milestone day: checking in also grants a reward spin (BR-09)' })
+  @ApiPropertyOptional({ example: true, description: 'Milestone day: checking in also grants a reward spin (BR-07)' })
   @IsBoolean()
   @IsOptional()
   grantsSpin?: boolean;

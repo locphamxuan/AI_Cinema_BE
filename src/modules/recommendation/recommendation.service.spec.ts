@@ -94,7 +94,7 @@ describe('RecommendationService', () => {
     expect(res.map((r) => r.movieId).sort()).toEqual(['m1', 'm2']);
   });
 
-  it('keeps only the genres the member actually watches when none is declared (BR-68)', async () => {
+  it('keeps only the genres the member actually watches when none is declared (BR-59)', async () => {
     prisma.user.findUnique.mockResolvedValue({ dateOfBirth: new Date('1990-01-01') });
     declare();
     viewingHistory.listForTaste.mockResolvedValue([

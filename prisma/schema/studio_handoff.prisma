@@ -1,4 +1,4 @@
-/// Progress of a hand-off, moved by the system as the contract is signed and the studio delivers (BR-58).
+/// Progress of a hand-off, moved by the system as the contract is signed and the studio delivers (BR-51).
 enum StudioMilestoneStatus {
     BRIEF_SENT
     STUDIO_ACCEPTED
@@ -17,7 +17,7 @@ enum HandoffMaterialKind {
     OTHER
 }
 
-/// Every hand-off and studio change (BR-13, BR-59, SF-J): which studio, which season (null = the whole
+/// Every hand-off and studio change (BR-11, BR-52, SF-J): which studio, which season (null = the whole
 /// project), when and with which materials.
 model StudioHandoff {
     id                  String                @id @default(uuid()) @db.Uuid
@@ -27,7 +27,7 @@ model StudioHandoff {
     /// Production fee (VND) the brief offered the studio; committed against the project budget.
     offeredFeeVnd       BigInt                @map("offered_fee_vnd")
     /// VND already spent on this studio when it was replaced (paid, or owed as compensation), entered by
-    /// hand; the rest of the offered fee returns to the budget (BR-59).
+    /// hand; the rest of the offered fee returns to the budget (BR-52).
     forfeitedVnd        BigInt                @default(0) @map("forfeited_vnd")
     /// Required when the studio is changed.
     changeReason        String?               @map("change_reason") @db.Text
@@ -57,7 +57,7 @@ model StudioHandoff {
     @@map("studio_handoffs")
 }
 
-/// Files sent to the studio with a hand-off besides the generated brief: scripts, references (BR-59).
+/// Files sent to the studio with a hand-off besides the generated brief: scripts, references (BR-52).
 model StudioHandoffMaterial {
     id           String              @id @default(uuid()) @db.Uuid
     handoffId    String              @map("handoff_id") @db.Uuid
@@ -76,7 +76,7 @@ model StudioHandoffMaterial {
     @@map("studio_handoff_materials")
 }
 
-/// One row per milestone change of a hand-off; DELIVERED carries the Submission (BR-58, BR-59).
+/// One row per milestone change of a hand-off; DELIVERED carries the Submission (BR-51, BR-52).
 model StudioMilestoneEvent {
     id           String                 @id @default(uuid()) @db.Uuid
     handoffId    String                 @map("handoff_id") @db.Uuid

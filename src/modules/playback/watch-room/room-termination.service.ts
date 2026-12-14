@@ -6,9 +6,9 @@ import { ROOM_TERMINATED_REASON } from './room-events';
 export type RoomTerminationSink = (roomIds: string[], reason: string) => void;
 
 /**
- * Edge 1.4 — a takedown (BR-52/BR-56) reaches the watch rooms: Publishing calls this when an
+ * Edge 1.4 — a takedown (BR-46/BR-49) reaches the watch rooms: Publishing calls this when an
  * episode is unpublished, every open room on that episode is closed in the database, and the
- * gateway broadcasts ROOM_TERMINATED so every player stops at once. The Coin refunds of BR-52
+ * gateway broadcasts ROOM_TERMINATED so every player stops at once. The Coin refunds of BR-46
  * stay where they are (EntitlementService); this only stops the shared playback.
  */
 @Injectable()

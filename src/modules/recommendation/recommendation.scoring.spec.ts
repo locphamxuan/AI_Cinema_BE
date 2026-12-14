@@ -5,7 +5,7 @@ const taste = (entries: [string, number][] = []) => ({
   positiveGenre: entries.reduce((sum, [, weight]) => sum + weight, 0),
 });
 
-describe('recommendation scoring (BR-68)', () => {
+describe('recommendation scoring (BR-59)', () => {
   it('blends genre, behavior, popularity and recency with weights adding up to 1', () => {
     const score = recommendationScore({
       movieGenres: ['Drama'],

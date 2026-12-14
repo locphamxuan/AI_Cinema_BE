@@ -20,7 +20,7 @@ const PRICE_START_SLACK_MS = 5 * 60 * 1000;
 
 /**
  * A plan cannot let more devices play at once than it lets register, nor allow fewer new devices in 30 days than it
- * lets register, which would leave a new account unable to fill its own slots (BR-34).
+ * lets register, which would leave a new account unable to fill its own slots (BR-29).
  */
 export function assertPlanFeatures(features: PlanFeaturesDto | undefined): void {
   const { maxRegisteredDevices, maxConcurrentStreams, maxNewDevicesPer30Days } = features ?? {};

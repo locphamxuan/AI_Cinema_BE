@@ -250,7 +250,7 @@ describe('MembershipPlanService lists', () => {
   });
 });
 
-describe('assertPlanFeatures (BR-34)', () => {
+describe('assertPlanFeatures (BR-29)', () => {
   it('lets a plan stream on as many devices as it registers, or fewer', () => {
     expect(() => assertPlanFeatures({ maxRegisteredDevices: 4, maxConcurrentStreams: 2 })).not.toThrow();
     expect(() => assertPlanFeatures({ maxRegisteredDevices: 2, maxConcurrentStreams: 2 })).not.toThrow();

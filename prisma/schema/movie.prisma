@@ -1,10 +1,10 @@
 /// What the catalog shows of a movie; its `movie_projects` row shares the id (1:1). It is listed once an
-/// episode is PUBLISHED; its seasons and episodes are the content viewers watch (BR-37).
+/// episode is PUBLISHED; its seasons and episodes are the content viewers watch (BR-32).
 model Movie {
   id              String   @id @default(uuid()) @db.Uuid
   title           String   @db.VarChar(255)
   synopsis        String?  @db.Text
-  /// BR-54: T18 for an adults-only film, null otherwise (T16 dropped 2026-12-01)
+  /// BR-48: T18 for an adults-only film, null otherwise (T16 dropped 2026-12-01)
   ageRating       String?  @map("age_rating") @db.VarChar(10)
   releaseYear     Int?     @map("release_year")
   aiGenerated     Boolean  @default(true) @map("ai_generated")

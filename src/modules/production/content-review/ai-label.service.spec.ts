@@ -15,7 +15,7 @@ import type { ProjectAccessService } from 'src/modules/production/project-access
 import { AiLabelService } from './ai-label.service';
 import { ContentReviewService } from './content-review.service';
 
-describe('AiLabelService.apply (BR-40)', () => {
+describe('AiLabelService.apply (BR-35)', () => {
   const reviewer = { id: 'reviewer-1' } as AuthenticatedUser;
   const tx = {
     episode: { updateMany: jest.fn() },
@@ -132,7 +132,7 @@ describe('AiLabelService.apply (BR-40)', () => {
     });
   });
 
-  it('accepts an UNDER_REVISION project (BR-56)', async () => {
+  it('accepts an UNDER_REVISION project (BR-49)', async () => {
     access.mediaAsset.mockResolvedValue(asset({ projectStatus: ProjectStatus.UNDER_REVISION }));
     await expect(service.apply('asset-1', dto, reviewer)).resolves.toEqual({ sheet: true });
   });

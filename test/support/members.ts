@@ -43,7 +43,7 @@ export async function fundWallet(
   }
 }
 
-/** A running Monthly plan, e.g. for watch rooms (BR-69), written straight to the database. */
+/** A running Monthly plan, e.g. for watch rooms (BR-60), written straight to the database. */
 export async function giveMonthlyPlan(app: INestApplication<App>, userId: string): Promise<void> {
   const prisma = app.get(PrismaService);
   const now = new Date();

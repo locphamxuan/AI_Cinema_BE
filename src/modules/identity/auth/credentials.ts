@@ -24,7 +24,7 @@ export function hashRefreshToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
 }
 
-/** BR-54: the platform is for adults; a birthday counts from its own date. */
+/** BR-48: the platform is for adults; a birthday counts from its own date. */
 export function isAdult(dateOfBirth: Date, today = new Date()): boolean {
   const birthday = new Date(
     Date.UTC(dateOfBirth.getUTCFullYear() + MINIMUM_AGE, dateOfBirth.getUTCMonth(), dateOfBirth.getUTCDate()),

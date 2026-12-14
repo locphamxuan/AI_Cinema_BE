@@ -101,7 +101,7 @@ describe('EntitlementService refunds', () => {
     });
   });
 
-  it('pays every buyer back through the payment refund and revokes the unlocks (BR-52)', async () => {
+  it('pays every buyer back through the payment refund and revokes the unlocks (BR-46)', async () => {
     tx.episodeAccess.findMany.mockResolvedValue([bought('a1', 25, 'tx-0'), bought('a2', 0, null)]);
 
     await expect(service.refundEpisodeRemoval(tx as never, 'ep-1', 'REMOVAL')).resolves.toBe(2);

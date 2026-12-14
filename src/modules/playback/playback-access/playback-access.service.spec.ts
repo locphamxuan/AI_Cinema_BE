@@ -51,7 +51,7 @@ describe('PlaybackAccessService.verify', () => {
     prisma.episodeAccess.findFirst.mockResolvedValue(null);
   });
 
-  it("reads the Admin's active Free plan for members with no running plan (BR-34)", async () => {
+  it("reads the Admin's active Free plan for members with no running plan (BR-29)", async () => {
     prisma.membershipPlan.findFirst.mockResolvedValue({ code: 'free', features: { maxConcurrentStreams: 1 } });
     await expect(service.freePlanOf()).resolves.toEqual({ code: 'free', features: { maxConcurrentStreams: 1 } });
     expect(prisma.membershipPlan.findFirst).toHaveBeenCalledWith(
@@ -69,7 +69,7 @@ describe('PlaybackAccessService.verify', () => {
     );
   });
 
-  it('refuses an episode under revision with its reason, not a 404 (step 7, BR-56)', async () => {
+  it('refuses an episode under revision with its reason, not a 404 (step 7, BR-49)', async () => {
     prisma.episode.findFirst.mockResolvedValue(episode({ revisionStartedAt: new Date() }));
     await expect(service.verify('ep-1', 'u-1')).rejects.toMatchObject({
       name: 'ConflictException',
@@ -200,7 +200,7 @@ describe('PlaybackAccessService.verify', () => {
       }),
     );
   });
-  it('refuses T18 without an adult birth date and opens it for an adult (BR-68)', async () => {
+  it('refuses T18 without an adult birth date and opens it for an adult (BR-59)', async () => {
     prisma.episode.findFirst.mockResolvedValue(episode({ isFreeForMember: true, movie: { ageRating: 'T18' } }));
     prisma.user.findUnique.mockResolvedValue({ dateOfBirth: null });
     await expect(service.verify('ep-1', 'u-1')).rejects.toBeInstanceOf(ForbiddenException);
