@@ -255,7 +255,6 @@ describe('SupportTools — sensitive fields stay out', () => {
         episodeNumber: 1,
         title: 'Tập 1',
         coinPrice: 10,
-        isFreeForMember: true,
         availability: 'AVAILABLE',
         notice: null,
         durationSeconds: 3600,
@@ -271,7 +270,7 @@ describe('SupportTools — sensitive fields stay out', () => {
     if (result.ok) {
       const data = result.data as Array<{ episodes: Array<Record<string, unknown>> }>;
       expect(Object.keys(data[0].episodes[0]).sort()).toEqual(
-        ['availability', 'coinPrice', 'episodeNumber', 'id', 'isFreeForMember', 'notice', 'title'].sort(),
+        ['availability', 'coinPrice', 'episodeNumber', 'id', 'notice', 'title'].sort(),
       );
     }
     expectNoSensitiveKeys(result);

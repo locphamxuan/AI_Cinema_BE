@@ -12,9 +12,12 @@ export class UpdatePlatformSettingRequestDto extends ContractPartySettingsDto {
   @IsOptional()
   coinRateVnd?: number;
 
-  @ApiPropertyOptional({ example: 1, description: 'Lowest valid Coin price of an episode (BR-42).' })
+  @ApiPropertyOptional({
+    example: 1,
+    description: 'Lowest valid Coin price of an episode, at least 1: no episode is free (BR-42).',
+  })
   @IsInt()
-  @Min(0)
+  @Min(1)
   @Max(1_000_000)
   @IsOptional()
   episodeCoinPriceMin?: number;

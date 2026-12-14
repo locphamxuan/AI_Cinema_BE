@@ -4,12 +4,7 @@ import type { AuthenticatedUser } from 'src/common/auth/authenticated-user';
 import { PERMISSION } from 'src/common/auth/permissions';
 import { CurrentUser } from 'src/common/decorators/current-user.decorator';
 import { RequirePermission } from 'src/common/decorators/require-permission.decorator';
-import {
-  PublishEpisodeRequestDto,
-  SetAccessFlagsRequestDto,
-  SetCoinPriceRequestDto,
-  UnpublishRequestDto,
-} from './dto/publishing.request.dto';
+import { PublishEpisodeRequestDto, SetCoinPriceRequestDto, UnpublishRequestDto } from './dto/publishing.request.dto';
 import { PricingService } from './pricing.service';
 import { PublicationService } from './publication.service';
 import { ReleaseAllService } from './release-all.service';
@@ -37,17 +32,6 @@ export class PublishingController {
     return this.pricing.setPrice(episodeId, dto.coinPrice, user);
   }
 
-  @Patch('episodes/:episodeId/access-flags')
-  @RequirePermission(PERMISSION.EPISODE_PRICE)
-  @ApiOperation({ summary: 'Content Manager makes an episode free for members (price cleared) or paid again' })
-  setAccessFlags(
-    @Param('episodeId', ID) episodeId: string,
-    @Body() dto: SetAccessFlagsRequestDto,
-    @CurrentUser() user: AuthenticatedUser,
-  ) {
-    return this.pricing.setAccessFlags(episodeId, dto, user);
-  }
-
   @Patch('admin/episodes/:episodeId/coin-price')
   @RequirePermission(PERMISSION.PROJECT_OVERSEE)
   @ApiOperation({ summary: 'Admin reprices a listed episode from the film list, in the Admin range' })
@@ -57,17 +41,6 @@ export class PublishingController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.pricing.setPrice(episodeId, dto.coinPrice, user, 'read');
-  }
-
-  @Patch('admin/episodes/:episodeId/access-flags')
-  @RequirePermission(PERMISSION.PROJECT_OVERSEE)
-  @ApiOperation({ summary: 'Admin makes a listed episode free for members (a paid one is repriced instead)' })
-  adminSetAccessFlags(
-    @Param('episodeId', ID) episodeId: string,
-    @Body() dto: SetAccessFlagsRequestDto,
-    @CurrentUser() user: AuthenticatedUser,
-  ) {
-    return this.pricing.setAccessFlags(episodeId, dto, user, 'read');
   }
 
   @Get('episodes/:episodeId/publications')

@@ -143,16 +143,6 @@ export class PlaybackAccessService {
         : null,
     };
 
-    const settings = await this.settings.get();
-    // A published episode always carries a price; rows predating the column fall back to the floor.
-    const coinPrice = episode.coinPrice ?? settings.episodeCoinPriceMin;
-    // BR-03: the Admin's per-episode flags, read by the same rule as Main Flow 2 so the two flows
-    // never disagree. A zero price is free for everyone; both are stored as FREE_STARTER
-    // (PlaybackAccessType has no FREE value).
-    if (coinPrice === 0 || episode.isFreeForMember) {
-      return { ...base, accessType: PlaybackAccessType.FREE_STARTER, planCode: null };
-    }
-
     const [plan, episodeAccess] = await Promise.all([
       runningPlan === undefined ? this.runningPlanOf(userId) : runningPlan,
       runningPlan ? null : this.prisma.episodeAccess.findFirst({ where: { userId, episodeId, revokedAt: null } }),
@@ -178,8 +168,7 @@ export class PlaybackAccessService {
    * Hardening #11: the light re-check a heartbeat runs while the viewer is watching, because
    * access can disappear between beats — an episode taken down for good revokes the unlock
    * and refunds it (BR-46), and a plan can lapse mid-episode. The session row says which
-   * entitlement it was opened with, so one indexed read answers it; a Member-free session holds
-   * nothing that can be revoked.
+   * entitlement it was opened with, so one indexed read answers it; a FREE_STARTER session of an older release is no longer entitled.
    *
    * Grace Session (Watch Party edge 1.2, 2026-11-11): a plan whose period simply ran out after
    * the session opened still covers the episode being watched — the member finishes it and is
@@ -194,7 +183,6 @@ export class PlaybackAccessService {
   }): Promise<boolean> {
     const { userId, episodeId, accessType, startedAt } = session;
     if (!userId) return false;
-    if (accessType === PlaybackAccessType.FREE_STARTER) return true;
     if (accessType === PlaybackAccessType.SUBSCRIPTION) {
       const plan = await this.prisma.subscription.findFirst({
         where: startedAt

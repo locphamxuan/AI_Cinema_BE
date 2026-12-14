@@ -1,4 +1,3 @@
-import { freeTierOf } from './episode-free-tier';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { ProjectStatus, type MovieProjectType, type Prisma } from '@prisma/client';
 import { paginate, type PaginateQuery } from '@nestarc/pagination';
@@ -218,8 +217,6 @@ export function episodeView(episode: EpisodeRow) {
     thumbnailUrl: episode.thumbnailUrl,
     availability: underRevision ? EPISODE_AVAILABILITY.UNDER_REVISION : EPISODE_AVAILABILITY.AVAILABLE,
     notice: underRevision ? REVISION_NOTICE : null,
-    // Only the explicit Member-free rule is exposed; access is checked again by the BE.
-    isFreeForMember: freeTierOf(episode).forMember,
     coinPrice: episode.coinPrice,
     durationSeconds: media?.durationSeconds ?? null,
     qualities: media?.qualities ?? [],

@@ -1,7 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { UnpublishMode, UnpublishReason } from '@prisma/client';
 import {
-  IsBoolean,
   IsDateString,
   IsEnum,
   IsInt,
@@ -20,18 +19,11 @@ const INSTANT_WITH_ZONE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z
 
 /** Step 12 (BR-26): the Coin price of one episode; outside the Admin's range it is kept and flagged (BR-42). */
 export class SetCoinPriceRequestDto {
-  @ApiProperty({ example: 10, minimum: 0 })
+  @ApiProperty({ example: 10, minimum: 1 })
   @IsInt()
-  @Min(0)
+  @Min(1)
   @Max(1_000_000)
   coinPrice: number;
-}
-
-/** "Miễn phí cho thành viên chưa mua gói": free for every member, with no price (owner, 2026-12-01). */
-export class SetAccessFlagsRequestDto {
-  @ApiProperty({ example: true, description: 'True: free for members and the price cleared; false: a price is needed' })
-  @IsBoolean()
-  isFreeForMember: boolean;
 }
 
 /** Steps 12–14: release now, or at `scheduledAt` (BR-16). */

@@ -20,7 +20,6 @@ const base = {
   dueDate: null,
   approvedMediaAssetId: 'a1',
   coinPrice: 12,
-  isFreeForMember: true,
   revisionStartedAt: null as Date | null,
   createdAt: new Date(),
   updatedAt: new Date(),
@@ -34,12 +33,9 @@ const base = {
 } as unknown as Parameters<typeof episodeView>[0];
 
 describe('Catalog episode view', () => {
-  it('shows only the Member free flag', () => {
-    expect(episodeView(base)).toMatchObject({ isFreeForMember: true });
-    const locked = { ...base, isFreeForMember: false } as typeof base;
-    expect(episodeView(locked)).toMatchObject({ isFreeForMember: false });
-    expect(episodeView(locked)).not.toHaveProperty('isFreeForGuest');
-    expect(episodeView(locked)).not.toHaveProperty('isFreeStarter');
+  it('shows no free flag: every released episode is paid (14/12/2026)', () => {
+    expect(episodeView(base)).toMatchObject({ coinPrice: 12 });
+    expect(episodeView(base)).not.toHaveProperty('isFreeForMember');
   });
 
   it('shows a released episode with its label and length', () => {

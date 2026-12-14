@@ -23,7 +23,6 @@ export type CandidateMovie = {
   posterUrl: string | null;
   releaseYear: number | null;
   genres: { genre: { name: string } }[];
-  accessType: 'FREE' | 'PREMIUM';
 };
 
 /** Newest first, so equal scores keep a stable order. */
@@ -38,35 +37,10 @@ export async function loadCandidates(prisma: PrismaService): Promise<CandidateMo
       posterUrl: true,
       releaseYear: true,
       genres: { select: { genre: { select: { name: true } } } },
-      episodes: {
-        select: {
-          isFreeForMember: true,
-          status: true,
-          revisionStartedAt: true,
-          approvedMediaAsset: {
-            select: { ingestStatus: true, isSelfHosted: true, streamUrl: true },
-          },
-        },
-      },
     },
   });
 
-  return movies.map((movie) => {
-    const movieEpisodes = movie.episodes ?? [];
-    const hasFreeEpisode = movieEpisodes.some((episode) => {
-      const asset = episode.approvedMediaAsset;
-      return (
-        episode.status === 'PUBLISHED' &&
-        episode.revisionStartedAt === null &&
-        asset?.ingestStatus === 'READY' &&
-        asset?.isSelfHosted === true &&
-        asset?.streamUrl != null &&
-        episode.isFreeForMember
-      );
-    });
-    const { ...rest } = movie;
-    return { ...rest, accessType: hasFreeEpisode ? 'FREE' : 'PREMIUM' };
-  });
+  return movies;
 }
 
 /** Watch time over the R2-playable episodes and hearts, each scaled to the top movie (0..1). */
