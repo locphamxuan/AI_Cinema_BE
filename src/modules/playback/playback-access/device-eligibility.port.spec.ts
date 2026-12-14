@@ -7,7 +7,7 @@ import {
   maxRegisteredDevicesOf,
 } from './device-eligibility.port';
 
-describe('maxConcurrentStreamsOf (hardening #13, BR-34)', () => {
+describe('maxConcurrentStreamsOf (hardening #13, BR-29)', () => {
   it.each([[1], [2], [10]])('accepts the positive integer %i', (value) => {
     expect(maxConcurrentStreamsOf({ maxDevices: value })).toBe(value);
   });
@@ -46,7 +46,7 @@ describe('maxConcurrentStreamsOf (hardening #13, BR-34)', () => {
   });
 });
 
-describe('maxRegisteredDevicesOf and deviceLimitsOf (BR-34)', () => {
+describe('maxRegisteredDevicesOf and deviceLimitsOf (BR-29)', () => {
   it('reads maxRegisteredDevices and never the stream keys', () => {
     expect(maxRegisteredDevicesOf({ maxRegisteredDevices: 4, maxConcurrentStreams: 2 })).toBe(4);
     expect(maxRegisteredDevicesOf({ maxDevices: 3 })).toBeNull();

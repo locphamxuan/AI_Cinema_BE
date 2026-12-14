@@ -21,7 +21,7 @@ import {
 
 const AI_GENERATED_PARTS = ['image', 'video', 'voice', 'music', 'script', 'subtitle'] as const;
 
-/** BR-41: what the studio declares about its use of AI, through Studio Web. */
+/** BR-36: what the studio declares about its use of AI, through Studio Web. */
 export class AiDisclosureDto {
   @ApiProperty({ enum: AI_GENERATED_PARTS, isArray: true, example: ['video', 'voice'] })
   @IsArray()
@@ -31,18 +31,18 @@ export class AiDisclosureDto {
   aiGeneratedParts: string[];
 
   @ApiProperty({ description: 'The studio commits to no misleading likeness of a real person or event' })
-  @Equals(true, { message: 'The studio must commit to no misleading real-person or real-event likeness (BR-41)' })
+  @Equals(true, { message: 'The studio must commit to no misleading real-person or real-event likeness (BR-36)' })
   noRealPersonLikeness: boolean;
 
   @ApiProperty({ description: 'The studio commits to using no third-party copyrighted work' })
-  @Equals(true, { message: 'The studio must commit to using no copyrighted material (BR-41)' })
+  @Equals(true, { message: 'The studio must commit to using no copyrighted material (BR-36)' })
   noCopyrightedMaterial: boolean;
 }
 
 class MediaMetadataDto {
   @ApiProperty({
     enum: LabelType,
-    description: 'AI label the studio or Creator proposes; the Reviewer decides (BR-40)',
+    description: 'AI label the studio proposes; the Content Manager decides (BR-35)',
   })
   @IsEnum(LabelType)
   proposedLabelType: LabelType;
@@ -66,7 +66,7 @@ export class SubmitMediaLinkRequestDto extends MediaMetadataDto {
   sourceUrl: string;
 
   @ApiProperty({ type: AiDisclosureDto })
-  @IsDefined({ message: 'aiDisclosure is required (BR-41)' })
+  @IsDefined({ message: 'aiDisclosure is required (BR-36)' })
   @IsObject()
   @ValidateNested()
   @Type(() => AiDisclosureDto)

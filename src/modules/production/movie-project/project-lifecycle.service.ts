@@ -115,19 +115,17 @@ export class ProjectLifecycleService {
   }
 
   /**
-   * BR-102: stop an open project with its reason (05/12/2026: the separate "cancel" of a project without a signed
+   * BR-34: stop an open project with its reason (05/12/2026: the separate "cancel" of a project without a signed
    * contract was merged into this, so STOPPED is the only way a project ends early). Scheduled releases and open
    * contract rounds are withdrawn; released episodes stay out. A completed project is taken off the platform
-   * instead (BR-52).
+   * instead (BR-46).
    */
   async stop(projectId: string, reason: string, user: AuthenticatedUser): Promise<void> {
     // Its Content Manager stops an own project; the Admin stops any project, as oversight (2026-11-28).
     const role = (await this.access.oversees(user)) ? 'read' : 'manager';
     const project = await this.access.project(projectId, user, role);
     if (project.status === ProjectStatus.COMPLETED || project.status === ProjectStatus.UNDER_REVISION) {
-      throw new ConflictException(
-        'Dự án đã hoàn thành. Không thể dùng chức năng dừng dự án; hãy gỡ phim khỏi nền tảng thay vào đó.',
-      );
+      throw new ConflictException('A completed project cannot be stopped; take the film off the platform instead');
     }
     assertProjectStatus(project.status, OPEN_PROJECT_STATUSES, 'stop the project');
 
@@ -200,8 +198,8 @@ export class ProjectLifecycleService {
   }
 
   /**
-   * Step 16: the project is COMPLETED once every episode is out (BR-38), and again once the
-   * episodes taken down to be fixed are back (BR-56). An episode taken down for good does not
+   * Step 16: the project is COMPLETED once every episode is out (BR-33), and again once the
+   * episodes taken down to be fixed are back (BR-49). An episode taken down for good does not
    * hold the project open.
    */
   async completeIfAllPublished(projectId: string, tx: PrismaTx): Promise<boolean> {

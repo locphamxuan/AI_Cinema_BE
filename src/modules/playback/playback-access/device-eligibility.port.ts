@@ -3,7 +3,7 @@ import type { RunningPlanSnapshot } from 'src/modules/episode-access/subscriptio
 
 /**
  * Last resort when the plan sets no limit at all (no Free plan, or a plan saved without features): one device, the
- * strictest, never a number the Admin did not choose. Limits come from the plan the Admin edits (BR-34).
+ * strictest, never a number the Admin did not choose. Limits come from the plan the Admin edits (BR-29).
  */
 export const DEFAULT_MAX_CONCURRENT_STREAMS = 1;
 /** Same last resort for registered devices; a plan with a stream limit but no device limit uses its stream limit. */
@@ -36,7 +36,7 @@ export abstract class DeviceEligibilityPort {
 
   /**
    * May this member open one more stream right now? `memberPlan` is the plan whose limits
-   * apply — the running plan, else the Free plan every account starts on (BR-34) — as
+   * apply — the running plan, else the Free plan every account starts on (BR-29) — as
    * create() already read it, so the check never re-reads it. `db` carries the creation
    * transaction so the count and the insert serialize (F-2). One device plays one stream: what
    * `deviceId` is still playing is stopped first, so switching episodes never hits the limit.
@@ -55,7 +55,7 @@ function positiveInteger(value: unknown): number | null {
 }
 
 /**
- * Reads the concurrent-stream limit out of the free-form `plans.features` JSON (BR-34:
+ * Reads the concurrent-stream limit out of the free-form `plans.features` JSON (BR-29:
  * `maxConcurrentStreams`; plans saved before the split still carry it as `maxDevices`).
  * Anything that is not a positive integer — a missing key, a string, zero, a fraction — is
  * not a limit, so the caller can fall back to the default.
@@ -66,13 +66,13 @@ export function maxConcurrentStreamsOf(features: unknown): number | null {
   return positiveInteger(maxConcurrentStreams ?? maxDevices);
 }
 
-/** Reads `maxRegisteredDevices` (BR-34) the same way: null when the plan does not set a usable one. */
+/** Reads `maxRegisteredDevices` (BR-29) the same way: null when the plan does not set a usable one. */
 export function maxRegisteredDevicesOf(features: unknown): number | null {
   if (!features || typeof features !== 'object') return null;
   return positiveInteger((features as { maxRegisteredDevices?: unknown }).maxRegisteredDevices);
 }
 
-/** Reads `maxNewDevicesPer30Days` (BR-34, 10/12/2026) the same way: null when the plan sets no such limit. */
+/** Reads `maxNewDevicesPer30Days` (BR-29, 10/12/2026) the same way: null when the plan sets no such limit. */
 export function maxNewDevicesPer30DaysOf(features: unknown): number | null {
   if (!features || typeof features !== 'object') return null;
   return positiveInteger((features as { maxNewDevicesPer30Days?: unknown }).maxNewDevicesPer30Days);

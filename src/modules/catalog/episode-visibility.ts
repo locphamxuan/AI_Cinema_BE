@@ -2,7 +2,7 @@ import { EpisodeStatus, type Prisma } from '@prisma/client';
 
 /**
  * Episodes viewers see: released ones, and the ones taken down to be fixed, which stay listed
- * with a maintenance notice (BR-56). Scheduled, removed and unfinished episodes stay hidden.
+ * with a maintenance notice (BR-49). Scheduled, removed and unfinished episodes stay hidden.
  * The catalog lists them, Main Flow 2 decides access on them and Main Flow 3 re-checks them, so
  * the rule lives in one place instead of once per service.
  */
@@ -10,10 +10,10 @@ export const VISIBLE_EPISODE: Prisma.EpisodeWhereInput = {
   OR: [{ status: EpisodeStatus.PUBLISHED }, { revisionStartedAt: { not: null } }],
 };
 
-/** Shown wherever an episode under maintenance appears (BR-56). */
+/** Shown wherever an episode under maintenance appears (BR-49). */
 export const REVISION_NOTICE = 'Tập đang được bảo trì / sửa đổi nội dung';
 
-/** Shown in watch history for an episode taken down for good (BR-52). */
+/** Shown in watch history for an episode taken down for good (BR-46). */
 export const REMOVED_NOTICE = 'Tập đã được gỡ khỏi nền tảng';
 
 /**

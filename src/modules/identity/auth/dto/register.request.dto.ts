@@ -29,7 +29,7 @@ export class RegisterRequestDto {
   @MaxLength(255)
   fullName: string;
 
-  @ApiProperty({ example: '2003-05-14', description: 'Date of birth; members must be 18 or older (BR-54).' })
+  @ApiProperty({ example: '2003-05-14', description: 'Date of birth; members must be 18 or older (BR-48).' })
   @IsDateString({ strict: true })
   dateOfBirth: string;
 

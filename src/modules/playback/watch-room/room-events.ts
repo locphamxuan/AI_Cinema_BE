@@ -1,5 +1,5 @@
 /**
- * Watch Party wire protocol (BR-69): every WebSocket event the room gateway sends or receives,
+ * Watch Party wire protocol (BR-60): every WebSocket event the room gateway sends or receives,
  * plus the limits the edge-case review of 2026-11-11 fixed. Keeping them here lets the service,
  * the gateway and the tests speak the same names.
  */

@@ -1,15 +1,15 @@
 /// What one day of a check-in streak pays; the Admin edits the ladder and switches days on and
 /// off. At most one active row per streak day (partial unique index in the migration). Check-in
-/// rewards are bonus Coins only (BR-05): main Coins come from real money alone.
+/// rewards are bonus Coins only (BR-04): main Coins come from real money alone.
 model RewardRule {
   id          String   @id @default(uuid()) @db.Uuid
   code        String   @unique @db.VarChar(50)
   name        String   @db.VarChar(255)
   /// 1 = the first day of a streak.
   streakDay   Int      @map("streak_day")
-  /// Bonus Coins this streak day pays; they land in a lot that never expires (BR-82).
+  /// Bonus Coins this streak day pays; they land in a lot that never expires (BR-72).
   bonusCoins  Int      @map("bonus_coins")
-  /// The milestone day: checking in on it also grants one reward spin (BR-09).
+  /// The milestone day: checking in on it also grants one reward spin (BR-07).
   grantsSpin  Boolean  @default(false) @map("grants_spin")
   isActive    Boolean  @default(true) @map("is_active")
   createdById String   @map("created_by_id") @db.Uuid

@@ -11,7 +11,7 @@ const allClear: RunComplianceRequestDto = {
 const resultOf = (verdicts: ReturnType<typeof complianceVerdicts>, type: string) =>
   verdicts.find((v) => v.checkType === type)!;
 
-describe('Compliance items (BR-42)', () => {
+describe('Compliance items (BR-37)', () => {
   it('passes all four when the label is there and nothing is misleading', () => {
     const verdicts = complianceVerdicts(committed, allClear);
     expect(verdicts.map((v) => [v.checkType, v.result])).toEqual([

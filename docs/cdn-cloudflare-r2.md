@@ -31,7 +31,7 @@ Player ──4── GET https://<CDN_BASE_URL>/public/hls/<assetId>/720p/seg_00
   | Tiền tố trong `PUBLIC_PREFIXES` (mặc định `public/`, `ai-film/posters/`) | Công khai (poster, artwork) |
   | Còn lại (`private/`, MP4 gốc trong `ai-film/`) | 404, không đọc bucket |
 
-- **Xem trước ở back-office** (Content Manager, Reviewer): `GET /episodes/:id/media` trả `streamUrl` là
+- **Xem trước ở back-office** (Content Manager): `GET /episodes/:id/media` trả `streamUrl` là
   `/api/playback/preview/<assetId>/master.m3u8?s=preview.<userId>&exp=&sig=`. Route này không cần phiên xem, liệt
   kê mọi chất lượng, và ký segment bằng cùng khoá `preview.<userId>`. Token phiên của member không mở được route
   preview, và token preview không mở được route phiên.
@@ -45,7 +45,7 @@ Player ──4── GET https://<CDN_BASE_URL>/public/hls/<assetId>/720p/seg_00
   member, hoặc `preview.<userId>` cho nhân viên xem trước.
 - Chữ ký gắn với **phiên xem + asset**, không gắn với từng đường dẫn file. Một token mở được
   master, các rendition và mọi segment của asset đó cho đến `exp`.
-- `exp` mặc định 1 giờ (`PLAYBACK_URL_TTL_SECONDS`). Mỗi lần tải playlist, API ký lại URL con,
+- `exp` mặc định 300 giây (`PLAYBACK_URL_TTL_SECONDS`, mục 2b). Mỗi lần tải playlist, API ký lại URL con,
   nên người đang xem trượt hạn về phía trước, còn link bị rò rỉ chết trong vòng TTL.
 - Người dùng **không có quyền xem** sẽ bị chặn ngay ở bước 1 (`PlaybackAccessService` kiểm tra
   entitlement), nên không bao giờ nhận được URL phát được.
@@ -63,7 +63,7 @@ cho cả asset, hoạt động đúng với mọi segment chứ không riêng pl
 biên vì cache key là đường dẫn (bỏ query string).
 
 **Đánh đổi:** token mở cả asset trong khoảng TTL, nên nếu người dùng cố tình chia sẻ link thì
-trong tối đa 1 giờ người khác vẫn xem được asset đó. Đổi lại, hệ thống không phải ký hàng
+trong khoảng TTL người khác vẫn xem được asset đó. Đổi lại, hệ thống không phải ký hàng
 nghìn URL cho mỗi lượt xem. Muốn siết hơn thì giảm `PLAYBACK_URL_TTL_SECONDS` (tối thiểu 60s).
 
 ## 2b. Gắn thiết bị, TTL ngắn và mã hóa AES-128 (08/12/2026)
@@ -105,7 +105,7 @@ Khi một tập bị gỡ (`POST /api/publications/:id/unpublish` cho bản đã
   chỉ ghi log.
 - Nếu **chưa** cấu hình purge: bảo đảm duy nhất là playlist ngừng được phục vụ ngay lập tức
   (API kiểm tra DB), còn segment đã cache ở biên vẫn có thể phát được với token chưa hết hạn,
-  tối đa bằng `PLAYBACK_URL_TTL_SECONDS` (mặc định 1 giờ).
+  tối đa bằng hạn của token.
 
 ## 4. Biến môi trường
 
@@ -119,7 +119,7 @@ Khi một tập bị gỡ (`POST /api/publications/:id/unpublish` cho bản đã
 | `STORAGE_PUBLIC_BASE_URL` | Gốc của URL object công khai được lưu trong DB. Với R2 phải là **địa chỉ Worker**, không phải `r2.dev` |
 | `CDN_BASE_URL` | Địa chỉ Worker (workers.dev hoặc custom domain trỏ vào Worker). **Để trống = không dùng CDN** |
 | `PLAYBACK_URL_SECRET` | Khoá HMAC ký URL. Phải **giống hệt** secret của Worker. Để trống = tắt ký (chỉ dùng local) |
-| `PLAYBACK_URL_TTL_SECONDS` | Hạn của URL đã ký, mặc định `3600`, tối thiểu `60` |
+| `PLAYBACK_URL_TTL_SECONDS` | Hạn của URL master đã ký, mặc định `300`, tối thiểu `60` |
 | `CLOUDFLARE_ZONE_ID` | Zone chứa custom domain, dùng để purge cache |
 | `CLOUDFLARE_API_TOKEN` | API token chỉ cần quyền `Zone -> Cache Purge` |
 | `CLOUDFLARE_API_URL` | Mặc định `https://api.cloudflare.com/client/v4` |

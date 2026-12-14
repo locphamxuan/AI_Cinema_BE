@@ -27,7 +27,7 @@ const FEE_B = 50_000_000;
 const FEE_C = 45_000_000;
 
 /**
- * BR-59 studio change under MF-1 contracts: the new studio gets its own contract and only starts producing once
+ * BR-52 studio change under MF-1 contracts: the new studio gets its own contract and only starts producing once
  * both sides signed it; whatever the replaced studio still had under negotiation is superseded.
  */
 describe('Studio change with a new contract (e2e)', () => {

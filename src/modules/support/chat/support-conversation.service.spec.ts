@@ -324,14 +324,4 @@ describe('SupportConversationService — counters and reads', () => {
       select: { aiFailureCount: true },
     });
   });
-
-  it('treats RESOLVED as still open and CLOSED as the only closed state', () => {
-    const { service } = buildService();
-
-    expect(service.isOpen(SupportStatus.AI_HANDLING)).toBe(true);
-    expect(service.isOpen(SupportStatus.WAITING_FOR_STAFF)).toBe(true);
-    expect(service.isOpen(SupportStatus.STAFF_HANDLING)).toBe(true);
-    expect(service.isOpen(SupportStatus.RESOLVED)).toBe(true);
-    expect(service.isOpen(SupportStatus.CLOSED)).toBe(false);
-  });
 });

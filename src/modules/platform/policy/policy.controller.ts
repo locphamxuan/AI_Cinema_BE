@@ -25,7 +25,7 @@ export class PolicyController {
   }
 
   @Get('in-force')
-  @ApiOperation({ summary: 'Policies switched on and within their dates: what the Reviewer must follow now' })
+  @ApiOperation({ summary: 'Policies switched on and within their dates: what the Content Manager must follow now' })
   @ApiOkResponse({ type: PolicyDto, isArray: true })
   async inForce() {
     return this.policyService.inForce();

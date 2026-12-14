@@ -47,7 +47,7 @@ describe('SubscriptionRenewalReminderJob (13/12/2026)', () => {
     );
   });
 
-  it('tells the member the date, the price, the wallet is enough and the cancel deadline (BR-05)', async () => {
+  it('tells the member the date, the price, the wallet is enough and the cancel deadline (BR-27)', async () => {
     const { job, notifications } = setup();
     await expect(job.remind(NOW)).resolves.toBe(1);
     expect(notifications.notify).toHaveBeenCalledWith(['u1'], {

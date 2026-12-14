@@ -29,14 +29,14 @@ export interface FilmFinance {
   studioName: string | null;
   createdAt: Date;
   /**
-   * The value of the signed contracts of its studios, plus what was forfeited to replaced studios (BR-59); the
+   * The value of the signed contracts of its studios, plus what was forfeited to replaced studios (BR-52); the
    * production budget while no studio on the film has signed (`costEstimated`).
    */
   productionCostVnd: number;
   costEstimated: boolean;
-  /** Main Coins spent unlocking its episodes (BR-49). */
+  /** Main Coins spent unlocking its episodes (BR-44). */
   grossSalesVnd: number;
-  /** The main Coins refunded when an episode was taken down (BR-52). */
+  /** The main Coins refunded when an episode was taken down (BR-46). */
   refundedVnd: number;
   /** Episode sales less refunds: the film's whole revenue, the Monthly plan belongs to no film (11/12/2026). */
   revenueVnd: number;
@@ -81,8 +81,8 @@ export function totalsOf(films: FilmFinance[]) {
 
 /**
  * MF-5 Financial Dashboard, Admin only (11/12/2026). Per film: its cost (the signed contracts' value, the budget
- * before), its revenue from episode unlocks (main Coins at the purchase's rate, refunds taken off: BR-49, BR-50,
- * BR-52), the studios' commission on it, and the profit. The Monthly plan belongs to no film: its main Coins are the
+ * before), its revenue from episode unlocks (main Coins at the purchase's rate, refunds taken off: BR-44, BR-45,
+ * BR-46), the studios' commission on it, and the profit. The Monthly plan belongs to no film: its main Coins are the
  * platform's own revenue, shown month by month. Films taken off the platform for good (REMOVED) or deleted are left out.
  */
 @Injectable()

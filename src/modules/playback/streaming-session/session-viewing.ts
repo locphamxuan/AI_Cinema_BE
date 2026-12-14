@@ -38,7 +38,7 @@ export async function saveViewing(
   // Watch time is credited from the server clock — the gap since the previous update on
   // this row — never by summing what the client claims; the claim only clamps it down.
   const credited = watchCreditSeconds(session.lastHeartbeatAt, now, input.watchedSeconds);
-  // A beat that played keeps the stream counted as watching (BR-34); a paused one only keeps it alive.
+  // A beat that played keeps the stream counted as watching (BR-29); a paused one only keeps it alive.
   const played = (input.watchedSeconds ?? 0) > 0;
   // The media length was cached on the row at creation: no media_assets read per beat.
   const duration = session.durationSeconds;

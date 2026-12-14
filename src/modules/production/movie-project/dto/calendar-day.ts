@@ -5,7 +5,7 @@ import { Trim } from 'src/common/validation/trim';
 const CALENDAR_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
- * A calendar day of the Vietnam business calendar, "YYYY-MM-DD" only (BR-38, BR-60). A timestamp is refused: its
+ * A calendar day of the Vietnam business calendar, "YYYY-MM-DD" only (BR-33, BR-53). A timestamp is refused: its
  * UTC date can be the day before the one the user picked, and the deadline would move silently.
  */
 export const IsCalendarDay = () =>

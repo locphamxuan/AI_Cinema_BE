@@ -37,7 +37,7 @@ export class ReviewMediaRequestDto {
 
   @ApiPropertyOptional({
     example: 'Phút 03:10 nhân vật chính bị méo mặt, nhờ hãng phim render lại cảnh này.',
-    description: 'Required when changes are requested; the Creator forwards it to the studio (BR-18)',
+    description: 'Required when changes are requested; sent on to the studio (BR-15)',
   })
   @Trim()
   @ValidateIf(
@@ -52,7 +52,7 @@ export class ReviewMediaRequestDto {
 
 export const LABEL_LOCATIONS = ['TOP_RIGHT', 'TOP_LEFT', 'BOTTOM_RIGHT', 'BOTTOM_LEFT', 'INTRO_NOTICE'] as const;
 
-/** Step 10: the Content Manager's final AI label of the approved version (BR-40). */
+/** Step 10: the Content Manager's final AI label of the approved version (BR-35). */
 export class ApplyAiLabelRequestDto {
   @ApiProperty({ enum: LabelType })
   @IsEnum(LabelType)
@@ -89,7 +89,7 @@ class ComplianceItemDto {
 }
 
 /**
- * Step 11 (BR-42). The AI label item is checked by the system; the real-person item passes only
+ * Step 11 (BR-37). The AI label item is checked by the system; the real-person item passes only
  * when the studio committed to it and the Content Manager saw no misleading real person or event.
  */
 export class RunComplianceRequestDto {

@@ -5,7 +5,7 @@ const ep = (episodeNumber: number, fixing = false) => ({
   revisionStartedAt: fixing ? new Date('2026-10-02') : null,
 });
 
-describe('Episodes being fixed (BR-56)', () => {
+describe('Episodes being fixed (BR-49)', () => {
   it('counts them and groups them by season, leaving out seasons with none', () => {
     const summary = revisionSummary([
       { seasonNumber: 1, episodes: [ep(1), ep(2, true), ep(3, true)] },

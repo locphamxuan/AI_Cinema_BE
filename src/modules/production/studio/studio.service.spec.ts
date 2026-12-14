@@ -67,3 +67,14 @@ describe('StudioService.update (04/12/2026: no deactivation)', () => {
     expect(prisma.movieProject.findMany).not.toHaveBeenCalled();
   });
 });
+
+describe('StudioService.remove', () => {
+  it('keeps a studio that took a project, with STUDIO_HAS_ACTIVE_PROJECTS', async () => {
+    const { service, prisma } = build({ ...active, _count: { projects: 1, handoffs: 0 } } as typeof active);
+    await expect(service.remove(active.id, user)).rejects.toMatchObject({
+      status: 409,
+      response: { details: { reason: 'STUDIO_HAS_ACTIVE_PROJECTS' } },
+    });
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+});

@@ -8,7 +8,7 @@ import { assertRunning, findOwnSubscription, SUB_REASON, windowEndOf } from './s
 import { businessDate } from 'src/common/time/business-day';
 
 const autoRenewOf = (subscription: Subscription) => {
-  // A plan that no longer renews has no deadline left to show (BR-05).
+  // A plan that no longer renews has no deadline left to show (BR-27).
   const cancelWindowEndsAt = subscription.autoRenew ? subscription.cancelWindowEndsAt : null;
   return {
     id: subscription.id,

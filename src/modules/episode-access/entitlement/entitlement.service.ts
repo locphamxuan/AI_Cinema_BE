@@ -57,7 +57,7 @@ const lineOf = (row: EpisodeAccessRow) => ({
 });
 
 /**
- * What a member has unlocked, and the refund that follows a take-down. BR-52: an episode taken
+ * What a member has unlocked, and the refund that follows a take-down. BR-46: an episode taken
  * down for good is paid back main and bonus as they were spent, once, and the refund points back at
  * the payment it reverses.
  */
@@ -130,7 +130,7 @@ export class EntitlementService {
   }
 
   /**
-   * Pays a purchase back exactly as it was paid (BR-52): the whole payment, main Coins to the main
+   * Pays a purchase back exactly as it was paid (BR-46): the whole payment, main Coins to the main
    * balance and bonus Coins back as bonus Coins, through the same refund an Admin uses, so a payment
    * is never refunded twice. Null when nothing moved: a free unlock, or a payment refunded before.
    */

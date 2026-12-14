@@ -6,7 +6,6 @@ enum CoinLotSource {
   DAILY_REWARD
   REWARD_SPIN
   REFUND
-  ADJUSTMENT
 }
 
 /// One batch of bonus Coins and where it came from. Since 18/11/2026 bonus Coins never expire: they are

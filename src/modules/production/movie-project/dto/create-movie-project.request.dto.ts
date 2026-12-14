@@ -24,7 +24,7 @@ import { Trim } from 'src/common/validation/trim';
 import { IsCalendarDay } from './calendar-day';
 import { IsVnd } from 'src/modules/production/production-cost/dto/vnd';
 
-/** BR-31: any length the Content Manager wants; the bound only catches typos (12 h). */
+/** BR-28: any length the Content Manager wants; the bound only catches typos (12 h). */
 export const MAX_TARGET_DURATION_SECONDS = 12 * 60 * 60;
 /** An episode script fits a long screenplay; a file can go with it for anything longer. */
 export const SCRIPT_MAX_LENGTH = 200_000;
@@ -37,7 +37,7 @@ export class NewEpisodeDto {
   @MaxLength(255)
   title: string;
 
-  @ApiProperty({ example: 900, description: 'Target length in seconds, chosen by the Reviewer (BR-31).' })
+  @ApiProperty({ example: 900, description: 'Target length in seconds, chosen by the Content Manager (BR-28).' })
   @IsInt()
   @Min(1)
   @Max(MAX_TARGET_DURATION_SECONDS)
@@ -45,7 +45,7 @@ export class NewEpisodeDto {
 
   @ApiProperty({
     example: '2026-11-30',
-    description: 'Day the studio must deliver the episode (BR-38); the studio due date cannot be later.',
+    description: 'Day the studio must deliver the episode (BR-33); the studio due date cannot be later.',
   })
   @IsCalendarDay()
   deliveryDeadline: string;
@@ -69,7 +69,7 @@ export class NewSeasonDto {
   @IsOptional()
   title?: string;
 
-  @ApiPropertyOptional({ example: '2026-12-01', description: 'The day the season is released (BR-60).' })
+  @ApiPropertyOptional({ example: '2026-12-01', description: 'The day the season is released (BR-53).' })
   @IsCalendarDay()
   @IsOptional()
   releaseStartDate?: string;
@@ -83,7 +83,7 @@ export class NewSeasonDto {
   episodes: NewEpisodeDto[];
 }
 
-/** Step 1 of MF-1: the Content Manager sets up the project and its season/episode structure (BR-12, BR-37). */
+/** Step 1 of MF-1: the Content Manager sets up the project and its season/episode structure (BR-10, BR-32). */
 export class CreateMovieProjectRequestDto {
   @ApiProperty({ enum: MovieProjectType, description: 'Project format chosen by the Content Manager.' })
   @IsEnum(MovieProjectType)
@@ -115,7 +115,9 @@ export class CreateMovieProjectRequestDto {
   @IsUUID('4', { each: true })
   genreIds: string[];
 
-  @ApiPropertyOptional({ description: 'Catalog synopsis for viewers; the Reviewer may also attach files to it.' })
+  @ApiPropertyOptional({
+    description: 'Catalog synopsis for viewers; the Content Manager may also attach files to it.',
+  })
   @Trim()
   @IsString()
   @MaxLength(5000)
@@ -135,7 +137,7 @@ export class CreateMovieProjectRequestDto {
   releaseYear?: number;
 
   @ApiPropertyOptional({
-    description: 'Active studio from the catalog (BR-59); the Content Manager may also pick it before the contract.',
+    description: 'Active studio from the catalog (BR-52); the Content Manager may also pick it before the contract.',
   })
   @IsUUID('4')
   @IsOptional()
@@ -144,7 +146,7 @@ export class CreateMovieProjectRequestDto {
   @ApiPropertyOptional({
     example: 200_000_000,
     description:
-      'Production budget (BR-45), in whole thousands of VND: the ceiling of the contract the studio receives.',
+      'Production budget (BR-40), in whole thousands of VND: the ceiling of the contract the studio receives.',
   })
   @IsVnd()
   @IsOptional()

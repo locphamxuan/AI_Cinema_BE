@@ -58,7 +58,7 @@ describe('Movie projects (e2e)', () => {
     ],
   });
 
-  it('creates a project whose episodes are numbered across seasons (BR-37)', async () => {
+  it('creates a project whose episodes are numbered across seasons (BR-32)', async () => {
     const project = await reviewer.post<Project>(
       '/projects',
       newProject([
@@ -113,7 +113,7 @@ describe('Movie projects (e2e)', () => {
     await creator.patch(`/episodes/${first.id}`, { deliveryDeadline: inDays(40) }, 404);
   });
 
-  it('moves or clears the one release day of a season (BR-60)', async () => {
+  it('moves or clears the one release day of a season (BR-53)', async () => {
     const [season] = (await reviewer.get<Project>(`/projects/${projectId}`)).seasons;
     const moved = await reviewer.patch<{ releaseStartDate: string }>(`/seasons/${season.id}`, {
       releaseStartDate: inDays(60),
@@ -126,7 +126,7 @@ describe('Movie projects (e2e)', () => {
     expect(cleared.releaseStartDate).toBeNull();
   });
 
-  it('gives a project one active studio from the catalog (BR-59)', async () => {
+  it('gives a project one active studio from the catalog (BR-52)', async () => {
     const studio = await newStudio(reviewer);
     const admin = await reviewer.signInAs('admin@aicinema.com');
     // A plain edit never changes the studio (creation, completing the scripts or a studio change do); only the Admin manages the catalog.
@@ -143,7 +143,7 @@ describe('Movie projects (e2e)', () => {
     await otherReviewer.get(`/projects/${projectId}/costs`, 404);
   });
 
-  it('lets the Content Manager set the budget in VND, the project staying a draft (MF-1 step 1, BR-46)', async () => {
+  it('lets the Content Manager set the budget in VND, the project staying a draft (MF-1 step 1, BR-41)', async () => {
     await creator.post(`/projects/${projectId}/costs/entries`, { entryType: 'BUDGET', amountVnd: 1000 }, 404);
     await fundProject(reviewer, projectId, 120_000_000);
     const project = await reviewer.get<Project>(`/projects/${projectId}`);
@@ -185,7 +185,7 @@ describe('Movie projects (e2e)', () => {
     );
   });
 
-  it('lets the Admin read every project but never edit one (BR-55)', async () => {
+  it('lets the Admin read every project but never edit one (BR-10)', async () => {
     const all = await admin.get<{ data: (Row & { lastActivityAt: string })[] }>('/projects?limit=100');
     expect(all.data.map((p) => p.id)).toContain(projectId);
     // "Cập nhật lần cuối" follows the content events, which are newer than the project row itself.
@@ -211,7 +211,7 @@ describe('Movie projects (e2e)', () => {
     );
   });
 
-  it('stops a project without a signed contract with a reason, once: STOPPED, no separate cancel (BR-102, 05/12/2026)', async () => {
+  it('stops a project without a signed contract with a reason, once: STOPPED, no separate cancel (BR-34, 05/12/2026)', async () => {
     const admin = await reviewer.signInAs('admin@aicinema.com');
     await creator.post(`/projects/${projectId}/stop`, { reason: 'Hãng phim không nhận dự án.' }, 404);
     await admin.post(`/projects/${projectId}/stop`, { reason: '' }, 400);

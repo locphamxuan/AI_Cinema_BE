@@ -4,12 +4,7 @@ import type { AuthenticatedUser } from 'src/common/auth/authenticated-user';
 import { PERMISSION } from 'src/common/auth/permissions';
 import { CurrentUser } from 'src/common/decorators/current-user.decorator';
 import { RequirePermission } from 'src/common/decorators/require-permission.decorator';
-import {
-  PublishEpisodeRequestDto,
-  SetAccessFlagsRequestDto,
-  SetCoinPriceRequestDto,
-  UnpublishRequestDto,
-} from './dto/publishing.request.dto';
+import { PublishEpisodeRequestDto, SetCoinPriceRequestDto, UnpublishRequestDto } from './dto/publishing.request.dto';
 import { PricingService } from './pricing.service';
 import { PublicationService } from './publication.service';
 import { ReleaseAllService } from './release-all.service';
@@ -28,24 +23,13 @@ export class PublishingController {
 
   @Patch('episodes/:episodeId/coin-price')
   @RequirePermission(PERMISSION.EPISODE_PRICE)
-  @ApiOperation({ summary: 'Set the Coin price; outside the Admin range it is kept and flagged (BR-29, BR-47)' })
+  @ApiOperation({ summary: 'Set the Coin price; outside the Admin range it is kept and flagged (BR-26, BR-42)' })
   setPrice(
     @Param('episodeId', ID) episodeId: string,
     @Body() dto: SetCoinPriceRequestDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.pricing.setPrice(episodeId, dto.coinPrice, user);
-  }
-
-  @Patch('episodes/:episodeId/access-flags')
-  @RequirePermission(PERMISSION.EPISODE_PRICE)
-  @ApiOperation({ summary: 'Content Manager makes an episode free for members (price cleared) or paid again' })
-  setAccessFlags(
-    @Param('episodeId', ID) episodeId: string,
-    @Body() dto: SetAccessFlagsRequestDto,
-    @CurrentUser() user: AuthenticatedUser,
-  ) {
-    return this.pricing.setAccessFlags(episodeId, dto, user);
   }
 
   @Patch('admin/episodes/:episodeId/coin-price')
@@ -59,17 +43,6 @@ export class PublishingController {
     return this.pricing.setPrice(episodeId, dto.coinPrice, user, 'read');
   }
 
-  @Patch('admin/episodes/:episodeId/access-flags')
-  @RequirePermission(PERMISSION.PROJECT_OVERSEE)
-  @ApiOperation({ summary: 'Admin makes a listed episode free for members (a paid one is repriced instead)' })
-  adminSetAccessFlags(
-    @Param('episodeId', ID) episodeId: string,
-    @Body() dto: SetAccessFlagsRequestDto,
-    @CurrentUser() user: AuthenticatedUser,
-  ) {
-    return this.pricing.setAccessFlags(episodeId, dto, user, 'read');
-  }
-
   @Get('episodes/:episodeId/publications')
   @ApiOperation({ summary: 'Every release of an episode, newest first' })
   list(@Param('episodeId', ID) episodeId: string, @CurrentUser() user: AuthenticatedUser) {
@@ -78,7 +51,7 @@ export class PublishingController {
 
   @Post('episodes/:episodeId/publications')
   @RequirePermission(PERMISSION.EPISODE_PUBLISH)
-  @ApiOperation({ summary: 'Publish now, or schedule (again) at scheduledAt (steps 12–14, BR-19)' })
+  @ApiOperation({ summary: 'Publish now, or schedule (again) at scheduledAt (steps 12–14, BR-16)' })
   publish(
     @Param('episodeId', ID) episodeId: string,
     @Body() dto: PublishEpisodeRequestDto,

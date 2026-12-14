@@ -13,7 +13,7 @@ export class RecommendationController {
   constructor(private readonly recommendations: RecommendationService) {}
 
   @Get('for-you')
-  @ApiOperation({ summary: 'Personalized recommendations; T18 filtered by the age gate (BR-68)' })
+  @ApiOperation({ summary: 'Personalized recommendations; T18 filtered by the age gate (BR-59)' })
   @ApiOkResponse({ type: [RecommendationResponseDto] })
   forYou(@CurrentUser() user: AuthenticatedUser, @Paginate() query: PaginateQuery) {
     return this.recommendations.forYou(user.id, query);
@@ -28,7 +28,7 @@ export class RecommendationController {
 
   @Get('similar/:movieId')
   @PaginateDefaults({ defaultLimit: 12 })
-  @ApiOperation({ summary: 'Movies similar to one movie (genres, popularity); T18 only for adults (BR-68)' })
+  @ApiOperation({ summary: 'Movies similar to one movie (genres, popularity); T18 only for adults (BR-59)' })
   @ApiOkResponse({ type: [RecommendationResponseDto] })
   similar(
     @Param('movieId', ParseUUIDPipe) movieId: string,
@@ -41,7 +41,7 @@ export class RecommendationController {
   @Get('after/:movieId')
   @PaginateDefaults({ defaultLimit: 12 })
   @ApiOperation({
-    summary: 'Suggestions under the player once a movie ends: close to it and to the member viewing behavior (BR-68)',
+    summary: 'Suggestions under the player once a movie ends: close to it and to the member viewing behavior (BR-59)',
   })
   @ApiOkResponse({ type: [RecommendationResponseDto] })
   after(

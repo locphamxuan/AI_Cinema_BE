@@ -1,5 +1,7 @@
 # Đăng nhập Studio Web qua AI Cinema (OAuth 2.0 + PKCE)
 
+> Không còn dùng: từ 18/11/2026 Studio Web đăng nhập bằng email và mật khẩu của tài khoản STUDIO (BR-74). Module `identity/oauth` và tài liệu này được giữ lại, chưa xoá.
+
 Tài liệu cho người làm **AI_Cinema_FE** (trang đăng nhập + trang đồng ý) và **AI_Cinema_StudioWeb** (client OAuth). Backend đã có đủ các endpoint dưới đây trên nhánh `feat/studio-oauth`.
 
 ## 1. Tổng quan

@@ -7,7 +7,7 @@ export interface CommittedHandoff {
   forfeitedVnd: bigint | number;
 }
 
-/** A project's production cost in VND (BR-46). */
+/** A project's production cost in VND (BR-41). */
 export interface CostSummary {
   /** Sum of the cost entries: the budget, what the Admin granted on top, and corrections. */
   budgetVnd: number;
@@ -19,7 +19,7 @@ export interface CostSummary {
 
 /**
  * A live hand-off holds its whole offered fee. A replaced one (SUPERSEDED) keeps only what was forfeited to
- * its studio; the rest of its fee returns to the budget (BR-59).
+ * its studio; the rest of its fee returns to the budget (BR-52).
  */
 export function committedOf(handoff: CommittedHandoff): number {
   return handoff.milestoneStatus === StudioMilestoneStatus.SUPERSEDED

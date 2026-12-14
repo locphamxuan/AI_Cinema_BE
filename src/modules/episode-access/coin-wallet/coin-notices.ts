@@ -29,7 +29,7 @@ async function ownerOf(tx: PrismaTx, walletId: string): Promise<string> {
   return (await tx.coinWallet.findUniqueOrThrow({ where: { id: walletId }, select: { userId: true } })).userId;
 }
 
-/** Every Coin taken out of a wallet is reported, in the order main then bonus (BR-01), with a low-balance warning. */
+/** Every Coin taken out of a wallet is reported, in the order main then bonus (BR-24), with a low-balance warning. */
 export async function noticeSpent(
   notifications: NotificationService | undefined,
   tx: PrismaTx,

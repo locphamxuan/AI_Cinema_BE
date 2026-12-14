@@ -113,7 +113,7 @@ export class ContractHandoffService {
   }
 
   /**
-   * BR-59: the hand-off a studio change opened waits in BRIEF_SENT until its contract is signed; production starts
+   * BR-52: the hand-off a studio change opened waits in BRIEF_SENT until its contract is signed; production starts
    * now, with the signed cost as its fee. The project is already in production, so it stays as it is.
    */
   private async start(tx: PrismaTx, round: SignedRound, handoffId: string): Promise<string> {

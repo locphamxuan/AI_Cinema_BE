@@ -2,7 +2,7 @@ import { ForbiddenException } from '@nestjs/common';
 import type { PrismaService } from 'src/infrastructure/prisma/prisma.service';
 import { isAdult } from 'src/modules/identity/auth/credentials';
 
-/** Movie labels only confirmed adults may watch (BR-68, Điều 44 Luật Điện ảnh 134/2025/QH15). */
+/** Movie labels only confirmed adults may watch (BR-59, Điều 44 Luật Điện ảnh 134/2025/QH15). */
 const ADULT_LABELS = new Set(['T18']);
 
 export function isAdultOnly(ageRating: string | null | undefined): boolean {

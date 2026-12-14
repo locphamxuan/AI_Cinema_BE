@@ -46,8 +46,8 @@ type EpisodeWithMovie = Episode & { movie: Movie };
 
 /**
  * MF-1 steps 12–16: the Content Manager schedules or publishes an episode with its reviewed version once they
- * confirmed it as the Final Film (BR-14, BR-19),
- * take it down, and complete the project once every episode is out (BR-38). The same gate is
+ * confirmed it as the Final Film (BR-12, BR-16),
+ * take it down, and complete the project once every episode is out (BR-33). The same gate is
  * enforced by database triggers, so no other code path can publish around it.
  */
 
@@ -79,7 +79,7 @@ export class PublicationService {
     }
     const missing = await this.missingForRelease(episode);
     if (missing.length) {
-      throw new ConflictException({ message: 'The episode cannot be released yet (BR-19)', details: missing });
+      throw new ConflictException({ message: 'The episode cannot be released yet (BR-16)', details: missing });
     }
     await assertProjectComplete(this.prisma, episode.movieId, episodeId);
 
@@ -111,7 +111,7 @@ export class PublicationService {
   }
 
   /**
-   * Takes a published episode down, to be fixed (REVISION, BR-56) or for good (REMOVAL, BR-52),
+   * Takes a published episode down, to be fixed (REVISION, BR-49) or for good (REMOVAL, BR-46),
    * or cancels a release that is still scheduled.
    */
   async unpublish(publicationId: string, dto: UnpublishRequestDto, user: AuthenticatedUser) {
@@ -128,7 +128,7 @@ export class PublicationService {
       );
     }
     const mode = live ? dto.mode! : null;
-    // BR-102: a stopped project gets no new delivery, so its episodes can only be taken down for good.
+    // BR-91: a stopped project gets no new delivery, so its episodes can only be taken down for good.
     if (mode === UnpublishMode.REVISION) assertProjectStatus(episode.project.status, RELEASING_PROJECT, 'send back');
     await this.prisma.$transaction(async (tx) => {
       const { count } = await tx.publication.updateMany({
@@ -148,7 +148,7 @@ export class PublicationService {
       } else {
         // A cancelled schedule goes back to the checked state; a removed episode can be released again.
         await this.moveEpisode(tx, episode, live ? EpisodeStatus.UNPUBLISHED : EpisodeStatus.COMPLIANCE_PASSED);
-        // BR-52: an episode taken down for good is paid back, so nobody keeps Coins for content
+        // BR-46: an episode taken down for good is paid back, so nobody keeps Coins for content
         // that is gone. The refunds commit with the take-down, never after it.
         if (mode === UnpublishMode.REMOVAL && live && (await this.settings.get()).refundOnRemoval) {
           await this.entitlements.refundEpisodeRemoval(tx, episode.id, dto.reason);
@@ -172,7 +172,7 @@ export class PublicationService {
     // The episode is down: drop its HLS objects from the edge cache, so a signed URL issued
     // before the take-down cannot keep playing cached segments. Best effort, never blocking.
     if (live) await this.cdn.purgeAsset(publication.mediaAssetId);
-    // Edge 1.4 (BR-69): a live takedown reaches every watch room on the episode at once.
+    // Edge 1.4 (BR-60): a live takedown reaches every watch room on the episode at once.
     if (live) await this.roomTermination.episodeTakenDown(episode.id);
     return this.list(episode.id, user);
   }
@@ -222,7 +222,7 @@ export class PublicationService {
     }
   }
 
-  /** What still blocks the release (BR-19, step 12); empty when it can go out. */
+  /** What still blocks the release (BR-16, step 12); empty when it can go out. */
   missingForRelease(episode: EpisodeWithMovie): Promise<string[]> {
     return missingForRelease(this.prisma, episode);
   }
@@ -238,11 +238,11 @@ export class PublicationService {
     const episode = liftProject(
       await tx.episode.findUniqueOrThrow({ where: { id: publication.episodeId }, include: WITH_PROJECT }),
     );
-    // A scheduled release of a project stopped meanwhile never goes out (BR-39).
+    // A scheduled release of a project stopped meanwhile never goes out (BR-34).
     assertProjectStatus(episode.project.status, RELEASING_PROJECT, 'publish');
     await this.moveEpisode(tx, episode, EpisodeStatus.PUBLISHED);
     if (episode.revisionStartedAt) {
-      // The fixed version is out: no longer shown as under maintenance (BR-56).
+      // The fixed version is out: no longer shown as under maintenance (BR-49).
       await tx.episode.update({ where: { id: episode.id }, data: { revisionStartedAt: null } });
       await tellBack(tx, this.notifications, episode);
     }

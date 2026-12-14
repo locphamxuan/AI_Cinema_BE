@@ -192,7 +192,6 @@ export class SupportTools {
               episodeNumber: episode.episodeNumber,
               title: episode.title,
               coinPrice: episode.coinPrice,
-              isFreeForMember: episode.isFreeForMember,
               availability: episode.availability,
               notice: episode.notice,
             })),

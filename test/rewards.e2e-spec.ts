@@ -1,6 +1,5 @@
 import { INestApplication } from '@nestjs/common';
 import type { App } from 'supertest/types';
-import { RewardPrizeType } from '@prisma/client';
 import { PrismaService } from 'src/infrastructure/prisma/prisma.service';
 import { businessDay } from 'src/common/time/business-day';
 import { type Actor, bootApp, type Row, signIn } from './support/api';
@@ -20,13 +19,11 @@ interface CheckIn {
 interface Spin {
   status: string;
   bonusCoins: number | null;
-  planDays: number | null;
-  planActiveUntil: string | null;
   availableSpins: number;
   prize: { id: string; type: string } | null;
 }
 
-/** Daily check-in pays bonus Coins only (BR-05); its milestone day earns a reward spin (BR-09). */
+/** Daily check-in pays bonus Coins only (BR-04); its milestone day earns a reward spin (BR-07). */
 describe('Daily check-in and the reward wheel (e2e)', () => {
   let app: INestApplication<App>;
   let prisma: PrismaService;
@@ -125,51 +122,6 @@ describe('Daily check-in and the reward wheel (e2e)', () => {
     await member.post('/rewards/spins', {}, 422);
   });
 
-  it('refuses a new plan-days prize, yet still pays one left on the wheel from before', async () => {
-    const plan = await admin.post(
-      '/admin/membership-plans',
-      { code: `e2e_monthly_${stamp}`, name: 'Gói Tháng e2e', period: 'MONTHLY', durationDays: 30 },
-      201,
-    );
-    await admin.post(`/admin/membership-plans/${plan.id}/prices`, { priceCoins: 300 }, 201);
-    const legacy = {
-      code: `e2e_days_${stamp}`,
-      name: '3 ngày gói Tháng',
-      type: 'PLAN_DAYS',
-      planDays: 3,
-      weight: 10_000,
-    };
-    await prisma.rewardPrize.updateMany({ data: { isActive: false } });
-    await admin.post('/admin/reward-prizes', legacy, 400);
-    // A plan-days prize created before the wheel went Coin-only still pays out.
-    const adminRow = await prisma.user.findUniqueOrThrow({ where: { email: 'admin@aicinema.com' } });
-    await prisma.rewardPrize.create({
-      data: { ...legacy, type: RewardPrizeType.PLAN_DAYS, isActive: true, createdById: adminRow.id },
-    });
-    const member = await memberOnDaySix();
-    await member.post('/daily-rewards/check-in', {}, 201);
-
-    const spin = await member.post<Spin>('/rewards/spins', {}, 201);
-    expect(spin).toMatchObject({ planDays: 3, prize: { type: 'PLAN_DAYS' } });
-    const mine = await member.get<{ status: string; autoRenew: boolean; currentPeriodEnd: string }>(
-      '/subscriptions/me',
-    );
-    expect(mine).toMatchObject({ status: 'ACTIVE', autoRenew: false });
-    const days = (new Date(mine.currentPeriodEnd).getTime() - Date.now()) / DAY_MS;
-    expect(days).toBeGreaterThan(2.9);
-    expect(days).toBeLessThanOrEqual(3);
-    const row = await prisma.rewardSpin.findFirstOrThrow({ where: { userId: member.id } });
-    expect(row.promoValueCoins).toBe(30);
-
-    // A second spin adds the days on top of the plan just given.
-    const checkIn = await prisma.dailyCheckIn.findFirstOrThrow({ where: { userId: member.id, streakDay: 1 } });
-    await prisma.rewardSpin.create({ data: { userId: member.id, checkInId: checkIn.id } });
-    const again = await member.post<Spin>('/rewards/spins', {}, 201);
-    expect(new Date(again.planActiveUntil!).getTime()).toBe(new Date(mine.currentPeriodEnd).getTime() + 3 * DAY_MS);
-
-    await admin.patch(`/admin/membership-plans/${plan.id}`, { isActive: false });
-  });
-
   it('only allows monthly paid plans to be created or reconfigured', async () => {
     await admin.post(
       '/admin/membership-plans',
@@ -190,7 +142,7 @@ describe('Daily check-in and the reward wheel (e2e)', () => {
       { features: { maxRegisteredDevices: 1, maxConcurrentStreams: 2 } },
       400,
     );
-    // Nor lets an account add fewer new devices in 30 days than it registers (BR-34, 10/12/2026).
+    // Nor lets an account add fewer new devices in 30 days than it registers (BR-29, 10/12/2026).
     await admin.patch(
       `/admin/membership-plans/${plan.id}`,
       { features: { maxRegisteredDevices: 4, maxNewDevicesPer30Days: 3 } },

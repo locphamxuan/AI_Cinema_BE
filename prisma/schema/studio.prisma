@@ -1,4 +1,4 @@
-/// Third-party studios the platform orders movies from (BR-59). The Admin keeps the list; since 07/11/2026
+/// Third-party studios the platform orders movies from (BR-52). The Admin keeps the list; since 07/11/2026
 /// a studio logs in with STUDIO accounts (users.studio_id). It is never deleted once it received a hand-off, only deactivated.
 model Studio {
   id                  String   @id @default(uuid()) @db.Uuid

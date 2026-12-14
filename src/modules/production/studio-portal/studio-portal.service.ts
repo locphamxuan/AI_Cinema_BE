@@ -8,7 +8,7 @@ import { ProjectAccessService } from 'src/modules/production/project-access/proj
 import { StudioAccountService } from 'src/modules/production/studio/studio-account.service';
 import { STUDIO_POSTER_FIELDS, studioPosterOf } from './poster/studio-poster.view';
 
-/** Why and when a project was stopped early (BR-102), shown to its studio. */
+/** Why and when a project was stopped early (BR-34), shown to its studio. */
 const CLOSURE_FIELDS = { stopReason: true, stoppedAt: true } as const;
 
 /**

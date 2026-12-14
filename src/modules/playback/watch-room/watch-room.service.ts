@@ -129,7 +129,7 @@ export class WatchRoomService {
     assertNotDisbanded(room);
     await this.assertCanUse(userId);
 
-    // BR-69: the 15 minutes count from the last sign of the Host (play, pause, seek or the end of the episode),
+    // BR-60: the 15 minutes count from the last sign of the Host (play, pause, seek or the end of the episode),
     // so a room in use never expires mid-episode; it closes 15 min after the episode ends or the Host goes quiet.
     const expiresAt = new Date(Date.now() + ROOM_TTL_MS);
     const updated = await this.prisma.watchRoom.update({

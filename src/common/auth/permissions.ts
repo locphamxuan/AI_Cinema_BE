@@ -38,7 +38,7 @@ export const PERMISSION = {
   COIN_TRANSACTION_READ: 'coin.transaction.read',
   REWARD_RULE_MANAGE: 'reward.rule.manage',
   ANALYTICS_REVENUE_READ: 'analytics.revenue.read',
-  // MF-5 — Admin only: profit, BR-48 revenue sharing
+  // MF-5 — Admin only: profit, BR-43 revenue sharing
   FINANCE_REPORT_READ: 'finance:report.read',
   // Studio commissions (12/12/2026): read only, payments tracked outside
   FINANCE_SETTLEMENT_MANAGE: 'finance:settlement.manage',
@@ -106,11 +106,11 @@ export const PERMISSION_CATALOG: Record<PermissionKey, { area: string; descripti
   },
   'episode:price': {
     area: 'publishing',
-    description: 'Set the Coin price and the free flags of each episode before publishing (Admin, BR-29)',
+    description: 'Set the Coin price and the free flags of each episode before publishing (Admin, BR-26)',
   },
   'episode:publish': {
     area: 'publishing',
-    description: 'Publish, schedule and unpublish episodes once the Reviewer confirmed the Final Film',
+    description: 'Publish, schedule and unpublish episodes once the Content Manager confirmed the Final Film',
   },
   'genre:manage': { area: 'catalog', description: 'Manage the genre catalog: add, rename, archive, merge, delete' },
   'access.episode.read': {
@@ -155,7 +155,7 @@ export const PERMISSION_CATALOG: Record<PermissionKey, { area: string; descripti
   'support:case.manage': { area: 'support', description: 'Staff manage case: claim, reply, resolve, close' },
   'support:case.assign': { area: 'support', description: 'ADMIN gán case cho Nhân viên hỗ trợ' },
   'support:knowledge.manage': { area: 'support', description: 'Quản trị viên quản lý Knowledge Base' },
-  'member:ops.read': { area: 'administration', description: 'Read member accounts (read-only, BR-20)' },
+  'member:ops.read': { area: 'administration', description: 'Read member accounts (read-only, BR-17)' },
   'user:read': { area: 'administration', description: 'Read every account, staff included' },
   'user:manage': { area: 'administration', description: 'Create staff accounts, change roles, lock accounts' },
   'role:manage': { area: 'administration', description: 'Choose the permissions of every role' },

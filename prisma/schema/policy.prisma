@@ -1,6 +1,6 @@
-/// Which compliance work a policy governs; each value backs specific BR-42 items (see ComplianceService).
+/// Which compliance work a policy governs; each value backs specific BR-37 items (see ComplianceService).
 enum PolicyType {
-  /// The AI label the Content Manager applies (BR-40) and the "has an AI label" compliance item.
+  /// The AI label the Content Manager applies (BR-35) and the "has an AI label" compliance item.
   AI_LABELING
   /// The content-safety compliance item.
   CONTENT_POLICY

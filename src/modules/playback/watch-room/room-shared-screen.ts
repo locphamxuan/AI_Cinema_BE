@@ -1,5 +1,5 @@
 /**
- * Shared-screen state of a watch room (BR-69, 13/11/2026): the room watches one screen, the Host picks the stream
+ * Shared-screen state of a watch room (BR-60, 13/11/2026): the room watches one screen, the Host picks the stream
  * quality for the whole room, and the members chat beside the player. Kept in memory: a room lives
  * for one viewing, so its chat and screen state go with it.
  */

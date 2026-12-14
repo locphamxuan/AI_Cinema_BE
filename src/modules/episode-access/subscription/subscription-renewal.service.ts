@@ -147,7 +147,7 @@ export class SubscriptionRenewalService {
 
   /**
    * A plan whose auto-renew was stopped has reached the end of its paid period: it ends as
-   * NOT_RENEWED and the member is back on the free tier (BR-11). Without this the row would stay
+   * NOT_RENEWED and the member is back on the free tier (BR-09). Without this the row would stay
    * ACTIVE for good and block the member from ever joining a plan again.
    */
   async lapse(subscriptionId: string, now = new Date()): Promise<boolean> {
@@ -260,7 +260,7 @@ export class SubscriptionRenewalService {
     cause: unknown,
   ): Promise<void> {
     const { planRenewalGraceHours } = await this.settings.get();
-    // 0 hours = no grace: the same sweep run retries once more, then ends the plan (BR-30).
+    // 0 hours = no grace: the same sweep run retries once more, then ends the plan (BR-27).
     const retryAt = new Date(Date.now() + planRenewalGraceHours * 3_600_000);
     await tx.subscriptionCycle.create({
       data: {

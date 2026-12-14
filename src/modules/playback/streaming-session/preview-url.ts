@@ -5,7 +5,7 @@ import { isHlsPlaylist } from './playlist-rewrite';
 type PreviewConfig = Pick<AppConfig, 'apiPublicUrl' | 'playback'>;
 
 /**
- * The URL a back-office player (Content Manager, Reviewer) opens for a delivered version. A self-hosted HLS
+ * The URL a back-office player (Content Manager) opens for a delivered version. A self-hosted HLS
  * version sits behind the playback Worker, so staff get a signed `preview.<userId>` master on the API that
  * lists every rendition; a studio's external link, an MP4 or a server with signing off keeps its own URL.
  */

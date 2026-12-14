@@ -15,7 +15,7 @@ const PLAN = {
   features: { maxRegisteredDevices: 2, maxNewDevicesPer30Days: 4 },
 } as unknown as RunningPlanSnapshot;
 
-/** BR-34 (10/12/2026): device events feed the Admin's sharing signals; the plan may cap new devices per 30 days. */
+/** BR-29 (10/12/2026): device events feed the Admin's sharing signals; the plan may cap new devices per 30 days. */
 describe('DeviceEligibilityService device activity', () => {
   const tx = {
     $executeRaw: jest.fn(),

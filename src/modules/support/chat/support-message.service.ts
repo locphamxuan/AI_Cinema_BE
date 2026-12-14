@@ -97,10 +97,4 @@ export class SupportMessageService {
       },
     });
   }
-
-  countStaffReplies(conversationId: string): Promise<number> {
-    return this.prisma.supportMessage.count({
-      where: { conversationId, senderType: SupportSenderType.SUPPORT_AGENT, isInternal: false },
-    });
-  }
 }

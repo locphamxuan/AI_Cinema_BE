@@ -25,7 +25,7 @@ export class UserController {
 
   @Post()
   @RequirePermission(PERMISSION.USER_MANAGE)
-  @ApiCreatedResponse({ type: UserDto, description: 'A Content Creator, Content Reviewer, Staff or Admin account.' })
+  @ApiCreatedResponse({ type: UserDto, description: 'A Content Manager, Staff or Admin account.' })
   create(@Body() dto: CreateStaffUserRequestDto) {
     return this.userService.createStaff(dto);
   }

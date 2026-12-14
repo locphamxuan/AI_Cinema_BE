@@ -28,7 +28,7 @@ const ITEM_NAMES: Record<ComplianceCheckType, string> = {
   REAL_PERSON_LIKENESS: 'Real person or event',
 };
 
-/** The four BR-42 items. The label item is the system's; the real-person item needs both sides. */
+/** The four BR-37 items. The label item is the system's; the real-person item needs both sides. */
 export function complianceVerdicts(
   asset: Pick<ReviewedAsset, 'aiDisclosure'> & { label: { labelText: string } | null },
   dto: RunComplianceRequestDto,
@@ -72,7 +72,7 @@ export function complianceVerdicts(
 }
 
 /**
- * MF-1 step 11 (BR-42): all four items PASS → COMPLIANCE_PASSED, ready to be priced and
+ * MF-1 step 11 (BR-37): all four items PASS → COMPLIANCE_PASSED, ready to be priced and
  * scheduled; any FAIL → the version goes back to the studio like a review asking for changes.
  */
 @Injectable()

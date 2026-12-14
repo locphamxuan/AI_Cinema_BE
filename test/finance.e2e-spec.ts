@@ -5,7 +5,7 @@ import { Actor, bootApp, signIn } from './support/api';
 
 let registered = 0;
 
-/** MF-5, Admin only: profit per movie (BR-48 plan share included). */
+/** MF-5, Admin only: profit per movie (BR-43 plan share included). */
 describe('Finance (e2e)', () => {
   let app: INestApplication<App>;
   let admin: Actor;
@@ -17,7 +17,7 @@ describe('Finance (e2e)', () => {
 
   afterAll(() => app.close());
 
-  it('reads the profit of every movie and the Monthly plan as the platform revenue, with no BR-48 split', async () => {
+  it('reads the profit of every movie and the Monthly plan as the platform revenue, with no BR-43 split', async () => {
     const body = await admin.get<{
       totals: {
         productionCostVnd: number;

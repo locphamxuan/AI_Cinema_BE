@@ -100,7 +100,7 @@ export class StreamingSessionService {
     input: { positionSeconds: number; watchedSeconds?: number },
   ): Promise<SessionStateViewDto> {
     const session = await this.owned(sessionId, caller);
-    // A take-down for good revokes the unlock and refunds it (BR-52); a plan can lapse. The
+    // A take-down for good revokes the unlock and refunds it (BR-46); a plan can lapse. The
     // session ends here instead of riding its heartbeat timeout, so the player is told to
     // stop and the signed playlist URLs pinned to this row stop being served.
     if (!(await this.access.stillEntitled(session))) {
@@ -110,7 +110,7 @@ export class StreamingSessionService {
         details: { reason: 'PLAYBACK_ACCESS_REVOKED' },
       });
     }
-    // Played again after a long pause: the slot it let go must still be free (BR-34), else the stream ends here.
+    // Played again after a long pause: the slot it let go must still be free (BR-29), else the stream ends here.
     if ((input.watchedSeconds ?? 0) > 0 && releasedByPause(session)) {
       const memberPlan = (await this.access.runningPlanOf(session.userId)) ?? (await this.access.freePlanOf());
       try {

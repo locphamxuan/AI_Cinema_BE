@@ -22,7 +22,7 @@ enum ComplianceResult {
   FAIL
 }
 
-/// The Content Manager approves a media version or asks for changes (BR-16, BR-18).
+/// The Content Manager approves a media version or asks for changes (BR-14, BR-15).
 model ContentReview {
   id           String                @id @default(uuid()) @db.Uuid
   mediaAssetId String                @map("media_asset_id") @db.Uuid
@@ -39,7 +39,7 @@ model ContentReview {
   @@map("content_reviews")
 }
 
-/// The AI label the Content Manager decides (BR-40), one per media version, shown over the player.
+/// The AI label the Content Manager decides (BR-35), one per media version, shown over the player.
 model AiContentLabel {
   id              String    @id @default(uuid()) @db.Uuid
   mediaAssetId    String    @unique @map("media_asset_id") @db.Uuid
@@ -58,7 +58,7 @@ model AiContentLabel {
   @@map("ai_content_labels")
 }
 
-/// One compliance item of a media version (BR-42); all four must PASS.
+/// One compliance item of a media version (BR-37); all four must PASS.
 model ComplianceCheck {
   id            String              @id @default(uuid()) @db.Uuid
   mediaAssetId  String              @map("media_asset_id") @db.Uuid

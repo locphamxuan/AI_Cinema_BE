@@ -31,7 +31,7 @@ interface SalesRow {
  * contract that delivered it: its approved version was uploaded under a hand-off, whose signed round sets the studio and
  * the commission (a contract signed before commissions existed has none and earns nothing, owner 11/12/2026). Films
  * taken off for good or deleted are left out, as on the profit dashboard. Per episode, every unlock
- * since it was published: the main Coins spent less the main Coins refunded, both at the purchase's rate (BR-49, BR-50),
+ * since it was published: the main Coins spent less the main Coins refunded, both at the purchase's rate (BR-44, BR-45),
  * the same sums the profit dashboard counts; the refund itself is not reported (owner, 13/12/2026).
  */
 @Injectable()

@@ -17,7 +17,7 @@ const DAY_MS = 86_400_000;
 const viDay = (day: Date) => day.toISOString().slice(0, 10).split('-').reverse().join('/');
 
 /**
- * BR-38: an episode past its due date without a delivery is flagged once, to its studio, its
+ * BR-33: an episode past its due date without a delivery is flagged once, to its studio, its
  * Content Manager and the Admins. The dashboard reads overdue episodes straight from due_date and status.
  * 13/12/2026: an episode due within the next two days is announced once beforehand, to its studio and manager.
  */

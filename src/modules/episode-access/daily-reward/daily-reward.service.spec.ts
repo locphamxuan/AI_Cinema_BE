@@ -108,7 +108,7 @@ describe('DailyRewardService.checkIn', () => {
     prisma.dailyCheckIn.count.mockResolvedValue(0);
   });
 
-  it('continues yesterday’s streak and pays the ladder in bonus Coins only (step 12, BR-05)', async () => {
+  it('continues yesterday’s streak and pays the ladder in bonus Coins only (step 12, BR-04)', async () => {
     const today = businessDay();
     prisma.dailyCheckIn.findFirst.mockResolvedValue({
       checkInDate: new Date(today.getTime() - 86_400_000),
@@ -147,7 +147,7 @@ describe('DailyRewardService.checkIn', () => {
     expect(tx.rewardSpin.create).not.toHaveBeenCalled();
   });
 
-  it('grants a reward spin on the milestone day (BR-09)', async () => {
+  it('grants a reward spin on the milestone day (BR-07)', async () => {
     const today = businessDay();
     prisma.dailyCheckIn.findFirst.mockResolvedValue({
       checkInDate: new Date(today.getTime() - 86_400_000),

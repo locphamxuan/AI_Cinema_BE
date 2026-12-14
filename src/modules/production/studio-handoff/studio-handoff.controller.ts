@@ -22,7 +22,8 @@ export class StudioHandoffController {
   @Post('studio-change')
   @RequirePermission(PERMISSION.CONTRACT_MANAGE)
   @ApiOperation({
-    summary: 'Admin: move the project or a season to another studio, with the reason; a new brief is emailed',
+    summary:
+      'Admin: move the project or a season to another studio, with the reason; the new studio reads its brief on Studio Web',
   })
   changeStudio(
     @Param('projectId', ID) projectId: string,
@@ -49,7 +50,7 @@ export class StudioHandoffController {
   }
 
   @Get('handoffs/:handoffId/materials/:materialId/content')
-  @ApiOperation({ summary: 'Download a file an older hand-off sent (scripts are no longer emailed)' })
+  @ApiOperation({ summary: 'Download a file an older hand-off sent' })
   material(
     @Param('projectId', ID) projectId: string,
     @Param('handoffId', ID) handoffId: string,

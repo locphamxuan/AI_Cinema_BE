@@ -187,7 +187,7 @@ describe('SubscriptionRenewalService.lapse', () => {
     tx.subscription.findUnique.mockResolvedValue(stopped);
   });
 
-  it('ends a plan whose auto-renew was stopped once its period is over (BR-11)', async () => {
+  it('ends a plan whose auto-renew was stopped once its period is over (BR-09)', async () => {
     await expect(service.lapse('sub-1')).resolves.toBe(true);
 
     expect(tx.subscription.update).toHaveBeenCalledWith({

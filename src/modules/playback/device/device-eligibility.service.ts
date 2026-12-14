@@ -28,7 +28,7 @@ interface Refusal {
 
 /**
  * MF-4 for a member opening a stream: registers the device against the plan's
- * `maxRegisteredDevices`, then counts live sessions against `maxConcurrentStreams` (BR-34).
+ * `maxRegisteredDevices`, then counts live sessions against `maxConcurrentStreams` (BR-29).
  * Only Android phones are registered; a computer, an iPhone or any other device is refused with
  * DEVICE_PLATFORM_NOT_SUPPORTED. A session whose heartbeat already timed out does not occupy a slot;
  * the expiry sweep closes it.
@@ -57,7 +57,7 @@ export class DeviceEligibilityService extends DeviceEligibilityPort {
       });
     }
     const platform = device.platform?.trim().toUpperCase() ?? '';
-    // Android phones only (BR-34, BR-83); a development server may also allow WEB to test in a browser.
+    // Android phones only (BR-29, BR-73); a development server may also allow WEB to test in a browser.
     if (!this.config.playback.allowedDevicePlatforms.includes(platform)) {
       throw new ForbiddenException({
         message: 'Member accounts can only be watched on Android phones',
@@ -95,14 +95,14 @@ export class DeviceEligibilityService extends DeviceEligibilityPort {
   /**
    * Why a new device may not join, or null when it may: the plan's `maxRegisteredDevices` is already used, or the
    * account already added the plan's `maxNewDevicesPer30Days` in the last 30 days, so removing a phone and adding
-   * another cannot share one account without end (BR-34). A plan without that limit has no 30-day cap.
+   * another cannot share one account without end (BR-29). A plan without that limit has no 30-day cap.
    */
   private async roomForNewDevice(
     tx: PrismaTx,
     userId: string,
     { maxRegisteredDevices, maxNewDevicesPer30Days }: ReturnType<typeof deviceLimitsOf>,
   ): Promise<Refusal | null> {
-    // A computer or iPhone registered before BR-83 can never play again, so it does not hold a slot.
+    // A computer or iPhone registered before BR-73 can never play again, so it does not hold a slot.
     const registeredDevices = await tx.userDevice.count({
       where: {
         userId,

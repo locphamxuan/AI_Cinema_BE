@@ -6,7 +6,7 @@ import { NOTIFICATION_TYPE } from 'src/modules/platform/notification/notificatio
 
 const COMPLIANCE_ITEMS = 4;
 
-/** What still blocks the release of an episode (BR-19, step 12); empty when it can go out. */
+/** What still blocks the release of an episode (BR-16, step 12); empty when it can go out. */
 export async function missingForRelease(
   db: PrismaService | PrismaTx,
   episode: Episode & { movie: Movie },
@@ -15,23 +15,23 @@ export async function missingForRelease(
   const mediaAssetId = episode.approvedMediaAssetId;
   if (!mediaAssetId) missing.push('an approved media version');
   if (episode.status === EpisodeStatus.COMPLIANCE_PASSED && !episode.finalConfirmedAt) {
-    missing.push('the Final Film confirmation of the Reviewer');
+    missing.push('the Final Film confirmation of the Content Manager');
   }
-  if (episode.coinPrice === null) missing.push('a Coin price (BR-29)');
+  if (episode.coinPrice === null) missing.push('a Coin price (BR-26)');
   if (!episode.movie.synopsis?.trim()) missing.push('the movie synopsis');
   if (mediaAssetId) {
     const [label, passed] = await Promise.all([
       db.aiContentLabel.count({ where: { mediaAssetId } }),
       db.complianceCheck.count({ where: { mediaAssetId, result: ComplianceResult.PASS } }),
     ]);
-    if (!label) missing.push('an AI label (BR-40)');
-    if (passed < COMPLIANCE_ITEMS) missing.push('a passed compliance check (BR-42)');
+    if (!label) missing.push('an AI label (BR-35)');
+    if (passed < COMPLIANCE_ITEMS) missing.push('a passed compliance check (BR-37)');
   }
   return missing;
 }
 
 /**
- * BR-52/BR-56: when a published episode is taken down, the Content Manager in charge learns it
+ * BR-46/BR-49: when a published episode is taken down, the Content Manager in charge learns it
  * with the reason (the Admins follow along through the MF-1 fan-out); the studio is told by the revision itself.
  */
 export function announceTakedown(

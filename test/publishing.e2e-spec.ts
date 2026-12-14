@@ -50,7 +50,7 @@ describe('Pricing and publishing (e2e)', () => {
   const bellOf = async (actor: Actor, type: string) =>
     (await actor.get<Bell>('/notifications?limit=100')).data.filter((n) => n.type === type);
 
-  it('lets only the Content Manager price an episode, inside the Admin range (BR-29, BR-47)', async () => {
+  it('lets only the Content Manager price an episode, inside the Admin range (BR-26, BR-42)', async () => {
     const path = `/episodes/${episodeId(0)}/coin-price`;
     await creator.patch(path, { coinPrice: 10 }, 404);
     await admin.patch(path, { coinPrice: 10 }, 403);
@@ -60,23 +60,12 @@ describe('Pricing and publishing (e2e)', () => {
     expect(await reviewer.patch<PriceResult>(path, { coinPrice: 10 })).toMatchObject({ coinPrice: 10, inRange: true });
   });
 
-  it('lets only the Content Manager make an episode free for members, which clears its price', async () => {
-    const path = `/episodes/${episodeId(0)}/access-flags`;
-    await admin.patch(path, { isFreeForMember: true }, 403);
-    await reviewer.patch(path, {}, 400);
-    expect(await reviewer.patch(path, { isFreeForMember: true })).toMatchObject({
-      isFreeForMember: true,
-      coinPrice: 0,
-    });
-    expect(await reviewer.patch(path, { isFreeForMember: false })).toMatchObject({
-      isFreeForMember: false,
-      coinPrice: null,
-    });
-    // Paid again: the next test prices it before releasing.
-    await reviewer.patch(`/episodes/${episodeId(0)}/coin-price`, { coinPrice: 10 });
+  it('never makes an episode free: no zero price, no free flag route (14/12/2026)', async () => {
+    await reviewer.patch(`/episodes/${episodeId(0)}/coin-price`, { coinPrice: 0 }, 400);
+    await reviewer.patch(`/episodes/${episodeId(0)}/access-flags`, { isFreeForMember: true }, 404);
   });
 
-  it('refuses to release an episode that misses anything of BR-19, and says what', async () => {
+  it('refuses to release an episode that misses anything of BR-16, and says what', async () => {
     type Refusal = { error: { message: string; details?: string[] } };
     const path = `/episodes/${episodeId(0)}/publications`;
     const early = await release<Refusal>(reviewer, path, {}, 409);
@@ -117,7 +106,7 @@ describe('Pricing and publishing (e2e)', () => {
     expect((await bellOf(admin, 'EPISODE_PUBLISHED')).some((n) => n.payload.publicationId === scheduled.id)).toBe(true);
   });
 
-  it('is blocked by the database too: no code path can publish around the gate (BR-19)', async () => {
+  it('is blocked by the database too: no code path can publish around the gate (BR-16)', async () => {
     // Episode 1 is ready (the project releases only when every episode is finished), so the write also drops its
     // Coin price: the trigger must still refuse it and leave the row as it was.
     const prisma = app.get(PrismaService);
@@ -157,7 +146,7 @@ describe('Pricing and publishing (e2e)', () => {
     expect(await statusOf(0)).toBe('PUBLISHED');
   });
 
-  it('cancels a scheduled release, and completes the project once every episode is out (BR-38)', async () => {
+  it('cancels a scheduled release, and completes the project once every episode is out (BR-33)', async () => {
     // MF-1 §5–6: the Content Manager publishes only a Final Film it confirmed, and may withdraw the confirmation.
     const path = `/episodes/${episodeId(1)}/publications`;
     await admin.post(path, {}, 403);
