@@ -50,30 +50,18 @@ export async function release<T = Row>(manager: Actor, path: string, body: objec
   return manager.post<T>(path, body, status);
 }
 
-/** 2026-11-28: the Content Manager of the project prices an episode (BR-26) and flags it free (BR-03). */
-export async function priceEpisode(
-  manager: Actor,
-  episodeId: string,
-  coinPrice: number,
-  flags?: { isFreeForMember: boolean },
-): Promise<void> {
+/** 2026-11-28: the Content Manager of the project prices an episode (BR-26); no episode is free (14/12/2026). */
+export async function priceEpisode(manager: Actor, episodeId: string, coinPrice: number): Promise<void> {
   await manager.patch(`/episodes/${episodeId}/coin-price`, { coinPrice });
-  if (flags) await manager.patch(`/episodes/${episodeId}/access-flags`, flags);
 }
 
 /**
  * Owner, 03/12/2026: no episode goes out before every episode of the project is finished. Compliant, priced and
  * confirmed as the Final Film: what each episode needs before any release of its project.
  */
-export async function readyEpisode(
-  manager: Actor,
-  creator: Actor,
-  episodeId: string,
-  coinPrice: number,
-  flags?: { isFreeForMember: boolean },
-) {
+export async function readyEpisode(manager: Actor, creator: Actor, episodeId: string, coinPrice: number) {
   const asset = await compliantEpisode(manager, creator, episodeId);
-  await priceEpisode(manager, episodeId, coinPrice, flags);
+  await priceEpisode(manager, episodeId, coinPrice);
   await manager.attempt(`/episodes/${episodeId}/final-confirmation`);
   return asset;
 }

@@ -41,9 +41,9 @@ describe('Watch party and recommendations (e2e)', () => {
     await reviewer.patch(`/projects/${project.id}`, {
       synopsis: 'Hai người bạn cùng xem lại những thước phim cũ của thành phố.',
     });
-    // Episode 1 is free (no price); episode 2 is paid until the Content Manager frees it for members.
+    // Both episodes are paid; the members of a room hold a Monthly plan (BR-60).
     for (let i = 0; i < 2; i += 1) {
-      await readyEpisode(reviewer, creator, episodeId(i), 10, i === 0 ? { isFreeForMember: true } : undefined);
+      await readyEpisode(reviewer, creator, episodeId(i), 10);
     }
     for (let i = 0; i < 2; i += 1) {
       await release(reviewer, `/episodes/${episodeId(i)}/publications`, {});

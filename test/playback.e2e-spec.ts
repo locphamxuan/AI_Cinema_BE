@@ -4,6 +4,7 @@ import type { App } from 'supertest/types';
 import type { ApiErrorBody } from 'src/common/http/api-exception.filter';
 import { type Actor, bootApp, signIn } from './support/api';
 import { readyEpisode, release } from './support/media';
+import { unlockEpisodes } from './support/members';
 import { episodesOf, projectInProduction, type ProjectDetail } from './support/projects';
 
 interface SessionView {
@@ -42,13 +43,14 @@ describe('Playback viewing experience (e2e)', () => {
     await reviewer.patch(`/projects/${project.id}`, {
       synopsis: 'Một nhóm bạn đi tìm tín hiệu lạ phát ra từ trạm vũ trụ bỏ hoang.',
     });
-    // The first two episodes are free; the third stays paid (BR-03).
+    // The member unlocks the first two episodes with Coins; the third stays locked.
     for (let i = 0; i < 3; i += 1) {
-      await readyEpisode(reviewer, creator, episodeId(i), 10, i < 2 ? { isFreeForMember: true } : undefined);
+      await readyEpisode(reviewer, creator, episodeId(i), 10);
     }
     for (let i = 0; i < 3; i += 1) {
       await release(reviewer, `/episodes/${episodeId(i)}/publications`, {});
     }
+    await unlockEpisodes(app, member, [episodeId(0), episodeId(1)], 10);
   }, 120000);
 
   afterAll(() => app.close());

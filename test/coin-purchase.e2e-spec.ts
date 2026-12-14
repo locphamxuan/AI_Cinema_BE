@@ -109,9 +109,9 @@ describe('Coin purchases and the monthly plan (e2e)', () => {
     await reviewer.patch(`/projects/${project.id}`, {
       synopsis: 'Một thành phố nổi trên mây và cô thợ sửa máy bay giấy.',
     });
-    // Two paid episodes and a third the Admin frees for Members (BR-03).
+    // Three paid episodes: no episode is free (14/12/2026).
     for (let i = 0; i < 3; i += 1) {
-      await readyEpisode(reviewer, creator, episodeId(i), PRICE, i === 2 ? { isFreeForMember: true } : undefined);
+      await readyEpisode(reviewer, creator, episodeId(i), PRICE);
     }
     for (let i = 0; i < 3; i += 1) {
       await release(reviewer, `/episodes/${episodeId(i)}/publications`, {});
@@ -258,13 +258,10 @@ describe('Coin purchases and the monthly plan (e2e)', () => {
       expect(await wallet(member)).toMatchObject({ mainBalance: 100 - PRICE });
     });
 
-    it('refuses an episode free for Members, an unknown one and a malformed id', async () => {
+    it('refuses an unknown episode and a malformed id', async () => {
       const member = await newMember();
       await fund(member, 100, 0);
 
-      const free = await buy(member, 2);
-      expect(free.status).toBe(409);
-      expect(free.body.error.details).toMatchObject({ reason: 'ACCESS_ALREADY_OWNED' });
       const unknown = await postWithKey<ApiErrorBody>(member, `/episodes/${randomUUID()}/purchase`);
       expect(unknown.status).toBe(409);
       expect(unknown.body.error.details).toMatchObject({ reason: 'EPISODE_NOT_PUBLISHED' });

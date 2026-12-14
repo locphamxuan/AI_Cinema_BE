@@ -3,7 +3,7 @@ import request from 'supertest';
 import type { App } from 'supertest/types';
 import { type Actor, bootApp, signIn } from './support/api';
 import { readyEpisode, release } from './support/media';
-import { registerMember } from './support/members';
+import { registerMember, unlockEpisodes } from './support/members';
 import { episodesOf, projectInProduction, type ProjectDetail } from './support/projects';
 
 interface SessionView {
@@ -51,8 +51,9 @@ describe('Signed playback and back-office preview (e2e)', () => {
     member = await registerMember(app);
     project = await projectInProduction(reviewer, 1);
     await reviewer.patch(`/projects/${project.id}`, { synopsis: 'Một tập phim để thử phát có chữ ký.' });
-    await readyEpisode(reviewer, creator, episodeId(), 10, { isFreeForMember: true });
+    await readyEpisode(reviewer, creator, episodeId(), 10);
     await release(reviewer, `/episodes/${episodeId()}/publications`, {});
+    await unlockEpisodes(app, member, [episodeId()], 10);
   }, 120000);
 
   afterAll(async () => {

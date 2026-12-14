@@ -18,7 +18,6 @@ interface EpisodeView {
   episodeNumber: number;
   availability: string;
   notice: string | null;
-  isFreeForMember: boolean;
   coinPrice: number;
   durationSeconds: number | null;
   aiLabel: { labelType: string; labelText: string } | null;
@@ -53,7 +52,7 @@ describe('Catalog (e2e)', () => {
     });
     // The Content Manager frees the first two episodes: no price, free to watch.
     for (let i = 0; i < 4; i += 1) {
-      await readyEpisode(reviewer, creator, episodeId(i), 10 + i, i < 2 ? { isFreeForMember: true } : undefined);
+      await readyEpisode(reviewer, creator, episodeId(i), 10 + i);
     }
     // Episodes 1–3 are out, episode 4 is only scheduled.
     for (let i = 0; i < 4; i += 1) {
@@ -110,12 +109,13 @@ describe('Catalog (e2e)', () => {
     await asMember('/movies?projectType=SHORT', 400);
   });
 
-  it('shows released episodes with the member-free flag, price, length and AI label, never a stream URL', async () => {
+  it('shows released episodes with their price, length and AI label, never a stream URL', async () => {
     const episodes = await asMember<(EpisodeView & Record<string, unknown>)[]>(`/movies/${listed.id}/episodes`);
 
     expect(episodes.map((e) => e.episodeNumber)).toEqual([1, 2, 3]);
-    // The first two episodes were made free, so they carry no price.
-    expect(episodes.map((e) => e.isFreeForMember)).toEqual([true, true, false]);
+    // Every released episode is paid (14/12/2026).
+    expect(episodes.map((e) => e.coinPrice)).toEqual([10, 11, 12]);
+    expect(episodes[0]).not.toHaveProperty('isFreeForMember');
     expect(episodes[2]).toMatchObject({ availability: 'AVAILABLE', notice: null, coinPrice: 12, durationSeconds: 60 });
     expect(episodes[0].aiLabel).toMatchObject({ labelType: 'AI_GENERATED' });
     for (const internal of ['streamUrl', 'approvedMediaAssetId', 'status', 'dueDate', 'deliveryDeadline']) {

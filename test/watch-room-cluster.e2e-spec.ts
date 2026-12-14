@@ -90,7 +90,7 @@ describe('Watch room across two API instances (e2e)', () => {
       synopsis: 'Hai người bạn ở hai thành phố cùng xem một bộ phim.',
     });
     await compliantEpisode(reviewer, creator, episodeId);
-    await priceEpisode(reviewer, episodeId, 10, { isFreeForMember: true });
+    await priceEpisode(reviewer, episodeId, 10);
     await release(reviewer, `/episodes/${episodeId}/publications`, {});
     await setup.close();
 
