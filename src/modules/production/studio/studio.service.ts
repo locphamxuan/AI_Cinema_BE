@@ -56,7 +56,10 @@ export class StudioService {
   async remove(studioId: string, user: AuthenticatedUser): Promise<void> {
     const studio = await this.detail(studioId);
     if (studio._count.projects || studio._count.handoffs) {
-      throw new ConflictException('The studio took a project; it stays in the catalog');
+      throw new ConflictException({
+        message: 'The studio took a project; it stays in the catalog',
+        details: { reason: 'STUDIO_HAS_ACTIVE_PROJECTS' },
+      });
     }
     await this.prisma.$transaction(async (tx) => {
       await tx.studio.delete({ where: { id: studioId } });
