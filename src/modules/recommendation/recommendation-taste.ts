@@ -131,12 +131,14 @@ export function genreAffinity(movie: TasteMovie, taste: Taste): number {
 
 export const TRENDING_REASON = 'Đang thịnh hành trên AI Cinema';
 
-/** The strongest taste signal the movie matches, in words the Member reads under the poster. */
-export function reasonFor(movie: TasteMovie, taste: Taste): string {
+/** The strongest signal the movie matches: what the member watches, then a genre they declared. */
+export function reasonFor(movie: TasteMovie, taste: Taste, preferences: Map<string, number> = new Map()): string {
   const genre = movie.genres
     .map(({ genre }) => ({ name: genre.name, weight: taste.genre.get(genre.name) ?? 0 }))
     .sort((a, b) => b.weight - a.weight)[0];
   if (genre && genre.weight > 0) return `Hợp gu ${genre.name} bạn hay xem hết`;
+  const declared = movie.genres.find(({ genre }) => (preferences.get(genre.name) ?? 0) > 0);
+  if (declared) return `Đúng thể loại ${declared.genre.name} bạn yêu thích`;
   return TRENDING_REASON;
 }
 

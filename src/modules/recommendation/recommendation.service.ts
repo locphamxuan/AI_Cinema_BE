@@ -2,7 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from 'src/infrastructure/prisma/prisma.service';
 import { ViewingHistoryService } from 'src/modules/viewing-history/viewing-history.service';
 import { UserPreferenceService } from 'src/modules/user-preference/user-preference.service';
-import { recommendationScore } from './recommendation.scoring';
+import { hasPersonalizedSignal, recommendationScore } from './recommendation.scoring';
 import { isAdult } from 'src/modules/identity/auth/credentials';
 import { RecommendationResponseDto } from './dto/recommendation.response.dto';
 import type { PaginateQuery } from '@nestarc/pagination';
@@ -34,6 +34,8 @@ const MOVIE_TASTE = {
   select: { id: true, genres: { select: { genre: { select: { name: true } } } } },
 } as const;
 
+const genreNames = (movie: CandidateMovie): string[] => movie.genres.map((item) => item.genre.name);
+
 @Injectable()
 export class RecommendationService {
   private readonly cache = new Map<string, { at: number; stamp: string; rows: RecommendationResponseDto[] }>();
@@ -46,15 +48,16 @@ export class RecommendationService {
   ) {}
 
   /**
-   * "Dành cho bạn": genres and countries the member watches to the end score up, the ones they leave in the
-   * first minutes score down; movies already opened are skipped and T18 is only for confirmed adults.
+   * "Dành cho bạn": only movies sharing a genre the member declared or watches, ranked by genre, behavior,
+   * popularity and recency; empty when nothing matches ("Đang trending" covers that case). Movies already opened
+   * are skipped and T18 is only for confirmed adults.
    */
   async forYou(userId: string, query?: PaginateQuery): Promise<RecommendationResponseDto[]> {
     const limit = Math.min(Math.max(query?.limit ?? 20, 1), 100);
     const page = Math.max(query?.page ?? 1, 1);
     const offset = (page - 1) * limit;
 
-    // A like, a save, a watch or a birthday change since the last scoring makes the cached list stale at once.
+    // A like, a save, a watch, a new genre choice or a birthday change since the last scoring makes the cached list stale at once.
     const adult = await this.isAdultViewer(userId);
     const stamp = `${adult ? 'adult' : 'minor'}:${await this.tasteStamp(userId)}`;
     const { movies, popularity } = await this.catalog();
@@ -78,10 +81,11 @@ export class RecommendationService {
     const preferenceMap = new Map(preferences.map((item) => [item.genre, item.score]));
     const ranked = movies
       .filter((m) => !taste.seen.has(m.id) && this.allowed(m, adult))
+      .filter((m) => hasPersonalizedSignal(genreNames(m), preferenceMap, taste))
       .map((m) => ({ movie: m, score: this.score(m, taste, preferenceMap, popularity.get(m.id) ?? 0) }))
       .sort((a, b) => b.score - a.score);
     const rows = ranked.map((s) =>
-      RecommendationResponseDto.from(s.movie, s.score, 'hybrid', reasonFor(s.movie, taste)),
+      RecommendationResponseDto.from(s.movie, s.score, 'hybrid', reasonFor(s.movie, taste, preferenceMap)),
     );
 
     this.cache.delete(userId);
@@ -205,19 +209,24 @@ export class RecommendationService {
     );
   }
 
-  /** Changes whenever the member likes or saves a movie or watches an episode. */
+  /** Changes whenever the member likes or saves a movie, watches an episode or declares other genres. */
   private async tasteStamp(userId: string): Promise<string> {
-    const [likes, saved] = await Promise.all([
+    const [likes, saved, declared] = await Promise.all([
       this.prisma.movieLike.count({ where: { userId } }),
       this.prisma.savedMovie.count({ where: { userId } }),
+      this.userPreferences.declaredGenres(userId),
     ]);
     const latest = await this.viewingHistory.latestUpdatedAt(userId);
-    return `${likes}:${saved}:${latest?.getTime() ?? 0}`;
+    const genres = declared
+      .map((genre) => genre.id)
+      .sort()
+      .join(',');
+    return `${likes}:${saved}:${latest?.getTime() ?? 0}:${genres}`;
   }
 
   private score(movie: CandidateMovie, taste: Taste, preferences: Map<string, number>, popularity: number): number {
     return recommendationScore({
-      movieGenres: movie.genres.map((item) => item.genre.name),
+      movieGenres: genreNames(movie),
       releaseYear: movie.releaseYear,
       preferences,
       taste,
