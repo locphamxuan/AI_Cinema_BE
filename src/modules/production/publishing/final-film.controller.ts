@@ -19,7 +19,7 @@ export class FinalFilmController {
   @Post('final-confirmation')
   @HttpCode(200)
   @RequirePermission(PERMISSION.CONTENT_REVIEW)
-  @ApiOperation({ summary: 'Reviewer: confirm the checked, labeled and priced version as the Final Film' })
+  @ApiOperation({ summary: 'Content Manager: confirm the checked, labeled and priced version as the Final Film' })
   confirm(@Param('episodeId', ID) episodeId: string, @CurrentUser() user: AuthenticatedUser) {
     return this.finalFilm.confirm(episodeId, user);
   }
@@ -27,7 +27,9 @@ export class FinalFilmController {
   @Post('final-rejection')
   @HttpCode(200)
   @RequirePermission(PERMISSION.EPISODE_PUBLISH)
-  @ApiOperation({ summary: 'Admin: send the Final Film back to the Reviewer, who coordinates the fix with the studio' })
+  @ApiOperation({
+    summary: 'Admin: send the Final Film back to the Content Manager, who coordinates the fix with the studio',
+  })
   reject(
     @Param('episodeId', ID) episodeId: string,
     @Body() dto: ReasonRequestDto,

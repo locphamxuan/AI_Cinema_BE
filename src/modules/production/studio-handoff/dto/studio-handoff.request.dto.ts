@@ -23,7 +23,7 @@ class StudioChoiceDto {
   @IsOptional()
   studioName?: string;
 
-  @ApiPropertyOptional({ example: 'contact@anhtrang.studio', description: 'Where the brief is emailed.' })
+  @ApiPropertyOptional({ example: 'contact@anhtrang.studio', description: 'Email of the studio.' })
   @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim().toLowerCase() : value))
   @IsEmail()
   @MaxLength(255)
@@ -37,7 +37,7 @@ class StudioChoiceDto {
   studioPhone?: string;
 }
 
-/** Admin: move the project or a season to another studio; the new brief PDF is emailed to it. */
+/** Admin: move the project or a season to another studio; the studio is told in the app. */
 export class ChangeStudioRequestDto extends StudioChoiceDto {
   @ApiPropertyOptional({ description: 'Season whose hand-off is replaced; omitted = the whole-project hand-off.' })
   @IsUUID('4')

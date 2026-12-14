@@ -137,7 +137,7 @@ export class StreamingSessionController {
     return keyFile(await this.urls.sessionKey(sessionId, tokenOf(s, exp, sig), device));
   }
 
-  /** Back-office preview (Content Manager, Reviewer): a `preview.<userId>` token from the media list, every rendition. */
+  /** Back-office preview (Content Manager): a `preview.<userId>` token from the media list, every rendition. */
   @Public()
   @Get('preview/:assetId/master.m3u8')
   @ApiOperation({ summary: 'Staff preview master playlist of a delivered version (signed preview token)' })

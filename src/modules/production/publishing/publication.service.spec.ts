@@ -127,7 +127,7 @@ describe('PublicationService', () => {
       });
       await expect(service.missingForRelease(bare as never)).resolves.toEqual([
         'an approved media version',
-        'the Final Film confirmation of the Reviewer',
+        'the Final Film confirmation of the Content Manager',
         'a Coin price (BR-29)',
         'the movie synopsis',
       ]);

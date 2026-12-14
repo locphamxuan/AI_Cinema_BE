@@ -34,7 +34,7 @@ export class CompleteDirectUploadRequestDto {
   @MaxLength(2000)
   uploadToken: string;
 
-  @ApiProperty({ enum: LabelType, description: 'AI label the studio proposes; the Reviewer decides (BR-40)' })
+  @ApiProperty({ enum: LabelType, description: 'AI label the studio proposes; the Content Manager decides (BR-40)' })
   @IsEnum(LabelType)
   proposedLabelType: LabelType;
 

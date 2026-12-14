@@ -42,7 +42,7 @@ export class AiDisclosureDto {
 class MediaMetadataDto {
   @ApiProperty({
     enum: LabelType,
-    description: 'AI label the studio or Creator proposes; the Reviewer decides (BR-40)',
+    description: 'AI label the studio proposes; the Content Manager decides (BR-40)',
   })
   @IsEnum(LabelType)
   proposedLabelType: LabelType;

@@ -50,7 +50,7 @@ export class UnpublishRequestDto {
   @ApiPropertyOptional({
     enum: UnpublishMode,
     description:
-      'Required for a published episode: REVISION = back to the Creator to be fixed, buyers keep access (BR-56); ' +
+      'Required for a published episode: REVISION = back to the studio to be fixed, buyers keep access (BR-56); ' +
       'REMOVAL = taken down for good, buyers refunded (BR-52). Ignored when cancelling a schedule.',
   })
   @IsEnum(UnpublishMode)
@@ -63,7 +63,7 @@ export class UnpublishRequestDto {
 
   @ApiProperty({
     example: 'Hãng phim báo nhạc nền tập này chưa xử lý xong bản quyền.',
-    description: 'With REVISION it is the feedback the Creator forwards to the studio',
+    description: 'With REVISION it is the feedback the studio reads',
   })
   @Trim()
   @IsString()

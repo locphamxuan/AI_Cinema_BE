@@ -15,7 +15,7 @@ export async function missingForRelease(
   const mediaAssetId = episode.approvedMediaAssetId;
   if (!mediaAssetId) missing.push('an approved media version');
   if (episode.status === EpisodeStatus.COMPLIANCE_PASSED && !episode.finalConfirmedAt) {
-    missing.push('the Final Film confirmation of the Reviewer');
+    missing.push('the Final Film confirmation of the Content Manager');
   }
   if (episode.coinPrice === null) missing.push('a Coin price (BR-29)');
   if (!episode.movie.synopsis?.trim()) missing.push('the movie synopsis');

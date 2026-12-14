@@ -6,7 +6,7 @@ import { BlankAsNull, Trim } from 'src/common/validation/trim';
 export const POLICY_CONTENT_MAX = 20000;
 
 export class CreatePolicyDto {
-  @ApiProperty({ example: 'Quy định gắn nhãn nội dung do AI tạo', description: 'Title the Reviewer sees.' })
+  @ApiProperty({ example: 'Quy định gắn nhãn nội dung do AI tạo', description: 'Title the Content Manager sees.' })
   @Trim()
   @IsString()
   @Length(1, 255)

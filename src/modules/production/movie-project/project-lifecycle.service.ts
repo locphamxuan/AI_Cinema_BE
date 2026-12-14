@@ -125,9 +125,7 @@ export class ProjectLifecycleService {
     const role = (await this.access.oversees(user)) ? 'read' : 'manager';
     const project = await this.access.project(projectId, user, role);
     if (project.status === ProjectStatus.COMPLETED || project.status === ProjectStatus.UNDER_REVISION) {
-      throw new ConflictException(
-        'Dự án đã hoàn thành. Không thể dùng chức năng dừng dự án; hãy gỡ phim khỏi nền tảng thay vào đó.',
-      );
+      throw new ConflictException('A completed project cannot be stopped; take the film off the platform instead');
     }
     assertProjectStatus(project.status, OPEN_PROJECT_STATUSES, 'stop the project');
 

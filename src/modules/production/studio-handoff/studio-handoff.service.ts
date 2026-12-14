@@ -38,7 +38,7 @@ const HISTORY_INCLUDE = {
   },
 } as const;
 
-/** The new hand-off a studio change records: the studio, its scope and the brief emailed to it. */
+/** The new hand-off a studio change records: the studio, its scope and its brief. */
 interface NewHandoff {
   studio: Studio;
   seasonId: string | null;
@@ -51,7 +51,7 @@ interface NewHandoff {
 /**
  * MF-1 hand-off history and studio change (BR-13, BR-59). The first hand-off opens when the contract carries both
  * signatures (ContractHandoffService); its milestones then move by themselves (deliver-on-submission). Only the
- * Admin changes the studio: the brief PDF is emailed under the Admin's name, scripts never leave the platform.
+ * Admin changes the studio: the new studio reads its brief on Studio Web.
  */
 @Injectable()
 export class StudioHandoffService {
@@ -147,7 +147,7 @@ export class StudioHandoffService {
     return season.id;
   }
 
-  /** Records the new hand-off with its brief email; returns the email to dispatch once committed. */
+  /** Records the new hand-off with its brief and its contract, then tells the Content Manager. */
   private async record(tx: PrismaTx, project: TitledProject, handoff: NewHandoff, user: AuthenticatedUser) {
     const { studio, seasonId, brief, reason, forfeitedVnd } = handoff;
     const created = await tx.studioHandoff.create({

@@ -110,7 +110,7 @@ export const PERMISSION_CATALOG: Record<PermissionKey, { area: string; descripti
   },
   'episode:publish': {
     area: 'publishing',
-    description: 'Publish, schedule and unpublish episodes once the Reviewer confirmed the Final Film',
+    description: 'Publish, schedule and unpublish episodes once the Content Manager confirmed the Final Film',
   },
   'genre:manage': { area: 'catalog', description: 'Manage the genre catalog: add, rename, archive, merge, delete' },
   'access.episode.read': {

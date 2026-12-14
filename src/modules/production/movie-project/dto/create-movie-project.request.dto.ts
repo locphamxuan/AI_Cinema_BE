@@ -37,7 +37,7 @@ export class NewEpisodeDto {
   @MaxLength(255)
   title: string;
 
-  @ApiProperty({ example: 900, description: 'Target length in seconds, chosen by the Reviewer (BR-31).' })
+  @ApiProperty({ example: 900, description: 'Target length in seconds, chosen by the Content Manager (BR-31).' })
   @IsInt()
   @Min(1)
   @Max(MAX_TARGET_DURATION_SECONDS)
@@ -115,7 +115,9 @@ export class CreateMovieProjectRequestDto {
   @IsUUID('4', { each: true })
   genreIds: string[];
 
-  @ApiPropertyOptional({ description: 'Catalog synopsis for viewers; the Reviewer may also attach files to it.' })
+  @ApiPropertyOptional({
+    description: 'Catalog synopsis for viewers; the Content Manager may also attach files to it.',
+  })
   @Trim()
   @IsString()
   @MaxLength(5000)
