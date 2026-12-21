@@ -13,7 +13,7 @@ import type { RetrievedKnowledge } from '../shared/support-view';
 import { SupportAiUnavailableError } from './ai-errors';
 import { GuardrailsService } from './guardrails';
 import { IntentRouterService } from './intent-router';
-import { PromptBuilderService, staffSuffix } from './prompt-builder';
+import { DRAFT_UNSEEN, PromptBuilderService, staffSuffix } from './prompt-builder';
 import { FINAL_ANSWER_TOOL, FINAL_ANSWER_TOOL_NAME, SUPPORT_TOOL_DEFINITIONS } from './tools/tool-definitions';
 import { SupportTools } from './tools/support-tools.service';
 import {
@@ -263,7 +263,7 @@ export class SupportAgentService {
     for (let attempt = 0; attempt < 2; attempt++) {
       const instruction =
         attempt === 0
-          ? `Hãy gửi câu trả lời cuối cùng cho thành viên bằng cách gọi tool ${FINAL_ANSWER_TOOL_NAME}.`
+          ? `Hãy gửi câu trả lời cuối cùng cho thành viên bằng cách gọi tool ${FINAL_ANSWER_TOOL_NAME}. ${DRAFT_UNSEEN}`
           : 'Câu trả lời trước không đúng JSON schema. Hãy gọi lại tool final_answer với đầy đủ reply, resolution, confidence và quickReplies.';
       const result = await this.finalChat(client, [...messages, { role: 'user', content: instruction }]);
       this.addUsage(usage, result);
