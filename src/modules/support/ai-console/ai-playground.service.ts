@@ -3,6 +3,7 @@ import { SupportAudience, SupportSenderType } from '@prisma/client';
 import { PlatformSettingService } from 'src/modules/platform/platform-setting/platform-setting.service';
 import { SupportAiUnavailableError } from '../ai/ai-errors';
 import { SupportAgentService } from '../ai/support-agent.service';
+import { withBuiltInKnowledge } from '../knowledge/built-in-knowledge';
 import { RetrievalService } from '../knowledge/retrieval.service';
 
 export interface PlaygroundInput {
@@ -36,7 +37,9 @@ export class AiPlaygroundService {
     }));
     const query = [...history.slice(-3).map((turn) => turn.content), input.question].join('\n');
     const [retrieved, platformFacts] = await Promise.all([
-      this.retrieval.retrieve(query, { audience: input.audience, locale: input.locale }),
+      this.retrieval
+        .retrieve(query, { audience: input.audience, locale: input.locale })
+        .then((found) => withBuiltInKnowledge(query, found)),
       this.platformFacts(),
     ]);
 
