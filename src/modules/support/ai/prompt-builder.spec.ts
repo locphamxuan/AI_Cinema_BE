@@ -29,4 +29,8 @@ describe('PromptBuilderService', () => {
     expect(prompt).toContain('title="Xu &quot;chính&quot;"');
     expect(prompt).toContain('(chưa có tin nhắn trước đó)');
   });
+
+  it('tells the model to answer a repeated question in full (21/12/2026)', () => {
+    expect(new PromptBuilderService().buildSystemPrompt()).toContain('trả lời lại đầy đủ các bước');
+  });
 });
