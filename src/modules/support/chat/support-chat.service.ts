@@ -24,6 +24,7 @@ import type { SupportConversationView, SupportSendResult } from '../shared/suppo
 import { conversationView, messageView, quickRepliesFor } from '../shared/support-presenter';
 import { EscalationService } from './escalation.service';
 import { HandoffSummaryAiService } from '../ai/handoff-summary-ai.service';
+import { redactMemberSecrets } from '../ai/summary.service';
 import { SupportAiTurnService } from './support-ai-turn.service';
 import { ResolutionService } from './resolution.service';
 import { SupportConversationService } from './support-conversation.service';
@@ -116,7 +117,8 @@ export class SupportChatService {
    * or escalates after two consecutive failures. `clientMessageId` makes a retry idempotent.
    */
   async send(memberId: string, conversationId: string, input: SendSupportMessageInput): Promise<SupportSendResult> {
-    const content = (input.content ?? '').trim();
+    // A secret the member typed never reaches the database, Staff or the AI provider.
+    const content = redactMemberSecrets((input.content ?? '').trim());
     if (!content) throw new BadRequestException('Message content is required');
     if (content.length > this.config.support.messageMaxChars) {
       throw new BadRequestException(`A message may be at most ${this.config.support.messageMaxChars} characters`);
