@@ -2,7 +2,7 @@ import { builtInKnowledge, withBuiltInKnowledge } from '../knowledge/built-in-kn
 import { applyGuardrails, applyScopeGate, STAFF_NOTE } from './agent-replies';
 import { GuardrailsService } from './guardrails';
 import { PromptBuilderService, STAFF_DRAFT_INSTRUCTION } from './prompt-builder';
-import { redactMemberSecrets } from './summary.service';
+import { redactMemberSecrets, SummaryService } from './summary.service';
 import type { SupportAgentTurn } from './support-agent.service';
 
 const guardrails = new GuardrailsService();
@@ -64,6 +64,16 @@ describe('Secrets a member types are masked before anyone reads them (21/12/2026
     const masked = redactMemberSecrets(message);
     expect(masked).not.toContain(secret);
     expect(masked).toContain('****');
+  });
+
+  it('masks an OTP written with no "là" or ":", and leaves "pass lại" alone', () => {
+    expect(redactMemberSecrets('mã OTP 482913 không dùng được')).toBe('mã OTP **** không dùng được');
+    expect(redactMemberSecrets('mình muốn pass lại gói')).toBe('mình muốn pass lại gói');
+  });
+
+  it('keeps the amounts and order codes in an AI reply (they used to come out as "******")', () => {
+    const reply = 'Bạn đã nạp 100000 VND (mã giao dịch 20261221153045), số dư hiện là 150000 Xu.';
+    expect(new SummaryService(promptBuilder).redact(reply)).toBe(reply);
   });
 
   it('keeps amounts and ordinary words the AI needs', () => {
