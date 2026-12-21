@@ -88,8 +88,12 @@ export class StaffSupportController {
     summary:
       'AI drafts a reply for Staff from the knowledge base and the member data of the case; nothing is sent to the member',
   })
-  aiSuggestion(@Param('id', ID) id: string, @Body() dto?: StaffAiSuggestionRequestDto) {
-    return this.aiAssist.suggest(id, dto?.question);
+  aiSuggestion(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ID) id: string,
+    @Body() dto?: StaffAiSuggestionRequestDto,
+  ) {
+    return this.aiAssist.suggest(id, user, dto?.question);
   }
 
   @Post('conversations/:id/messages')

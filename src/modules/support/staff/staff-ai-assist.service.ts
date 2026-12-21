@@ -6,8 +6,10 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { SupportAudience, SupportSenderType } from '@prisma/client';
+import type { AuthenticatedUser } from 'src/common/auth/authenticated-user';
 import { APP_CONFIG, type AppConfig } from 'src/config/app-config';
 import { PrismaService } from 'src/infrastructure/prisma/prisma.service';
+import { AccessControlService } from 'src/modules/identity/access-control/access-control.service';
 import { PlatformSettingService } from 'src/modules/platform/platform-setting/platform-setting.service';
 import { SupportAiUnavailableError } from '../ai/ai-errors';
 import { SupportAgentService } from '../ai/support-agent.service';
@@ -15,6 +17,8 @@ import { redactMemberSecrets } from '../ai/summary.service';
 import { SupportMessageService } from '../chat/support-message.service';
 import { withBuiltInKnowledge } from '../knowledge/built-in-knowledge';
 import { RetrievalService } from '../knowledge/retrieval.service';
+import { toolsAllowedBy } from '../ai/tools/tool-permissions';
+import { assertNotOthersCase } from './staff-support.service';
 
 /** What the Staff member sees next to the reply box; nothing here reaches the member until Staff sends it. */
 export interface StaffAiSuggestion {
@@ -45,14 +49,15 @@ export class StaffAiAssistService {
     private readonly retrieval: RetrievalService,
     private readonly agent: SupportAgentService,
     private readonly settings: PlatformSettingService,
+    private readonly accessControl: AccessControlService,
   ) {}
 
-  async suggest(conversationId: string, question?: string): Promise<StaffAiSuggestion> {
-    const conversation = await this.prisma.supportConversation.findUnique({
-      where: { id: conversationId },
-      select: { id: true, memberId: true },
-    });
+  async suggest(conversationId: string, user: AuthenticatedUser, question?: string): Promise<StaffAiSuggestion> {
+    const conversation = await this.prisma.supportConversation.findUnique({ where: { id: conversationId } });
     if (!conversation) throw new NotFoundException('Support case not found');
+    // 21/12/2026: drafting reads the member's data, so it follows the same rules as answering the case.
+    assertNotOthersCase(conversation, user);
+    const allowedTools = toolsAllowedBy(await this.accessControl.permissionsOf(user.role));
 
     const history = await this.messages.recentForAi(conversationId, this.config.support.aiHistoryMessages);
     const lastMember = [...history].reverse().find((m) => m.senderType === SupportSenderType.MEMBER)?.content;
@@ -80,6 +85,7 @@ export class StaffAiAssistService {
         platformFacts,
         retrieved,
         audience: 'STAFF',
+        allowedTools,
       });
       const toolsUsed = reply.metadata.toolCalls.map((call) => call.name);
       const toolData = reply.metadata.toolCalls.some((c) => (c.result as { ok?: boolean } | null)?.ok === true);
