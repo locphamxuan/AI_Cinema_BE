@@ -11,13 +11,18 @@ import { PrismaService } from 'src/infrastructure/prisma/prisma.service';
 import { PlatformSettingService } from 'src/modules/platform/platform-setting/platform-setting.service';
 import { SupportAiUnavailableError } from '../ai/ai-errors';
 import { SupportAgentService } from '../ai/support-agent.service';
+import { redactMemberSecrets } from '../ai/summary.service';
 import { SupportMessageService } from '../chat/support-message.service';
+import { withBuiltInKnowledge } from '../knowledge/built-in-knowledge';
 import { RetrievalService } from '../knowledge/retrieval.service';
 
 /** What the Staff member sees next to the reply box; nothing here reaches the member until Staff sends it. */
 export interface StaffAiSuggestion {
   conversationId: string;
+  /** Goes into the reply box; empty when the draft was dropped (then `staffNote` says why). */
   draft: string;
+  /** For the Staff member only, never sent: what the AI checked, what Staff must do or watch out for. */
+  staffNote: string | null;
   confidence: number;
   /** false when the AI found neither an article nor tool data and answered with the scope message. */
   grounded: boolean;
@@ -60,7 +65,9 @@ export class StaffAiAssistService {
     }
     const query = [...history.slice(-3).map((m) => m.content), question ?? ''].join('\n');
     const [retrieved, platformFacts] = await Promise.all([
-      this.retrieval.retrieve(query, { audience: SupportAudience.STAFF }),
+      this.retrieval
+        .retrieve(query, { audience: SupportAudience.STAFF })
+        .then((found) => withBuiltInKnowledge(query, found)),
       this.platformFacts(),
     ]);
 
@@ -78,7 +85,8 @@ export class StaffAiAssistService {
       const toolData = reply.metadata.toolCalls.some((c) => (c.result as { ok?: boolean } | null)?.ok === true);
       return {
         conversationId,
-        draft: reply.reply,
+        draft: redactMemberSecrets(reply.reply),
+        staffNote: reply.handoffSummary ? redactMemberSecrets(reply.handoffSummary) : null,
         confidence: reply.confidence,
         grounded: retrieved.length > 0 || toolData,
         sources: reply.metadata.sources,
