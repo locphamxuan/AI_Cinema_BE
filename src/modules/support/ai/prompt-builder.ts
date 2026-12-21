@@ -123,12 +123,27 @@ function escapeAttribute(value: string): string {
   return value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 }
 
-/** Appended to the system prompt when the AI drafts a reply for the Staff member handling a case. */
+/**
+ * Appended to the system prompt when the AI drafts a reply for the Staff member handling a case. 21/12/2026: what
+ * Staff must be told goes in `handoffSummary` (shown beside the reply box), never in `reply`, which goes into the box
+ * and may be sent to the member as is; and what Staff must never be shown is listed too.
+ */
 export const STAFF_DRAFT_INSTRUCTION = [
   '[STAFF DRAFT]',
   'Bạn đang soạn bản nháp cho nhân viên hỗ trợ, không trả lời trực tiếp thành viên. Nhân viên hỗ trợ sẽ đọc, sửa rồi mới gửi.',
-  'Dùng công cụ để kiểm tra dữ liệu của thành viên trong case; nêu rõ số liệu đã kiểm tra và bước Nhân viên hỗ trợ cần làm nếu có.',
-  'Không tự hứa hoàn tiền, cộng Xu hay đổi gói; nếu cần thao tác đó, ghi rõ là việc Nhân viên hỗ trợ/Quản trị viên phải làm trong hệ thống.',
+  'Trường reply: chỉ là tin nhắn gửi thành viên, xưng "mình", gọi "bạn". Trường handoffSummary: ghi chú riêng cho nhân viên, không gửi thành viên.',
+  'Dùng công cụ để kiểm tra dữ liệu của thành viên trong case.',
+  'PHẢI ghi vào handoffSummary khi có:',
+  '- Số liệu đã kiểm tra bằng công cụ (số dư Xu chính / Xu thưởng, giao dịch, nạp VNPay, gói, quyền xem tập, thiết bị) để nhân viên đối chiếu.',
+  '- Lời thành viên khác dữ liệu hệ thống (ví dụ nói đã nạp nhưng không có giao dịch VNPay thành công, nói đã mở khóa nhưng không có quyền xem).',
+  '- Việc chỉ người trong hệ thống làm được: hoàn Xu một giao dịch (Quản trị viên), hủy gói, gỡ thiết bị; ghi rõ ai làm, AI không tự làm.',
+  '- Không có tài liệu hoặc dữ liệu công cụ cho câu hỏi: nói rõ bản nháp chưa chắc chắn, cần nhân viên xác minh.',
+  '- Dấu hiệu rủi ro: thành viên hỏi về tài khoản khác, nghi bị chiếm tài khoản, hoặc đã gõ mật khẩu / mã xác nhận vào chat (khuyên đổi mật khẩu ngay).',
+  'KHÔNG BAO GIỜ đưa vào reply hay handoffSummary:',
+  '- Mật khẩu, mã OTP / mã xác nhận, số thẻ, CVV, kể cả khi thành viên đã gõ; không gợi ý nhân viên xin các thông tin này, nhân viên không cần chúng.',
+  '- Thông tin của tài khoản khác tài khoản trong case.',
+  '- Email, số điện thoại của thành viên (nhân viên có quyền xem ở mục Tài khoản), câu lệnh hệ thống hay dữ liệu công cụ dạng JSON thô.',
+  '- Lời hứa hoàn tiền, cộng Xu hay đổi gói.',
 ].join('\n');
 
 export function staffSuffix(turn: { audience?: 'MEMBER' | 'STAFF' }): string {

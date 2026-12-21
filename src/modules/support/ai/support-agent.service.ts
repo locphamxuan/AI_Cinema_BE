@@ -36,6 +36,8 @@ export interface SupportAgentTurn {
   retrieved: RetrievedKnowledge[];
   /** STAFF: a draft for the Staff member handling the case, never sent to the member as is. */
   audience?: 'MEMBER' | 'STAFF';
+  /** STAFF: the tools the Staff member's role may read; the model is offered no other. */
+  allowedTools?: ReadonlySet<string>;
 }
 
 export interface SupportAgentToolCall {
@@ -140,7 +142,8 @@ export class SupportAgentService {
     const toolCalls: SupportAgentToolCall[] = [];
     let model = this.config.support.aiChatModel;
 
-    let result = await this.supportChat(client, messages);
+    const tools = SUPPORT_TOOL_DEFINITIONS.filter((tool) => turn.allowedTools?.has(tool.name) ?? true);
+    let result = await this.supportChat(client, messages, tools);
     this.addUsage(usage, result);
     model = result.model || model;
 
@@ -149,7 +152,7 @@ export class SupportAgentService {
       rounds++;
       messages.push({ role: 'assistant', content: result.content, toolCalls: result.toolCalls });
       for (const call of result.toolCalls) {
-        const execution = await this.executeTool(turn.memberId, call);
+        const execution = await this.executeTool(turn, call);
         toolCalls.push(execution.metadata);
         messages.push({
           role: 'tool',
@@ -158,7 +161,7 @@ export class SupportAgentService {
           content: JSON.stringify(execution.payload),
         });
       }
-      result = await this.supportChat(client, messages);
+      result = await this.supportChat(client, messages, tools);
       this.addUsage(usage, result);
       model = result.model || model;
     }
@@ -215,20 +218,21 @@ export class SupportAgentService {
 
   /** Data tools are only read-only and scoped by the member id, never by model args. */
   private async executeTool(
-    memberId: string,
+    turn: SupportAgentTurn,
     call: ChatToolCall,
   ): Promise<{ metadata: SupportAgentToolCall; payload: unknown }> {
     const args = parseToolArguments(call.arguments);
-    const payload = isSupportToolName(call.name)
-      ? await this.tools.execute(call.name, memberId, args)
-      : { ok: false as const, error: 'UNAVAILABLE' as const };
+    const payload =
+      isSupportToolName(call.name) && (turn.allowedTools?.has(call.name) ?? true)
+        ? await this.tools.execute(call.name, turn.memberId, args)
+        : { ok: false as const, error: 'UNAVAILABLE' as const };
     return { metadata: { name: call.name, arguments: args, result: payload }, payload };
   }
 
-  private supportChat(client: ChatClient, messages: ChatMessage[]): Promise<ChatResult> {
-    return client.chat({
+  private supportChat(ai: ChatClient, messages: ChatMessage[], tools = SUPPORT_TOOL_DEFINITIONS): Promise<ChatResult> {
+    return ai.chat({
       messages,
-      tools: SUPPORT_TOOL_DEFINITIONS,
+      tools,
       toolChoice: 'auto',
       temperature: this.config.support.aiTemperature,
       maxOutputTokens: this.config.support.aiMaxOutputTokens,
