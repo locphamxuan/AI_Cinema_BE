@@ -117,6 +117,8 @@ describe('SupportAgentService (live)', () => {
     expect(client.calls[0].messages[0].role).toBe('system');
     expect(client.calls[0].messages[0].content).toContain('[RETRIEVED KNOWLEDGE]');
     expect(client.calls[0].messages[0].content).toContain('article-1');
+    // 21/12/2026: the forced final answer is told the member never saw the draft.
+    expect(client.calls.at(-1)?.messages.at(-1)?.content).toContain('Thành viên chưa thấy nội dung nào');
     expect(client.calls[0].messages[1]).toEqual({ role: 'user', content: turn.message });
     expect(client.calls[1].messages.at(-2)).toMatchObject({
       role: 'assistant',
