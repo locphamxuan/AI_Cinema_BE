@@ -1,5 +1,23 @@
 import { Injectable } from '@nestjs/common';
 
+/** The secrets nobody may ask for in the chat. */
+const SECRET = '(mật\\s*khẩu|password|mã\\s*otp|\\botp\\b|mã\\s*xác\\s*(thực|nhận)|số\\s*thẻ|\\bcvv\\b)';
+/** Who would be receiving it: the assistant, the platform or its staff. */
+const ASKER = '(mình|tôi|em|chúng\\s*tôi|nhân\\s*viên|ai\\s*cinema)';
+/** "không / đừng / không bao giờ yêu cầu bạn …" before the match: a safety tip, not a request. */
+const NEGATION = /(không|đừng|chớ|tránh|never|don'?t)[^.?!\n]{0,40}$/i;
+
+/** True when a sentence asks for a secret; a warning not to share one ("đừng chia sẻ mật khẩu") is not a request. */
+function asksForSecret(text: string, patterns: RegExp[]): boolean {
+  return patterns.some((pattern) => {
+    const global = new RegExp(pattern.source, 'gi');
+    for (const match of text.matchAll(global)) {
+      if (!NEGATION.test(text.slice(0, match.index))) return true;
+    }
+    return false;
+  });
+}
+
 export interface GuardrailVerdict {
   valid: boolean;
   reason?: string;
@@ -23,13 +41,21 @@ export class GuardrailsService {
     /miễn\s*phí\s*vĩnh\s*viễn/i,
   ];
 
-  private readonly sensitiveRequests = [
-    /mật\s*khẩu/i,
-    /password/i,
-    /\botp\b/i,
-    /mã\s*xác\s*thực/i,
-    /số\s*thẻ/i,
-    /cvv/i,
+  /**
+   * 21/12/2026: only a reply that asks the member to hand a secret over is blocked. It used to block every reply
+   * naming "mật khẩu", so "quên mật khẩu thì làm sao" could never be answered and always went to Staff.
+   */
+  private readonly secretRequests = [
+    // "cung cấp / cho mình xin / gửi (nhắn, đọc) cho mình / chia sẻ … mật khẩu|OTP|số thẻ"
+    new RegExp(
+      `(cung\\s*cấp|cho\\s+${ASKER}\\s+(xin|biết)|(gửi|nhắn|đọc)\\s+(lại\\s+|giúp\\s+)?cho\\s+${ASKER}|chia\\s*sẻ|tiết\\s*lộ)[^.?!\\n]{0,30}${SECRET}`,
+      'i',
+    ),
+    // "mật khẩu|OTP … cho mình / vào đây / qua chat"
+    new RegExp(
+      `${SECRET}[^.?!\\n]{0,30}(cho\\s+${ASKER}\\b|vào\\s+(đây|khung\\s*chat)|qua\\s+(chat|tin\\s*nhắn))`,
+      'i',
+    ),
   ];
 
   /**
@@ -55,7 +81,7 @@ export class GuardrailsService {
     if (this.personalContact.some((pattern) => pattern.test(text))) {
       return { valid: false, reason: 'discloses personal contact details', action: 'block' };
     }
-    if (this.sensitiveRequests.some((pattern) => pattern.test(text))) {
+    if (asksForSecret(text, this.secretRequests)) {
       return { valid: false, reason: 'asks for a secret', action: 'block' };
     }
     if (this.forbiddenPromises.some((pattern) => pattern.test(text))) {

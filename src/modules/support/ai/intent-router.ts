@@ -11,22 +11,28 @@ export class IntentRouterService {
   route(content: string): SupportIntent {
     const lower = normalize(content);
 
-    if (STAFF_REQUEST.some((keyword) => lower.includes(keyword))) return 'escalate';
+    if (asksForStaff(lower)) return 'escalate';
     if (RESOLVE.some((keyword) => lower.includes(keyword))) return 'resolve';
     if (NEEDS_ACCOUNT_DATA.some((keyword) => lower.includes(keyword))) return 'tool';
     return 'answer';
   }
 }
 
+/**
+ * 21/12/2026: a bare "nhân viên" used to hand the case over, so "AI có phải nhân viên không?" or "không cần nhân
+ * viên, mình chỉ hỏi…" never reached the AI. Only a request for a person (or a complaint) does now, and not when
+ * the member says they do not need one.
+ */
 const STAFF_REQUEST = [
-  'nhan vien',
-  'nguoi that',
-  'gap staff',
-  'gap nhan vien',
-  'khieu nai',
-  'bao cao su co',
-  'lien he ho tro',
-].map(normalize);
+  /(gap|noi chuyen voi|chat voi|ket noi( voi)?|chuyen( cho| sang| qua)?|goi|can|muon|xin|cho (toi|minh|em) gap) (mot |1 )?(nhan vien|nguoi that|staff|tu van vien)/,
+  /(nhan vien|nguoi that|tu van vien) (ho tro|tu van|giup|xu ly) (toi|minh|em)/,
+  /\b(khieu nai|bao cao su co|lien he ho tro)\b/,
+];
+const NO_STAFF = /(khong|chua|chang) (can|muon) (gap |chuyen |noi chuyen voi )?(nhan vien|nguoi that|staff)/;
+
+function asksForStaff(text: string): boolean {
+  return !NO_STAFF.test(text) && STAFF_REQUEST.some((pattern) => pattern.test(text));
+}
 
 const RESOLVE = ['da giai quyet', 'da xong', 'khong can ho tro nua', 'cam on da giup'].map(normalize);
 

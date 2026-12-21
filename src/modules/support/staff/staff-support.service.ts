@@ -280,7 +280,7 @@ function truncatePreview(value: string): string {
 }
 
 /** A case another Staff member is handling is answered or resolved only by them or an Admin. */
-function assertNotOthersCase(conversation: SupportConversation, user: AuthenticatedUser): void {
+export function assertNotOthersCase(conversation: SupportConversation, user: AuthenticatedUser): void {
   if (
     conversation.status === SupportStatus.STAFF_HANDLING &&
     conversation.assignedAgentId &&

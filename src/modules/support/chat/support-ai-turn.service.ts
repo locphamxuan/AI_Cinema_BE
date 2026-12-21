@@ -7,6 +7,7 @@ import { SupportAiUnavailableError } from '../ai/ai-errors';
 import { ESCALATION_REASON_LABEL } from '../shared/support-reason';
 import { HandoffSummaryAiService } from '../ai/handoff-summary-ai.service';
 import { SummaryService } from '../ai/summary.service';
+import { withBuiltInKnowledge } from '../knowledge/built-in-knowledge';
 import { RetrievalService } from '../knowledge/retrieval.service';
 import { conversationView, escalationText, messageView, quickRepliesFor } from '../shared/support-presenter';
 import type { SupportSendResult } from '../shared/support-view';
@@ -49,11 +50,13 @@ export class SupportAiTurnService {
       .join('\n');
 
     const [retrieved, platformFacts] = await Promise.all([
-      this.retrieval.retrieve(query, {
-        topK: this.config.support.ragTopK,
-        minScore: this.config.support.ragMinScore,
-        audience: 'MEMBER',
-      }),
+      this.retrieval
+        .retrieve(query, {
+          topK: this.config.support.ragTopK,
+          minScore: this.config.support.ragMinScore,
+          audience: 'MEMBER',
+        })
+        .then((found) => withBuiltInKnowledge(query, found)),
       this.platformFacts(),
     ]);
 

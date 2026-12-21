@@ -12,10 +12,26 @@ export function applyGuardrails(
   promptBuilder: PromptBuilderService,
 ): AgentOutput {
   if (guardrails.asksAboutAnotherAccount(turn.message)) {
-    return { reply: OTHER_ACCOUNT_REPLY, resolution: 'ANSWERED', confidence: 1, quickReplies: [] };
+    return {
+      reply: OTHER_ACCOUNT_REPLY,
+      resolution: 'ANSWERED',
+      confidence: 1,
+      quickReplies: [],
+      ...(turn.audience === 'STAFF' ? { handoffSummary: STAFF_NOTE.otherAccount } : {}),
+    };
   }
   const verdict = guardrails.check(output.reply, output.confidence);
   if (verdict.action === 'proceed') return output;
+  // Staff gets no member-facing hand-off text in the reply box, only why the draft was dropped.
+  if (turn.audience === 'STAFF') {
+    return {
+      reply: '',
+      resolution: 'UNCERTAIN',
+      confidence: verdict.action === 'block' ? 0 : output.confidence,
+      handoffSummary: staffNoteFor(verdict.reason),
+      quickReplies: [],
+    };
+  }
 
   if (verdict.action === 'block') {
     return {
@@ -50,6 +66,27 @@ export function applyGuardrails(
       }),
     quickReplies: [],
   };
+}
+
+/** What Staff reads beside the reply box when the AI draft was dropped or needs care (21/12/2026). */
+export const STAFF_NOTE = {
+  otherAccount:
+    'Thành viên hỏi về một tài khoản khác. Không tra cứu, xác nhận hay nêu thông tin của tài khoản đó; mời chủ tài khoản tự đăng nhập và liên hệ.',
+  secret:
+    'AI định xin mật khẩu, mã xác nhận hoặc số thẻ của thành viên nên bản nháp đã bị bỏ. Không bao giờ xin các thông tin này; nếu thành viên đã gửi, khuyên họ đổi mật khẩu ngay.',
+  contact:
+    'Bản nháp có email hoặc số điện thoại cá nhân nên đã bị bỏ. Xem thông tin liên hệ ở mục Tài khoản (nếu có quyền), không chép vào tin nhắn.',
+  promise:
+    'Bản nháp hứa hoàn Xu, tặng Xu hoặc đổi gói thay hệ thống nên đã bị bỏ. Hoàn Xu một giao dịch là việc của Quản trị viên trong hệ thống; chỉ báo thành viên sau khi đã làm.',
+  unsure:
+    'AI không đủ tài liệu hoặc dữ liệu để soạn bản nháp chắc chắn. Kiểm tra dữ liệu thành viên ở bảng bên cạnh trước khi trả lời.',
+} as const;
+
+function staffNoteFor(reason: string | undefined): string {
+  if (reason === 'asks for a secret') return STAFF_NOTE.secret;
+  if (reason === 'discloses personal contact details') return STAFF_NOTE.contact;
+  if (reason === 'promises an action the AI cannot take') return STAFF_NOTE.promise;
+  return STAFF_NOTE.unsure;
 }
 
 /** 04/12/2026: the AI never reads, confirms or looks up another account, even for a relative of its owner. */
